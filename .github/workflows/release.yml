@@ -50,7 +50,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Use the runner SDK
+        run: echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -82,3 +83,31 @@ jobs:
           name: android
           path: out/
           if-no-files-found: error
+  release:
+    if: "!contains(github.ref_name, '-')"
+    needs: [linux, windows, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: '{linux,windows-static,windows-cef,android}'
+          merge-multiple: true
+          path: out
+      - name: Verify UPX threshold and release inventory
+        run: |
+          python3 tests/packaging.py
+          cp THIRD_PARTY.md out/
+          python3 ci/package.py
+          cd out
+          sha256sum -c SHA256SUMS
+      - name: Publish private release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "My New Browser $GITHUB_REF_NAME" --notes-file RELEASE.md out/*
+          gh release view "$GITHUB_REF_NAME" --json url,assets --jq '.url, .assets[].name'

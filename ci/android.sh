@@ -2,7 +2,7 @@
 set -euo pipefail
 export VERSION="${GITHUB_REF_NAME#v}"
 python3 ci/deps.py
-sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
+JAVA_HOME="$JAVA_HOME_21_X64" sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
 mkdir -p out
 if [[ -n "$KEY_JKS" ]]; then
   export SIGNING_STORE_FILE="$RUNNER_TEMP/release.jks"
