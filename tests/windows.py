@@ -3,7 +3,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
 from ctypes import wintypes as wt
-import subprocess, sys, ctypes, time, json
+import subprocess, sys, ctypes, time, json, os
 
 requests=[]
 class Page(BaseHTTPRequestHandler):
@@ -33,6 +33,15 @@ def wait_for(predicate,label,timeout=35):
         time.sleep(.2)
     raise AssertionError((label,proc.poll(),requests))
 
+def sample():
+    command = """$browser = @(Get-Process -Name mybrowser | Where-Object { $_.Path -eq $env:BROWSER_EXE })
+    if (!$browser.Count) { throw 'No browser processes' }
+    Write-Output $browser.Count
+    Write-Output ($browser | Measure-Object -Sum PrivateMemorySize64).Sum"""
+    data=subprocess.check_output(["powershell.exe","-NoProfile","-Command",command],
+        env=dict(os.environ,BROWSER_EXE=str(folder/'mybrowser.exe')),text=True)
+    return list(map(int,data.split()))
+
 with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     root=folder/'data'
@@ -55,10 +64,22 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
         assert tabs
         def count():return ui.SendMessageW(tabs,0x146,0,0)
         assert count()==1
-        ui.PostMessageW(h,0x111,105,0)
-        wait_for(lambda:loaded(2) and count()==2,'second tab')
-        ui.PostMessageW(h,0x111,106,0)
-        wait_for(lambda:count()==1,'close second tab')
+        time.sleep(2)
+        start=sample()
+        for n in range(2,10):
+            ui.PostMessageW(h,0x111,105,0)
+            wait_for(lambda:count()==n and loaded(n),'open tab')
+        time.sleep(3)
+        end=sample()
+        stats=dict(version=sys.argv[1],flavor=sys.argv[3],initial=start,final=end,
+                   extra_home_requests=requests.count('/index.html')-1,
+                   private_delta_MiB=round((end[1]-start[1])/1048576,2))
+        print('Tab measurements',stats,flush=True)
+        with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as report:
+            print('Eight new tabs, [processes, private bytes] ·',stats,file=report)
+        for n in range(8,0,-1):
+            ui.PostMessageW(h,0x111,106,0)
+            wait_for(lambda:count()==n,'close tab')
         ui.PostMessageW(h,0x111,109,0)
         wait_for(lambda:bool(json.loads(settings.read_text())['bookmarks']),'bookmark first page')
         print('Verified tabs, bookmark and JS mode:',cef,flush=True)

@@ -14,6 +14,8 @@ print('Downloaded CEF',archive.stat().st_size,flush=True)
 with archive.open('rb') as stream:
     if hashlib.file_digest(stream,'sha1').hexdigest()!='1aaa6f741402f2abea0f6a7d36779fec3c734398':
         raise ValueError('Unexpected CEF archive')
+with archive.open('rb') as stream:
+    print("Input SHA256",name,hashlib.file_digest(stream,"sha256").hexdigest(),flush=True)
 print('Verified archive. Extracting SDK',flush=True)
 with tarfile.open(archive,'r|xz') as tar:
     tar.extractall('sdk',filter='data')
