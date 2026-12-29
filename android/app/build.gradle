@@ -32,7 +32,8 @@ android {
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            debuggable false
+            signingConfig(System.getenv('SIGNING_STORE_FILE') ? signingConfigs.release : signingConfigs.debug)
             minifyEnabled false
         }
     }

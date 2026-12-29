@@ -15,11 +15,19 @@ if [[ -n "$KEY_JKS" ]]; then
   cp android/app/build/outputs/apk/release/app-release.apk out/my_new_browser.apk
 else
   echo "::warning::No release signing credentials. Publishing an explicitly marked debug-signed preview."
-  gradle -p android --no-daemon :app:assembleDebug
-  cp android/app/build/outputs/apk/debug/app-debug.apk out/my_new_browser-preview.apk
+  gradle -p android --no-daemon :app:assembleRelease
+  cp android/app/build/outputs/apk/release/app-release.apk out/my_new_browser-preview.apk
 fi
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs out/*.apk
 "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging out/*.apk | grep -F "versionName='$VERSION'"
+badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging out/*.apk)
+if grep -q '^application-debuggable' <<<"$badging"; then
+  echo "Refusing a debuggable APK" >&2
+  exit 1
+fi
+permissions=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions out/*.apk | grep '^uses-permission')
+test "$permissions" = "uses-permission: name='android.permission.INTERNET'"
+echo "Verified non-debuggable APK and INTERNET-only permissions"
 for arch in armeabi-v7a arm64-v8a x86_64;do
   unzip -Z1 out/*.apk | grep -Fx "lib/$arch/libbrowser.so"
 done
