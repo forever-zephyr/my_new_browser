@@ -10,6 +10,7 @@
 | zlib | 7,468 | [zlib license](https://github.com/madler/zlib/blob/develop/LICENSE) | Linux 静态网络库的压缩支持 |
 | Chromium Embedded Framework | 4,967 | [BSD](https://github.com/chromiumembedded/cef/blob/master/LICENSE.txt) | 仅 Win32 完整版使用，150.0.26 Windows x64 minimal SDK，来源和版本锁定规则见[内核构建](docs/ENGINE_BUILD.md) |
 | Chromium | 25,693 | [BSD 及上游声明](https://chromium.googlesource.com/chromium/src/+/main/LICENSE) | 通过 CEF 提供 Blink、V8、合成器、网络服务和沙箱 |
+| Ninja 1.13.2 | 13,451 | [Apache 2.0](https://github.com/ninja-build/ninja/blob/v1.13.2/COPYING) | 仅用于 Windows 源码构建和依赖图解析，固定 [ninja-win.zip](https://github.com/ninja-build/ninja/releases/tag/v1.13.2) 的 SHA-256，不打包进浏览器 |
 | UPX | 18,102 | [GPL 及输出例外](https://github.com/upx/upx/blob/devel/LICENSE) | 仅打包工具，固定 5.3.1 Linux x64 和 SHA-256，不参与应用运行 |
 
 ## 平台边界

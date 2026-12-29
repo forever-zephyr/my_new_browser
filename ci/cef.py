@@ -39,8 +39,11 @@ def acquire(dest):
     meta = json.loads(pin.read_text(encoding="utf-8"))
     verify_metadata(meta)
     if local:
-        expected = os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
-        if meta["build"] != expected or meta["commit"] != os.environ["GITHUB_SHA"]:
+        # A failed browser job can be re-run with a successful SDK from the
+        # previous attempt of this same workflow run and revision.
+        run, attempt = meta["build"].split("-")
+        if (run != os.environ["GITHUB_RUN_ID"] or meta["commit"] != os.environ["GITHUB_SHA"]
+                or not 1 <= int(attempt) <= int(os.environ["GITHUB_RUN_ATTEMPT"])):
             raise ValueError("Unexpected SDK workflow run")
         archive = Path(local)/ARCHIVE
     else:

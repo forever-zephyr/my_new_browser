@@ -25,11 +25,20 @@ Windows 完整版的目标是生成 CEF minimal SDK 和使用该 SDK 构建的�
 仓库所有者在 Actions 中选择 **Chromium and CEF source SDK**，分支选 main。模式由手动输入选择，不接收外部 PR 触发。
 
 1. `inspect` 拉取固定的 CEF 和工具提交，查询 Chromium 标签，核对兼容性文件，用 CEF 的参数生成器检查 Release_GN_x64 并引导 Python 工具。它只做预检，不编译 Chromium。
-2. `hosted` 执行相同预检并检查实际 NTFS 可用空间。满足 100 GB 时才同步 Chromium 源码和依赖。同步后再次核对提交，编译和导出 SDK。任一步失败都停止，不会转用预编译包。
-3. 独立的 Windows 任务校验同次运行的 SDK、提交、版本头、摘要、沙箱文件及资源，构建原生应用并从 ZIP 启动。用本地页面测试 V8 请求、新标签、切换、关闭和退出。只有发布任务具有 contents: write。
-4. 成功时创建独立的 `cef-运行编号-尝试次数` 预发布，附件包括 `cef-windows-x64.zip`、`mybrowser-windows-cef-x64.zip`、`source-sdk.json` 和 `SHA256SUMS`。SDK 留给开发者，最终用户选择浏览器 ZIP。预发布不会替换稳定版。
+2. `graph` 在预检基础上检查 NTFS 可用空间，满足 100 GB 后才同步固定的 Chromium 源码和依赖，生成 GN 项目。使用 Ninja 验证实际依赖图、编译命令、对象文件导入和参数不匹配时的拒绝行为。该模式不发布 SDK。
+3. `hosted` 在每个编译和链接任务中执行相同的主机检查与源码同步。各任务按依赖顺序编译，最后链接并导出 SDK。校验失败时停止，不会转用预编译包。
+4. 独立的 Windows 任务校验同次运行的 SDK、提交、版本头、摘要、沙箱文件及资源，构建原生应用并从 ZIP 启动。用本地页面测试 V8 请求、新标签、切换、关闭和退出。只有发布任务具有 contents: write。
+5. 成功时创建独立的 `cef-运行编号-尝试次数` 预发布，附件包括 `cef-windows-x64.zip`、`mybrowser-windows-cef-x64.zip`、`source-sdk.json` 和 `SHA256SUMS`。SDK 留给开发者，最终用户选择浏览器 ZIP。预发布不会替换稳定版。
 
 在 [Windows 构建要求](https://chromium.googlesource.com/chromium/src/+/150.0.7871.323/docs/windows_build_instructions.md) 中，100 GB 为最低可用空间。实际机器会变化。[首次预检](https://github.com/forever-zephyr/my_new_browser/actions/runs/52486170758) 的 D 盘在工具引导后剩余 157.2 GB，处理器 4 核、内存 16 GiB。此读数不保证完整链接阶段的空间足够。GitHub [标准托管任务限时 6 小时](https://docs.github.com/en/actions/reference/limits)，[标准公开仓库计费规则](https://docs.github.com/en/billing/concepts/product-billing/github-actions)不适用于大型付费机器。
+
+## 如何拆分编译
+
+[单机实验](analysis/engine.md)在达到 6 小时限制时还没有完成编译。[依赖图脚本](../ci/engine_graph.py)读取 Ninja 的真实目标、传递输入和有向图，按最长的 C/C++ 对象依赖链划分层级。每层中可以并行编译互不依赖的单元。更新 Chromium 版本后先跑 `graph`，核对层数与规模，再根据日志调整任务分配和工作流矩阵。
+
+[对象传输脚本](../ci/engine_objects.py)只接受当前工作流运行内、由同一仓库提交和内核配置生成的对象集合。使用本机生成的图核对路径及文件集合，核对 GN 参数、clang-cl、逐条编译命令和对象文件的 SHA-256。通过校验后只在临时 GN 输出中移除对应的 cc/cxx 编译规则。代码生成、Rust、汇编和链接由 Ninja 根据剩余依赖执行。最终任务必须取得全部批次。只上传分批对象压缩包作为短期 Actions 中间产物，不上传整个源码树或构建机配置。
+
+这些检查可发现对象缺失、命令和版本不一致等问题。它们不能证明每个工具链输入都经过独立审计，也不能证明不同操作系统镜像的输出逐位一致。编译、链接和应用测试的结果分别记录在[实测记录](analysis/engine.md)。
 
 ## 应用如何复用 SDK
 

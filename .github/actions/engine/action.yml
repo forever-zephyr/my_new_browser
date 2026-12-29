@@ -1,0 +1,42 @@
+name: Build part of the Windows engine
+description: Prepare pinned Chromium sources on a fresh VM and execute one Ninja partition
+inputs:
+  part:
+    description: inspect, graph, a compiler partition, or link
+    required: true
+  artifacts:
+    description: Pattern for prerequisite object archives from this run
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Prepare pinned tools and select NTFS volume
+      shell: pwsh
+      env:
+        ENGINE_MODE: ${{ inputs.part }}
+      run: ./ci/engine_host.ps1
+    - name: Fetch the pinned Chromium source and generate GN files
+      if: inputs.part != 'inspect'
+      shell: pwsh
+      run: python -u ci/engine_build.py sync
+    - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      if: inputs.artifacts != ''
+      with:
+        pattern: ${{ inputs.artifacts }}
+        merge-multiple: true
+        path: objects
+    - name: Run Ninja with verified inputs
+      if: inputs.part != 'inspect'
+      shell: pwsh
+      env:
+        ENGINE_PART: ${{ inputs.part }}
+      run: python -u ci/engine_build.py "$env:ENGINE_PART"
+    - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      if: inputs.part != 'inspect' && inputs.part != 'graph' && inputs.part != 'link'
+      with:
+        name: objects-${{ inputs.part }}
+        path: objects/${{ inputs.part }}.zip
+        retention-days: 2
+        if-no-files-found: error
+        compression-level: 0

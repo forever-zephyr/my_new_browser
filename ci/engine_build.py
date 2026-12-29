@@ -101,7 +101,6 @@ def prepare(root):
         run("cmd.exe", "/d", "/c", script, cwd=depot)
     run("cmd.exe", "/d", "/c", "python3.bat", "--version", cwd=depot)
     require_head(depot, "depot_tools")
-    return command
 
 
 def verify_sources(root):
@@ -125,14 +124,18 @@ def build_phase(root, phase):
         run(str(depot/"python3.bat"), "tools/gclient_hook.py", cwd=src/"cef")
         return
     verify_sources(root)
+    os.environ["PATH"] = str(root) + os.pathsep + str(depot) + os.pathsep + os.environ["PATH"]
+    from engine_graph import Graph
+    graph = Graph(root)
     if phase == "graph":
-        os.environ["PATH"] = str(depot) + os.pathsep + os.environ["PATH"]
-        from engine_graph import Graph
-        Graph(root).probe()
+        graph.probe()
         return
-    if phase != "compile":
-        raise ValueError(phase)
-    run(*command, "--no-chromium-update", "--force-build")
+    from engine_objects import build_part
+    build_part(graph, phase)
+    if phase != "link":
+        return
+    verify_sources(root)
+    run(*command, "--no-chromium-update", "--no-build", "--force-distrib")
     verify_sources(root)
     sdk, = (src/"cef/binary_distrib").glob("cef_binary_*_windows64_minimal")
     from engine_sdk import export_sdk
@@ -148,7 +151,7 @@ def main():
     if not root.is_absolute() or " " in str(root) or root.exists():
         raise ValueError("Need a new, absolute build directory without spaces")
     root.mkdir()
-    command = prepare(root)
+    prepare(root)
     free = shutil.disk_usage(root).free
     available = free >= 100_000_000_000
     requested = os.environ["ENGINE_MODE"] != "inspect"

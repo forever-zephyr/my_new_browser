@@ -10,27 +10,82 @@ on:
 permissions:
   contents: read
 jobs:
-  source:
+  first:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.mode == 'hosted' && '["a0","a1"]' || format('["{0}"]', inputs.mode)) }}
     runs-on: windows-2025
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Prepare pinned tools and select NTFS volume
-        env:
-          ENGINE_MODE: ${{ inputs.mode }}
-        run: ./ci/engine_host.ps1
-      - name: Fetch the pinned Chromium source and generate GN files
-        if: inputs.mode != 'inspect'
-        run: python -u ci/engine_build.py sync
-      - name: Inspect the actual Ninja graph
-        if: inputs.mode == 'graph'
-        run: python -u ci/engine_build.py graph
-      - name: Compile the SDK
-        if: inputs.mode == 'hosted'
-        run: python -u ci/engine_build.py compile
+      - uses: ./.github/actions/engine
+        with:
+          part: ${{ matrix.part }}
+  generators:
+    needs: first
+    if: inputs.mode == 'hosted'
+    runs-on: windows-2025
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - uses: ./.github/actions/engine
+        with:
+          part: b0
+          artifacts: 'objects-a*'
+  libraries:
+    needs: generators
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [c0, c1, c2, c3]
+    runs-on: windows-2025
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - uses: ./.github/actions/engine
+        with:
+          part: ${{ matrix.part }}
+          artifacts: 'objects-[ab]*'
+  components:
+    needs: libraries
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        part: [d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13]
+    runs-on: windows-2025
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - uses: ./.github/actions/engine
+        with:
+          part: ${{ matrix.part }}
+          artifacts: 'objects-[abc]*'
+  remaining:
+    needs: components
+    runs-on: windows-2025
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - uses: ./.github/actions/engine
+        with:
+          part: e0
+          artifacts: 'objects-[abcd]*'
+  source:
+    needs: remaining
+    runs-on: windows-2025
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - uses: ./.github/actions/engine
+        with:
+          part: link
+          artifacts: 'objects-*'
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: inputs.mode == 'hosted'
         with:
@@ -81,7 +136,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         working-directory: publish
         run: |
-          tag="cef-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          build=$(jq -er '.build' source-sdk.json)
+          [[ "$build" =~ ^${GITHUB_RUN_ID}-[0-9]+$ ]]
+          tag="cef-$build"
           sha256sum cef-windows-x64.zip mybrowser-windows-cef-x64.zip source-sdk.json > SHA256SUMS
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Chromium + CEF x64 · $tag" \

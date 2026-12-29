@@ -31,6 +31,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-29 单机内核构建达到 6 小时上限。新增 Ninja 依赖图探测和按层编译流程，验收状态见[构建记录](docs/analysis/engine.md)。
 - 2026-12-29 分离源码 SDK 与应用构建，增加来源清单、SDK 往返测试和独立预发布步骤。
 - 2026-12-29 重做桌面与移动端标签，记录 Windows 受控对照数据，固定 CI 直接依赖并收紧 Android 预览构建。
 - 2026-12-29 初始实现 C++ 核心、CLI、Win32、Android 与远端测试流程。
