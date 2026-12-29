@@ -37,7 +37,7 @@ def check(target, prefix, files, open_file):
         apk, = OUT.glob("my_new_browser*.apk")
         originals = {apk.name: apk.name}
     elif target == "cef":
-        assert {"mybrowser.exe","mybrowser.dll","libcef.dll","icudtl.dat","resources.pak",
+        assert {"ENGINE.json","mybrowser.exe","mybrowser.dll","libcef.dll","icudtl.dat","resources.pak",
                 "v8_context_snapshot.bin","locales/en-US.pak","locales/zh-CN.pak"} <= paths
     for entry, raw in originals.items():
         assert digest(open_file(prefix+"/"+entry)) == digest((OUT/raw).open("rb")), entry

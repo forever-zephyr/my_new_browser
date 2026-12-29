@@ -8,6 +8,7 @@ New-Item -ItemType Directory out,stage | Out-Null
 $options=@("-DMB_VERSION=$version")
 if ($Flavor -eq "cef") {
     python -u ci/cef.py
+    python tests/engine.py
     $options+=@("-DCEF_ROOT=$pwd/cef","-DUSE_SANDBOX=ON")
 }
 cmake -S . -B build -A x64 @options

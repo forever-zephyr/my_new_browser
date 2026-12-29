@@ -26,6 +26,18 @@ folder=Path(sys.argv[2]).resolve()
 cef=sys.argv[3]=="cef"
 assert (folder/"mybrowser.dll").exists()==cef
 assert (folder/"libcef.dll").exists()==cef
+if cef:
+    origin = json.loads((folder/"ENGINE.json").read_text(encoding="utf-8"))
+    pin = Path("ci/source-sdk.json")
+    if os.environ.get("ENGINE_INPUT"):
+        pin = Path(os.environ["ENGINE_INPUT"])/"source-sdk.json"
+    if pin.exists():
+        assert origin == {"origin": "source-build", **json.loads(pin.read_text())}
+    else:
+        assert origin["origin"] == "upstream-prebuilt"
+        assert origin["sha256"] == json.loads(Path("ci/engine.json").read_text())["upstream_sha256"]
+    print("Packaged engine:",origin["origin"],origin["sha256"],flush=True)
+
 def wait_for(predicate,label,timeout=35):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline and proc.poll() is None:

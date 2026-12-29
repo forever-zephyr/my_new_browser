@@ -47,7 +47,7 @@ def export_sdk(sdk, out, args):
     archive = out/ARCHIVE
     with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=3) as z:
         for path in sorted(sdk.rglob("*")):
-            if path.is_file() and path.name.lower() not in EXCLUDED:
+            if path.is_file() and path.name.lower() not in EXCLUDED | {"args.gn", "engine.json"}:
                 z.write(path, path.relative_to(sdk))
         z.write(args, "args.gn")
     meta = {"inputs": LOCK, "repository": os.environ["GITHUB_REPOSITORY"],
