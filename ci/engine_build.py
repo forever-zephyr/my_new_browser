@@ -37,7 +37,16 @@ def checkout(directory, key, url):
     else:
         run("git", "init", "--quiet", directory)
         run("git", "remote", "add", "origin", url, cwd=directory)
-        run("git", "fetch", "--quiet", "--depth=1", "origin", LOCK[key], cwd=directory)
+        for attempt in range(3):
+            try:
+                run("git", "fetch", "--quiet", "--depth=1", "origin", LOCK[key], cwd=directory)
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 2:
+                    raise
+                delay = 10 * (attempt + 1)
+                print(f"Fetch failed for {key}. Retrying the same revision in {delay}s")
+                time.sleep(delay)
     run("git", "checkout", "--quiet", "--detach", LOCK[key], cwd=directory)
     require_head(directory, key)
 

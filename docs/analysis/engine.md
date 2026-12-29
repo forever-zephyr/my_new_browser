@@ -17,3 +17,12 @@
 ## 复核方法
 
 在仓库根目录向 GitHub 发起 `gh workflow run engine.yml --ref main -f mode=graph`。在 Actions 日志中核对源提交、实际编译规则、每层对象数量、编译命令覆盖数和往返结果。完整运行使用 `mode=hosted`。检查每批实际输出、最终 SDK 摘要与独立浏览器任务。只认可通过最终验证的发行附件。仅有上游 SDK 的[应用预览测试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52487084857)不能证明内核源码编译成功。
+
+### 16:20 起 · 首次完整分层运行
+
+[aca4480 的 hosted 任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/52562253571)使用提交中的固定输入和矩阵，标准 windows-2025 主机，每个编译和链接任务限时 360 分钟。手动触发完整流程。以下数量只统计按图分组的 cc/cxx 对象，不代表总耗时进度。
+
+- 17:17 · [a0](https://github.com/forever-zephyr/my_new_browser/actions/runs/52562253571/job/162632281971) 与 [a1](https://github.com/forever-zephyr/my_new_browser/actions/runs/52562253571/job/162632282448) 分别导出 3,045 和 3,044 个对象，均通过。
+- 18:53 · [b0](https://github.com/forever-zephyr/my_new_browser/actions/runs/52562253571/job/162669891886) 日志记录在另一台机器上还原上述两个完整集合，再编译并导出 3,690 个对象。跨机校验和复用成功。
+- 19:49 · c0–c3 全部通过并上传 8,830 个对象，累计 18,609 个。第 6 层的 14 个任务开始排队和运行，并发上限为 7。
+- 22:09 · [d13](https://github.com/forever-zephyr/my_new_browser/actions/runs/52562253571/job/162764423880) 拉取 depot_tools 时 Schannel 报告连接提前中断，Git 返回 128。尚未执行 Chromium 编译。其他任务按原计划继续。后续版本为该下载增加两次有限重试，不更改提交或 TLS 校验。本次运行继续使用原提交。
