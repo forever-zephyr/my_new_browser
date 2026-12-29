@@ -13,4 +13,9 @@ $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.e
 & $vswhere -products '*' -requires Microsoft.VisualStudio.Component.VC.ATLMFC -property installationVersion
 Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Name
 $env:ENGINE_WORK = "$($disks[0].DeviceID)\mb-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+$env:GIT_CONFIG_COUNT = '2'
+$env:GIT_CONFIG_KEY_0 = 'core.autocrlf'
+$env:GIT_CONFIG_VALUE_0 = 'false'
+$env:GIT_CONFIG_KEY_1 = 'core.longpaths'
+$env:GIT_CONFIG_VALUE_1 = 'true'
 python -u ci/engine_build.py

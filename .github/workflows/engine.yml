@@ -6,14 +6,14 @@ on:
         description: Verify dependencies or build the Windows x64 SDK
         type: choice
         default: inspect
-        options: [inspect, hosted, self-hosted]
+        options: [inspect, hosted]
 permissions:
   contents: read
 jobs:
   source:
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
-    runs-on: ${{ fromJSON(inputs.mode == 'self-hosted' && '["self-hosted","Windows","X64","cef-isolated"]' || '["windows-2025"]') }}
-    timeout-minutes: ${{ inputs.mode == 'self-hosted' && 2880 || 360 }}
+    runs-on: windows-2025
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -29,3 +29,52 @@ jobs:
           path: engine-output/
           if-no-files-found: error
           compression-level: 0
+  browser:
+    needs: source
+    if: inputs.mode != 'inspect'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      ENGINE_INPUT: engine-output
+      MB_TEST_VERSION: engine-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: source-sdk
+          path: engine-output
+      - name: Compile the Win32 browser using only the new SDK
+        run: |
+          foreach ($phase in "prepare","compile","link","package","launch") {
+            ./ci/windows.ps1 cef $phase
+          }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: source-browser
+          path: out/mybrowser-windows-cef-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: browser
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: 'source-*'
+          merge-multiple: true
+          path: publish
+      - name: Publish the tested SDK separately from stable browser releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: publish
+        run: |
+          tag="cef-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sha256sum cef-windows-x64.zip mybrowser-windows-cef-x64.zip source-sdk.json > SHA256SUMS
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Chromium + CEF x64 · $tag" \
+            --notes "Windows x64 SDK and tested browser built from pinned sources. See source-sdk.json and https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            cef-windows-x64.zip mybrowser-windows-cef-x64.zip source-sdk.json SHA256SUMS

@@ -43,6 +43,9 @@ mybrowser-glibc 是可选常规版，适用于带 libcurl 的 Ubuntu 24.04 兼�
     shutil.copytree("stage", root, dirs_exist_ok=True)
     mode = ("完整网页模式，内含 Chromium、V8、CEF 运行库和资源。请保留整个目录。"
             if target == "cef" else "静态阅读版，适合阅读 HTML 文本和链接，不执行网页脚本。")
+    if target == "cef":
+        engine = json.loads((root/"ENGINE.json").read_text(encoding="utf-8"))
+        mode += " 本项目源码构建的内核。" if engine["origin"] == "source-build" else " 使用上游预编译内核。"
     return f"""Windows x64
 完整解压到可写目录，双击 mybrowser.exe。无需安装。
 {mode}
@@ -51,7 +54,7 @@ mybrowser-glibc 是可选常规版，适用于带 libcurl 的 Ubuntu 24.04 兼�
 
 def build(target):
     name = NAMES[target]
-    version = os.environ["GITHUB_REF_NAME"]
+    version = os.environ.get("MB_TEST_VERSION") or os.environ["GITHUB_REF_NAME"]
     root = Path("portable") / name
     root.mkdir(parents=True)
     instructions = populate(target, root)

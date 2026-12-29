@@ -1,7 +1,7 @@
 param([string]$Flavor, [string]$Phase)
 $ErrorActionPreference="Stop"
 $PSNativeCommandUseErrorActionPreference=$true
-$version=$env:GITHUB_REF_NAME.Substring(1)
+$version=if ($env:MB_TEST_VERSION) { $env:MB_TEST_VERSION } else { $env:GITHUB_REF_NAME.Substring(1) }
 if ($Phase -eq "prepare") {
 python ci/deps.py
 New-Item -ItemType Directory out,stage | Out-Null
@@ -24,6 +24,7 @@ if ($Flavor -eq "cef"){
     Copy-Item cef/Release/*.json stage
     Copy-Item cef/Release/bootstrap.exe stage/mybrowser.exe
     Copy-Item build/Release/mybrowser.dll stage
+    Copy-Item cef/ENGINE.json stage
     Copy-Item cef/LICENSE.txt stage/LICENSE-CEF.txt
     Copy-Item vendor/nlohmann/LICENSE.MIT stage/LICENSE-json.txt
 } else {

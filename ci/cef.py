@@ -1,24 +1,56 @@
-"""Acquire the pinned CEF SDK on the Windows runner before configuring CMake."""
-import hashlib
-import tarfile
+"""Install the selected CEF SDK. Source selection never falls back to the CDN."""
+import json
+import os
+from pathlib import Path
 import shutil
 import subprocess
-from pathlib import Path
+import tarfile
 from urllib.parse import quote
 
-name = 'cef_binary_150.0.26+g3457369+chromium-150.0.7871.323_windows64_minimal'
-url = 'https://cef-builds.spotifycdn.com/' + quote(name) + '.tar.xz'
-archive = Path('cef.tar.xz')
-subprocess.run(['curl.exe','--fail','--retry','2','--max-time','180','-sSL',url,'-o',str(archive)],check=True)
-print('Downloaded CEF',archive.stat().st_size,flush=True)
-with archive.open('rb') as stream:
-    if hashlib.file_digest(stream,'sha1').hexdigest()!='1aaa6f741402f2abea0f6a7d36779fec3c734398':
-        raise ValueError('Unexpected CEF archive')
-with archive.open('rb') as stream:
-    if hashlib.file_digest(stream,"sha256").hexdigest()!="c9a56b734303c9958177cb2d64a8cfca3995e19a28cbcfabe586a2d9e69e5ac9":
+from engine_sdk import ARCHIVE, LOCK, digest, install_sdk, validate_sdk, verify_metadata
+
+
+def fetch(url, path):
+    subprocess.run(["curl.exe", "--fail", "--retry", "2", "--max-time", "240",
+                    "-sSL", url, "-o", str(path)], check=True)
+
+
+def upstream(dest):
+    name = (f"cef_binary_{LOCK['cef_version']}+g{LOCK['cef'][:7]}+chromium-"
+            f"{LOCK['chromium_version']}_windows64_minimal")
+    archive = Path("cef.tar.xz")
+    fetch("https://cef-builds.spotifycdn.com/" + quote(name) + ".tar.xz", archive)
+    if digest(archive) != LOCK["upstream_sha256"]:
         raise ValueError("CEF SHA-256 mismatch")
-print('Verified archive. Extracting SDK',flush=True)
-with tarfile.open(archive,'r|xz') as tar:
-    tar.extractall('sdk',filter='data')
-shutil.move(Path('sdk')/name,Path('cef'))
-print('CEF SDK ready',flush=True)
+    with tarfile.open(archive, "r|xz") as tar:
+        tar.extractall("sdk", filter="data")
+    shutil.move(Path("sdk")/name, dest)
+    validate_sdk(dest)
+    return {"origin": "upstream-prebuilt", "archive": name, "sha256": LOCK["upstream_sha256"]}
+
+
+def acquire(dest):
+    local = os.environ.get("ENGINE_INPUT")
+    pin = Path("ci/source-sdk.json")
+    if not local and not pin.exists():
+        return upstream(dest)
+    if local:
+        pin = Path(local)/"source-sdk.json"
+    meta = json.loads(pin.read_text(encoding="utf-8"))
+    verify_metadata(meta)
+    if local:
+        expected = os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+        if meta["build"] != expected or meta["commit"] != os.environ["GITHUB_SHA"]:
+            raise ValueError("Unexpected SDK workflow run")
+        archive = Path(local)/ARCHIVE
+    else:
+        archive = Path(ARCHIVE)
+        fetch(f"https://github.com/{meta['repository']}/releases/download/cef-{meta['build']}/{ARCHIVE}", archive)
+    install_sdk(archive, meta, dest)
+    return {"origin": "source-build", **meta}
+
+
+if __name__ == "__main__":
+    provenance = acquire(Path("cef"))
+    Path("cef/ENGINE.json").write_text(json.dumps(provenance, indent=2)+"\n", encoding="utf-8")
+    print("CEF SDK ready:", provenance["origin"], provenance["sha256"])
