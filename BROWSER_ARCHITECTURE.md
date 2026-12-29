@@ -1,0 +1,455 @@
+# 个人轻量浏览器设计指南
+
+> 项目 `my_new_browser` · 技术选型草案 · 尚未实现或跑分
+
+首版建议在 **Linux 上用 C++20、CEF Views 和 Alloy 风格的网页视图**做一个桌面浏览器。用 CMake 和 Ninja 构建，SQLite 保存书签、历史和会话。窗口与网页都交给 CEF 管理，暂不引入 Qt。先验证日常浏览、中文输入和多标签恢复，再决定哪些地方值得深入 Chromium。
+
+这条路线优先照顾桌面端的网页兼容性、跨平台复用和自定义标签管理。代价是需要随应用分发 Chromium 运行库，并持续更新。如果最看重安装包大小，优先看[系统 WebView 方案](#engines)。
+
+**最值得先做的实验**是保存 50 个标签后重启浏览器。界面立即显示 50 个标签的标题，只加载上次选中的网页。分别测量窗口可操作时间、总内存和第一次切换到未加载标签的延迟。这个实验能同时说明节省了什么，以及把多少等待时间留到了下一次点击。
+
+## 目录
+
+1. [怎么定义轻量，为什么选这套技术](#goals)
+2. [从输入网址到屏幕显示](#navigation)
+3. [进程、线程与渲染管线](#processes)
+4. [浏览器引擎和多端路线](#engines)
+5. [桌面界面、CEF 风格与渲染方式](#desktop)
+6. [项目分层与核心接口](#modules)
+7. [标签页休眠、释放与恢复](#tabs)
+8. [网络过滤、用户数据与权限](#data)
+9. [性能测试与优化顺序](#performance)
+10. [工程目录与开发里程碑](#roadmap)
+11. [官方文档和源码阅读顺序](#references)
+
+<a id="goals"></a>
+
+## 1. 怎么定义轻量，为什么选这套技术
+
+“轻量”有几种不同含义。先选出你最在意的两三项，技术路线就容易判断了。
+
+| 目标 | 优先采取的措施 | 需要接受的代价 |
+|---|---|---|
+| 安装包小 | 复用系统 WebView 或共享运行时 | 各端引擎版本和接口不同 |
+| 冷启动快 | 推迟加载后台页面、历史索引和非必要服务 | 第一次使用某些功能时会有延迟 |
+| 大量标签占用低 | 将标签记录与网页实例分开，按需创建和释放 | 被释放的网页需要重新加载 |
+| 后台省电 | 减少定时唤醒和后台页面活动 | 要保护音乐、通话和实时任务 |
+| 网页交互流畅 | 保留硬件加速，减少主线程阻塞和多余脚本 | 需要针对实际页面测量 |
+| 长期维护省力 | 少改内核，复用上游发布版本 | 一部分内核级功能暂时无法控制 |
+
+**首版的取舍**是优先优化多标签内存、启动速度和空闲 CPU，同时保留桌面 Chromium 兼容性。CEF 自带的 Views 能省去一套独立 UI 依赖。单凭移除 Qt 无法推断总内存能省多少，更无法据此推断 JavaScript 会快多少。
+
+<a id="navigation"></a>
+
+## 2. 从输入网址到屏幕显示
+
+以在地址栏输入 `https://example.com/` 为例。图中展示一次典型导航，实际执行时，资源下载、解析和绘制会交错进行。
+
+```text
+地址栏 → 识别网址或搜索词 → 浏览器主进程发起导航
+                              │
+                 缓存、Service Worker 等可能直接响应
+                              │ 需要联网时
+                 DNS、连接复用或建连、TLS、HTTP
+                              │
+                       接收响应并提交导航
+                              │
+              ┌───────────────┼───────────────┐
+          HTML → DOM      CSS → 样式规则     JS → V8
+              └───────────────┼───────────────┘
+                    样式计算 → 布局 → 绘制
+                              │
+                       光栅化 → 合成 → 显示
+```
+
+| 组件 | 负责什么 | 直接影响的体验 |
+|---|---|---|
+| 浏览器主进程 | 导航、窗口、权限、页面生命周期 | 输入网址、开关标签、弹窗 |
+| Chromium 网络栈 | 连接、证书验证、HTTP 缓存、Cookie | 页面何时开始收到数据 |
+| Blink | HTML、CSS、DOM、布局及众多 Web API | 页面结构、文字排版、点击行为 |
+| V8 | JavaScript 和 WebAssembly | 脚本计算、事件处理、应用逻辑 |
+| Skia | 绘图与光栅化相关工作 | 文字、图片和图形如何变成像素 |
+| 合成器与 Viz | 组合页面和浏览器提交的画面 | 滚动、动画和最终显示 |
+
+### 为什么单独用 V8 无法构成浏览器
+
+V8 能执行表达式、函数和 WebAssembly 模块。网页里的 `document.querySelector()` 要访问 DOM，`fetch()` 需要网络和权限机制，`setTimeout()` 依赖宿主的任务调度。Chromium 将这些能力和 V8 连接起来。
+
+V8 会根据运行情况在 Ignition 字节码解释器、Sparkplug 基线编译器、Maglev 和 TurboFan 等优化层级之间选择。并非每个函数都会经历全部阶段。即使把某段计算速度提高一倍，如果用户正在等待服务器响应或图片解码，页面也可能几乎没有变化。
+
+**定位卡顿时先看时间花在哪里。** 地址栏输入时窗口卡住，先查应用 UI 线程。网页按钮点击后迟迟没反应，查渲染主线程的长任务。页面一直白屏，先看网络请求和首屏依赖。滚动不连续，再看布局、绘制、光栅化和合成。
+
+<a id="processes"></a>
+
+## 3. 进程、线程与渲染管线
+
+### 进程怎样协作
+
+```text
+浏览器主进程    窗口、导航、权限、资源调度
+    ├── 渲染进程 A    Blink、V8、页面主线程及合成线程
+    ├── 渲染进程 B    其他站点或跨站框架
+    ├── 网络服务      连接池、HTTP、缓存、证书验证
+    ├── GPU 进程      图形资源、光栅化及合成相关工作
+    └── 辅助服务      音频、存储等，按平台和配置变化
+```
+
+Chromium 内部使用 Mojo 等机制通信。嵌入 CEF 时，应用通常使用 CEF 回调和进程消息接口。主进程负责协调，渲染进程中的网页代码不能直接获得宿主的文件或系统权限。
+
+**一个标签页不等于一个进程。** 跨站 iframe 可能让一个标签使用多个渲染进程，满足条件的页面也可能共享进程。关闭一个页面后，进程和缓存可能继续存在。内存评估要覆盖整个进程树。
+
+### 应用自己负责哪些线程
+
+| 执行位置 | 适合做 | 避免做 |
+|---|---|---|
+| CEF UI 线程 | 更新控件、切换标签、处理页面创建和关闭 | 同步读写数据库、等待网络 |
+| CEF IO 线程 | 查询已编译的内存规则，快速返回请求决策 | 每个请求查一次磁盘、现场解析整份规则 |
+| 后台工作线程 | 加载图标、编译规则、计算统计信息 | 直接修改 CEF 视图 |
+| 数据库任务队列 | 事务、批量写入、迁移、查询 | 让界面线程等待写入完成 |
+
+优先复用 CEF 消息循环及 `CefTaskRunner`。回调在哪个线程执行，以锁定版本的头文件为准。后台任务完成后把结果投递回正确线程。用稳定的标签 ID 和实例代号识别过期回调，避免已关闭页面的标题覆盖新页面。
+
+### GPU 加速是否值得保留
+
+默认保留 GPU 合成、可用的硬件视频解码和浏览器原有的加速路径。静态网页、视频播放和快速滚动的瓶颈不同。遇到驱动问题时按设备做对照测试，记录 CPU、掉帧、功耗和 GPU 占用，再决定是否需要回退。
+
+<a id="engines"></a>
+
+## 4. 浏览器引擎和多端路线
+
+| 技术路线 | 主要平台 | 网页引擎 / 脚本引擎 | 适用情况与代价 |
+|---|---|---|---|
+| **CEF** | Linux、Windows、macOS | Blink / V8 | 桌面端共用 C++ 接口，需分发并更新运行库 |
+| WebView2 Evergreen | Windows | Blink / V8 | 可复用共享运行时，受公开 API 和运行时版本约束 |
+| WebKitGTK | Linux | WebKit / JavaScriptCore | 易接入 GTK 生态，需验证发行版依赖和网站兼容性 |
+| WKWebView | macOS、iOS | WebKit / JavaScriptCore | 系统集成好，与 Chromium 的行为有差异 |
+| Android WebView | Android | 通常为 Blink / V8 | 自身包体小，需适配不同 WebView 版本 |
+| GeckoView | Android | Gecko / SpiderMonkey | 可构建独立浏览器，应用需要携带引擎 |
+| Qt WebEngine | 主流桌面平台 | Blink / V8 | 已有 Qt 应用接入方便，增加 Qt 部署依赖 |
+| Chromium 源码 | 桌面、Android 等 | Blink / V8 | 可深入修改调度和产品功能，构建、升级、回归成本最高 |
+
+### 推荐的多端组合
+
+- **Linux、Windows、macOS** 先共用 CEF Views 和 C++ 业务层。操作系统专属功能通过少量平台代码接入。
+- **Android** 使用 Kotlin、Android Views 和 Android WebView，通过 JNI 复用适合共享的 C++ 逻辑。
+- **iOS** 使用 Swift、UIKit 和 WKWebView，通过 Objective-C++ 或合适的互操作层复用核心逻辑。
+
+书签、会话格式、过滤规则和资源策略可以共享。输入法、权限提示、下载交互、页面生命周期和系统存储按平台实现。iOS 方案使用 JavaScriptCore，因此这套组合无法保证全平台统一 V8。
+
+### 什么时候改走 Chromium 源码路线
+
+如果必须复用完整 Chrome 产品功能，可以评估从 `chrome/` 产品层裁剪。如果需要自行定义浏览器宿主并控制更底层的网页生命周期，可以从 `content/shell/` 学习 `WebContents`、`BrowserContext` 和 `NavigationController`。
+
+建议先写下具体受阻的能力、可重现的性能问题和预期收益，再评估是否值得长期维护补丁。直接修改 V8 还需要证明瓶颈确实在脚本引擎内。
+
+<a id="desktop"></a>
+
+## 5. 桌面界面、CEF 风格与渲染方式
+
+这部分有三个独立选择，分别决定窗口由谁管理、网页视图使用哪些能力、像素如何到达屏幕。
+
+### 5.1 界面框架
+
+| 界面方案 | 优点 | 主要工作量 |
+|---|---|---|
+| Win32、AppKit、GTK 等平台方案 | 系统交互和外观更容易贴合各平台 | 各端分别维护窗口、控件和嵌入逻辑 |
+| **CEF Views** | 复用 Chromium 的跨平台 C++ UI 体系，无需额外部署 Qt | 自行组合标签栏、导航栏和页面容器 |
+| Qt Widgets + CEF | 控件成熟，复杂设置界面开发方便 | 处理两套框架的集成与部署 |
+| 手写绘制和输入系统 | 高度自定义 | 中文输入法、选区、字体、高 DPI、无障碍和焦点都要处理 |
+
+CEF Views 使用 Chromium 的 UI 体系。若你要求每个平台都采用系统自带控件，应选第一行。若目标是减少独立依赖，同时复用大部分桌面代码，选 CEF Views。
+
+### 5.2 Runtime Style
+
+CEF 官方接口对同一个 Views 窗口内的网页视图组合有明确限制。
+
+| 窗口风格 | 可容纳的网页视图 |
+|---|---|
+| Chrome | 最多一个 Chrome 风格的 BrowserView，还可以容纳多个 Alloy 风格的 BrowserView |
+| Alloy | 只能容纳 Alloy 风格的 BrowserView，可以有多个 |
+
+推荐从 **Alloy 窗口 + Alloy BrowserView** 开始。这样可以自己控制标签栏和页面容器。选择 Alloy 并不会自动缩小 Chromium 二进制文件。
+
+```text
+CefWindow
+└── CefPanel
+    ├── 标签栏       自定义标签、关闭按钮、新建按钮
+    ├── 导航栏       前进、后退、刷新、CefTextfield、菜单
+    └── 内容容器     切换当前可见的 CefBrowserView
+```
+
+### 5.3 窗口化与离屏渲染
+
+普通桌面浏览器优先使用窗口化渲染。需要把网页贴进游戏场景、专用图形界面或自定义纹理时，再考虑离屏渲染（OSR）。
+
+以 1920 × 1080、每像素 4 字节、每秒 60 帧为例，若每一帧都通过 CPU 传递整张画面，原始像素量约为 **498 MB/s**。实际传输量取决于更新区域和共享纹理等机制。这个估算能说明为什么要避免无谓的整帧复制。
+
+**Linux 注意事项**　CEF 自己创建顶层 Views 窗口，与嵌入外部 Wayland 父窗口是两种场景。锁定 CEF 版本后，分别验证 Wayland 和 X11/XWayland 下的中文输入、菜单、剪贴板、多屏缩放与窗口关闭。上游进展见 [Wayland 嵌入跟踪项](https://github.com/chromiumembedded/cef/issues/2804)。
+
+<a id="modules"></a>
+
+## 6. 项目分层与核心接口
+
+建议把业务逻辑放在不依赖 CEF 头文件的 C++ 模块里。桌面首版只实现一个 CEF 后端，后续接入移动端时再根据实际差异扩展接口。
+
+```text
+桌面 CEF Views       Android 原生 UI       iOS 原生 UI
+      └───────────────────┼────────────────────┘
+                   共享 C++ 业务层
+          标签、会话、收藏、规则、资源策略
+                          │
+                页面命令与异步事件接口
+             ┌────────────┼────────────┐
+            CEF      Android WebView   WKWebView
+```
+
+| 模块 | 持有的数据和职责 |
+|---|---|
+| BrowserManager | 启动、窗口、引擎初始化、全局退出顺序 |
+| TabManager | 标签 ID、排序、当前选中项、页面实例关联 |
+| SessionManager | 最近一次会话、异常退出恢复、延迟加载 |
+| ResourceManager | 内存压力、候选标签排序、保护条件和释放决策 |
+| ProfileManager | 用户配置空间、浏览上下文、隐私窗口 |
+| RuleEngine | 站点白名单、资源匹配、规则快照 |
+| Storage | SQLite 事务、查询、迁移和批量写入 |
+| EngineAdapter | 把通用命令转换为具体引擎调用，将回调转换为业务事件 |
+
+### 一个最小的页面接口
+
+以下 C++ 片段说明接口边界，省略具体引擎和错误处理。
+
+```cpp
+#include <cstdint>
+#include <string>
+
+enum class PageState {
+    Unloaded, Loading, Live, Closing, Discarded, Crashed
+};
+
+struct TabRecord {
+    std::uint64_t id{};
+    std::uint64_t generation{};
+    std::string url;
+    std::string title;
+    PageState state = PageState::Unloaded;
+    bool pinned = false;
+    bool keep_alive = false;
+};
+
+class IBrowserPage {
+public:
+    virtual ~IBrowserPage() = default;
+    virtual void Navigate(std::string url) = 0;
+    virtual void GoBack() = 0;
+    virtual void GoForward() = 0;
+    virtual void Reload() = 0;
+    virtual void Stop() = 0;
+    virtual void SetVisible(bool visible) = 0;
+    virtual void RequestClose() = 0;
+};
+```
+
+当前选中的标签由窗口保存。页面是否存在、是否选中、是否正在播放音频分别记录，这样后台播放和选中但仍在加载的情况都能表示。
+
+页面创建、导航、关闭和崩溃通过异步事件返回。每次重建页面时增加 `generation`。例如标签 17 曾经释放过一次，旧实例迟到的标题更新带着第 1 代编号，当前实例已经是第 2 代，业务层就可以忽略旧标题。
+
+### CEF 接口速查
+
+| 要办的事 | 首先查看 |
+|---|---|
+| 初始化应用、处理子进程 | `CefApp`、`CefExecuteProcess`、`CefInitialize` |
+| 创建窗口和网页 | `CefWindow`、`CefBrowserView`、`CefClient` |
+| 导航、前进、后退 | `CefFrame`、`CefBrowser` |
+| 标题、地址、加载进度 | `CefDisplayHandler`、`CefLoadHandler` |
+| 弹窗、创建、关闭 | `CefLifeSpanHandler`、`CefBrowserHost` |
+| 导航与子资源过滤 | `CefRequestHandler`、`CefResourceRequestHandler` |
+| 下载和权限 | `CefDownloadHandler`、`CefPermissionHandler` |
+| 用户数据隔离 | `CefRequestContext` |
+| 调度到指定线程 | `CefTaskRunner`、`CefPostTask` |
+
+<a id="tabs"></a>
+
+## 7. 标签页休眠、释放与恢复
+
+### 从恢复 50 个标签开始
+
+假设上次退出时打开了 50 个页面，当前选中第 8 个。下次启动按以下顺序处理。
+
+1. 从 SQLite 读出窗口、标签顺序、标题、URL 和选中项。隐私窗口不参与恢复。
+2. 创建标签栏，显示全部 50 条记录。先只为第 8 个标签创建网页实例。
+3. 用户第一次点击第 20 个标签时，立即切换选中状态，显示加载反馈，再创建其网页实例。
+4. 保留最近访问的页面。内存紧张时，优先评估久未访问且允许重载的页面。
+5. 首次切回已释放的页面时重新导航，同时记录等待时间和恢复失败情况。
+
+这个例子只说明创建了多少网页实例。实际产生多少进程、节省多少内存，必须测量。
+
+### 隐藏、冻结和释放有什么区别
+
+| 操作 | 网页状态 | 切回时的代价 |
+|---|---|---|
+| 隐藏 | 网页仍然存在，后台活动可能被引擎节流 | 通常只需切换视图 |
+| 冻结 | 暂停部分可冻结任务，页面状态通常仍驻留 | 需要恢复调度，具体取决于引擎 |
+| 释放 | 关闭实例，保留可恢复的标签记录 | 重新加载，内存中的应用状态可能丢失 |
+| 延迟创建 | 尚未加载该网页 | 第一次访问时才加载 |
+
+CEF Views 可以通过 `CefView::SetVisible()` 控制可见性。`CefBrowserHost::WasHidden()` 只适用于禁用窗口渲染的场景。不要将它用于普通窗口化页面，也不要把隐藏计为冻结成功。Chrome 产品层的完整标签管理能力不能假定在 CEF 中都有对应接口。
+
+### 释放前的判断顺序
+
+1. **先排除受保护页面。** 当前标签、用户指定常驻、播放音视频、通话、上传、编辑中的页面，以及无法安全重放的表单提交都应优先保留。
+2. **无法判断时保守处理。** 应用并不能可靠识别所有网站的未保存状态。首版可从手动释放或允许自动重载的站点清单开始。
+3. **再按使用情况排序。** 结合最后访问时间、最近切换频率、重载成本和系统内存压力选择候选。保留数量根据设备实测调整。
+4. **逐步回收。** 每次只处理少量候选，等待引擎完成关闭，再重新观察系统压力，避免一次释放过多。
+5. **提供常驻开关。** 让使用者可以明确保护在线文档、后台任务和重要会话。
+
+### 关闭是一个异步过程
+
+```text
+Live → 保存恢复信息 → Closing → 收到 OnBeforeClose → Discarded
+                       └── 用户取消关闭或页面仍在使用 → 保留实例
+Discarded → 用户重新选中 → Loading → Live
+```
+
+应用应允许网页正常处理离开提示。仅发出关闭请求时，不能立即销毁关联数据。以 `OnBeforeClose` 作为实例即将销毁的确认，区分“释放页面但保留标签”和“用户删除整个标签”。如果关闭过程中用户又切回该标签，应在关闭结果确定后再决定是否重建，避免出现两个实例。
+
+只保存 URL、标题和滚动位置，无法恢复完整的 JavaScript 堆、撤销历史、上传进度或所有前进后退记录。对提交订单等操作，避免自动重放请求。
+
+<a id="data"></a>
+
+## 8. 网络过滤、用户数据与权限
+
+### 8.1 请求过滤
+
+网页网络请求沿用 Chromium 的连接池、缓存、Cookie 和证书验证机制。应用在公开回调中决定是否允许资源加载，避免额外维护一套网页网络栈。
+
+```text
+请求 → 站点例外规则 → 域名与资源类型判断 → URL 规则 → 允许或取消
+```
+
+第一版用哈希集合和按域名标签划分的后缀规则即可。需要匹配大量关键词时再评估 Aho-Corasick，复杂表达式可以评估 RE2。是否值得引入这些依赖取决于规则量与实测开销。
+
+- 在后台解析规则，生成只读快照。更新成功后整体替换，失败时沿用上一版。
+- `OnBeforeResourceLoad` 通常运行在 IO 线程，尽量只做内存查询。来自 Service Worker 等来源的请求可能没有关联的浏览器或框架对象。
+- 提供按站点暂停过滤的入口。登录、支付、验证码和媒体播放应进入兼容性测试清单。
+- 比较性能时分别测量关闭过滤和启用过滤的结果，以区分引擎差异与少加载资源产生的收益。
+
+### 8.2 用户配置和存储
+
+| 数据 | 推荐保存位置 |
+|---|---|
+| Cookie、HTTP 缓存、IndexedDB、网站本地存储 | 引擎管理的独立配置目录 |
+| 书签、历史、访问次数、会话、下载记录 | 应用 SQLite 数据库 |
+| 界面偏好、快捷键、简单设置 | 配置文件或 SQLite，选择一个权威来源 |
+| 机密凭据 | 操作系统凭据库或适合平台的受保护存储 |
+| 隐私窗口 | 独立的临时浏览上下文，不写入普通业务历史和恢复记录 |
+
+CEF 通过 `CefRequestContext` 管理浏览上下文。普通与工作配置应使用不同的持久化目录，遵守当前版本的根缓存路径约束。SQLite 可以采用 WAL、批量事务和独立写入队列。不要直接修改 Chromium 的内部数据库。
+
+隐私模式仍要考虑下载文件、应用日志和系统级记录。需要明确说明哪些内容会留在设备上，日志默认避免记录完整查询参数和敏感页面内容。
+
+### 8.3 权限与更新
+
+- 摄像头、麦克风、定位和通知权限按来源管理，弹窗中明确显示申请网站，并允许撤销。
+- 保留沙箱、站点隔离、证书验证和正常的多进程架构。网页调用宿主功能时只提供必要接口，检查来源和参数。
+- 发布包记录 CEF 与 Chromium 版本。升级时回归导航、输入法、下载、会话恢复和权限流程。自用浏览器也需要及时更新内核。
+
+<a id="performance"></a>
+
+## 9. 性能测试与优化顺序
+
+**目前没有实测结果。** 不能从去掉 Qt、选择 Alloy 或减少网页实例数量，直接推算相对 Chrome 的提速比例。尤其是 Chrome 本身也可能延迟恢复或回收后台标签。
+
+### 9.1 如何做一次公平的对照
+
+1. 固定机器、系统、电源模式、屏幕缩放、网址集合和网络条件。使用 Release 构建，记录 Chromium 主版本、GPU 后端和启动参数。
+2. 同时准备两个对照。用同一 CEF 版本的最小示例观察应用额外开销，用日常配置的 Chrome 比较最终体验。记录 Chrome 的内存节省设置。
+3. 将冷启动和热启动分开。固定起点和终点，例如从启动进程到地址栏能接受输入。首次内容绘制与可交互时间单独记录。
+4. 先使用固定的本地测试页控制波动，再用真实网站验证。每个场景重复多次，记录中位数；样本足够时再报告 P95，保留异常和失败次数。
+5. 每次只改变一个因素。比较延迟加载时保持过滤规则一致，比较过滤效果时保持恢复策略一致。
+
+### 9.2 测试清单
+
+| 场景 | 主要指标 | 不能忽略的代价 |
+|---|---|---|
+| 空白页启动 | 窗口可交互时间、进程树总内存 | 是否把全部工作推迟到第一次输入 |
+| 恢复 50 个标签 | 可操作时间、首个内容出现时间、峰值及稳定内存 | 第一次切换未加载标签的延迟 |
+| 10 个已加载页面轮换 | 标签切换延迟、重载次数 | 是否频繁回收刚访问过的页面 |
+| 静置 30 分钟 | CPU 时间、唤醒次数、内存变化 | 音乐或后台任务是否中断 |
+| 滚动和播放视频 | 掉帧、CPU、GPU、功耗 | 驱动兼容性和视频质量 |
+| 文档编辑、表单、通话 | 数据完整性、误释放次数 | 对未保存内容的影响 |
+| 长时间反复开关页面 | 稳定内存、进程数、句柄或文件描述符数量 | 资源是否持续增长 |
+
+Linux 优先汇总同一时刻整个进程树的 PSS，另看私有内存和 GPU 占用。直接累加 RSS 容易重复统计共享页。内存下降比例可按 `(对照值 - 实验值) / 对照值 × 100%` 计算，并同时报告原始数值。
+
+### 9.3 首轮实验记录表
+
+| 指标 | Chrome | 最小 CEF 示例 | 自研版 | 备注 |
+|---|---|---|---|---|
+| 冷启动至可输入（ms） | 待测 | 待测 | 待测 | 标明冷启动条件 |
+| 空白页总 PSS（MiB） | 待测 | 待测 | 待测 | 同等静置时间 |
+| 恢复 50 个标签后的总 PSS（MiB） | 待测 | 不适用 | 待测 | 同时记录实际加载数 |
+| 已驻留标签切换（ms） | 待测 | 不适用 | 待测 | 切换至页面可见 |
+| 被释放标签恢复（ms） | 待测 | 不适用 | 待测 | 切换至内容可交互 |
+| 静置 30 分钟的 CPU 时间（s） | 待测 | 待测 | 待测 | 进程树累计值 |
+
+### 9.4 工具与优化次序
+
+| 现象 | 首选工具 | 优先检查 |
+|---|---|---|
+| 启动或切换卡顿 | Perfetto、Tracy、Linux perf | UI 线程同步任务、数据库和初始化顺序 |
+| 开关页面后内存持续增长 | Linux smaps_rollup、heaptrack | 实例引用、图标缓存、未完成任务 |
+| 网页交互慢 | DevTools Performance、Speedometer | 长任务、脚本、布局和重绘 |
+| 脚本计算慢 | JetStream、CPU 采样 | 是否真由 JS 或 WebAssembly 主导 |
+| 滚动、动画掉帧 | Perfetto、MotionMark | 合成、光栅化和驱动路径 |
+
+先做延迟创建、会话恢复、异步存储和按需释放，再考虑请求过滤和资源调度。等热点稳定后再评估 LTO、ThinLTO 和 PGO。给应用开启这些编译优化，只会影响参与本次编译及链接的代码，无法重新优化预编译的 Chromium 运行库。
+
+<a id="roadmap"></a>
+
+## 10. 工程目录与开发里程碑
+
+建议目录可以按下面的职责划分。首版只创建正在使用的模块。
+
+```text
+my_new_browser/
+├── CMakeLists.txt
+├── cmake/                 CEF 版本、平台配置、打包
+├── src/
+│   ├── app/               入口、进程初始化、退出
+│   ├── core/              标签、会话、配置、调度策略
+│   ├── engine/cef/        CEF 适配和回调
+│   ├── ui/views/          窗口、标签栏、地址栏
+│   ├── storage/           SQLite、数据迁移
+│   ├── filter/            资源匹配和规则快照
+│   └── platform/          操作系统专属能力
+├── tests/                 单元测试和浏览器交互测试
+├── benchmarks/            场景、测试页面、结果
+└── resources/             图标和本地化资源
+```
+
+| 阶段 | 实现内容 | 通过条件 |
+|---|---|---|
+| 0.1　Linux 单窗口 | 锁定 CEF，跑通官方示例，做地址栏和基础导航 | 中文输入、剪贴板、前进后退、正常退出均可靠，留下性能基线 |
+| 0.2　日常浏览 | 多标签、弹窗、书签、历史、下载、权限 | 关闭取消、页面崩溃和异常退出可处理 |
+| 0.3　会话与资源 | 延迟恢复、手动释放、页面保护、内存监测 | 完成 50 标签对照，保护编辑内容和后台音频 |
+| 0.4　个性化 | 站点过滤、例外规则、独立配置空间 | 能定位误拦截，配置空间之间不串数据 |
+| 0.5　桌面多端 | Windows、macOS、Wayland 验证和打包 | 核心流程在各平台回归通过，能可靠升级 CEF |
+| 0.6　移动端 | Android WebView、WKWebView 适配 | 共用数据格式，明确各端能力差异 |
+| 后续评估 | 自编译 CEF 或维护 Chromium 补丁 | 有公开接口无法满足的具体需求，收益可复测，升级成本可承担 |
+
+**最小可用版本的终点**是一个能稳定浏览日常网站、正常退出、下次启动能恢复标签，同时有基准数据可供比较的 Linux 浏览器。达到这个状态后，再决定下一步是扩展平台，还是继续压低资源占用。
+
+<a id="references"></a>
+
+## 11. 官方文档和源码阅读顺序
+
+1. [CEF 示例项目](https://github.com/chromiumembedded/cef-project) 与 [cefsimple](https://github.com/chromiumembedded/cef/tree/master/tests/cefsimple)　先看构建、子进程入口、窗口创建与关闭。
+2. [cefclient](https://github.com/chromiumembedded/cef/tree/master/tests/cefclient)　按功能查找下载、弹窗、输入和多窗口示例。
+3. [Runtime Style 定义](https://github.com/chromiumembedded/cef/blob/master/include/internal/cef_types_runtime.h)、[BrowserView](https://github.com/chromiumembedded/cef/blob/master/include/views/cef_browser_view.h) 与 [View](https://github.com/chromiumembedded/cef/blob/master/include/views/cef_view.h)　确认窗口组合限制和可见性接口。
+4. [BrowserHost](https://github.com/chromiumembedded/cef/blob/master/include/cef_browser.h) 与 [生命周期回调](https://github.com/chromiumembedded/cef/blob/master/include/cef_life_span_handler.h)　重点阅读关闭流程、`OnBeforeClose` 和 `WasHidden` 的适用条件。
+5. [请求上下文](https://github.com/chromiumembedded/cef/blob/master/include/cef_request_context.h) 与 [资源请求处理](https://github.com/chromiumembedded/cef/blob/master/include/cef_resource_request_handler.h)　核对配置隔离与回调线程。
+6. [Chromium 多进程架构](https://www.chromium.org/developers/design-documents/multi-process-architecture/)、[RenderingNG](https://developer.chrome.com/docs/chromium/renderingng-architecture) 与 [页面生命周期](https://developer.chrome.com/docs/web-platform/page-lifecycle-api)　理解浏览器内部工作和网页可观察到的状态。
+7. [V8 官方文档](https://v8.dev/docs) 与 [Chromium Content Shell](https://chromium.googlesource.com/chromium/src/+/main/content/shell/)　需要深入引擎实现时再读。
+8. [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/)、[Android WebView](https://developer.android.com/develop/ui/views/layout/webapps/webview)、[WKWebView](https://developer.apple.com/documentation/webkit/wkwebview) 与 [WebKitGTK](https://webkitgtk.org/)　用于各平台适配评估。
+
+以上 CEF 源码链接指向上游开发分支。实际编译时以项目锁定的发行版本、随包头文件和对应版本示例为准。

@@ -1,0 +1,21 @@
+name: Portable builds
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and exercise Linux CLI and static musl CLI
+        run: VERSION="${GITHUB_REF_NAME#v}" bash ci/linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: out/
+          if-no-files-found: error

@@ -1,0 +1,11 @@
+/build*/
+/out/
+/vendor/
+/data/
+/android/.gradle/
+**/.cxx/
+**/build/
+*.jks
+*.keystore
+local.properties
+.env*
