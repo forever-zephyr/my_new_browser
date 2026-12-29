@@ -10,8 +10,8 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · src/core 与 src/linux 支持共享配置、书签、文本阅读、交互跳转、导入导出、HTTPS WebDAV。tests/integration.py 通过真实 Apache 检查不同本地目录之间的同步与冲突。
 - implemented · src/win32 的静态阅读版采用 Win32 控件、WinHTTP 和静态 CRT，测试检查依赖、标题版本号和真实页面加载。
 - in progress · Win32 CEF 版本使用独立沙箱进程及原生 C++ 窗口，验证页面脚本、部署资源和退出行为。
-- in progress · Android 通过 JNI 复用共享配置和同步决策，系统 WebView 渲染，等待模拟器及签名核对。
-- in progress · release.yml 归集原件、按尺寸生成 UPX 版本、上传许可证与 SHA256SUMS。
+- implemented · Android 通过 JNI 复用共享配置和同步决策，系统 WebView 渲染，三个 ABI 的预览签名包已通过签名检查，模拟器确认 WebView、版本号、新标签及菜单。
+- implemented · release.yml 归集原件、按尺寸生成 UPX 版本、上传许可证与 SHA256SUMS。
 
 ## Planned Features
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。

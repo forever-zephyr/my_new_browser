@@ -41,7 +41,7 @@ HFONT font{};
 HBRUSH paper=CreateSolidBrush(RGB(243,247,250));
 std::vector<Tab> pages;
 int selected=0,lastId=0,workers=0,davMode=Sync;
-bool quitting=false,syncing=false,smoke=false;
+bool quitting=false,syncing=false;
 Config config;
 fs::path root,file;
 wstring caption;
@@ -118,7 +118,6 @@ public:
     void OnTitleChange(CefRefPtr<CefBrowser>,const CefString& t) override{
         if(auto* p=findTab(id)){
             p->title=t.ToString();retitle();
-            if(smoke && p->title=="V8 ready")PostMessageW(win,WM_CLOSE,0,0);
         }
     }
     bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> f,CefRefPtr<CefRequest> r,bool,bool) override{
@@ -128,8 +127,13 @@ public:
         if(f->IsMain() && findTab(id)==&current()){
             b->GetHost()->SetZoomLevel(std::log(config.zoom/100.0)/std::log(1.2));
             note("HTTP "+std::to_string(code)+"   ·   Chromium");
-            if(smoke && code==200 && current().title=="V8 ready") PostMessageW(win,WM_CLOSE,0,0);
         }
+    }
+    bool DoClose(CefRefPtr<CefBrowser> b) override{
+        // Destroy only this child after CEF has run beforeunload. The normal
+        // default posts WM_CLOSE to the top-level window, including on tab close.
+        auto child=b->GetHost()->GetWindowHandle();
+        return child && PostMessageW(win,WM_APP+5,id,(LPARAM)child);
     }
     void OnBeforeClose(CefRefPtr<CefBrowser> b) override{
         auto* p=findTab(id);
@@ -376,7 +380,6 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
             if(r->error.empty()){p->url=r->url;p->page=std::move(r->page);p->title=p->page.title;}
             else p->page.text=r->error;
             if(p==&current())showPage();else retitle();
-            if(smoke && !p->page.title.empty())PostMessageW(win,WM_CLOSE,0,0);
         }
 #endif
         return 0;}
@@ -386,7 +389,16 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         std::unique_ptr<string> target((string*)l);
         if(!quitting)createTab(*target);
         return 0;}
+#ifdef MB_CEF
+    case WM_APP+5:{
+        auto* p=findTab(int(w));
+        HWND child=(HWND)l;
+        if(p&&p->web&&p->web->GetHost()->GetWindowHandle()==child&&IsChild(win,child))
+            DestroyWindow(child);
+        return 0;}
+#endif
     case WM_CLOSE:
+        if(quitting)return 0;
         quitting=true;
 #ifdef MB_CEF
         for(auto& p:pages){
@@ -434,8 +446,7 @@ int run(HINSTANCE instance){
     links=widget(win,L"COMBOBOX",Link,L"",CBS_DROPDOWNLIST|WS_VSCROLL,0,0,0,0);
 #endif
     layout();ShowWindow(win,SW_SHOW);
-    smoke=wcsstr(GetCommandLineW(),L"--ci-smoke")!=nullptr;
-    createTab(smoke?"http://127.0.0.1:18123/index.html":config.home);
+    createTab(config.home);
 #ifdef MB_CEF
     CefRunMessageLoop();
 #else
