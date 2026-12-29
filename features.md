@@ -17,6 +17,9 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · Android 原生顶部工具栏、标签列表及本地新标签页，按需创建 WebView。tests/device.py 检查首次导航、标签数、设置与实际内核。模拟器截图随测试任务保留。
 - implemented · 无已有配置时使用本地起始页。各端 BUILDINFO.json 记录来源和文件摘要，由 tests/bundles.py 核对。v0.2.0 发布任务已验证四个归档。
 
+- implemented · [内核预检](docs/ENGINE_BUILD.md)核对 CEF 与 depot_tools 源码、Chromium 标签、GN 参数和 Windows 运行环境。仅使用标准 GitHub 托管机器。
+- in progress · engine.yml 负责 Windows x64 内核源码编译、SDK 校验、跨任务浏览器启动及独立预发布。完整验收要求实际编译和浏览器测试都通过。资源受单次任务时长、磁盘和内存限制。
+
 ## Planned Features
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
@@ -28,6 +31,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-29 分离源码 SDK 与应用构建，增加来源清单、SDK 往返测试和独立预发布步骤。
 - 2026-12-29 重做桌面与移动端标签，记录 Windows 受控对照数据，固定 CI 直接依赖并收紧 Android 预览构建。
 - 2026-12-29 初始实现 C++ 核心、CLI、Win32、Android 与远端测试流程。
 - 2026-12-29 [v0.1.2](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.1.2) 已发布。[GitHub Actions](https://github.com/forever-zephyr/my_new_browser/actions/runs/52457156465) 的 7 个任务通过，源提交为 0acc27d。

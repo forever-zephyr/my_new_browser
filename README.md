@@ -2,6 +2,12 @@
 
 一个共享 C++20 配置与同步逻辑的个人浏览器。Windows 有两种原生 Win32 窗口，Android 使用系统 WebView，Linux 提供文本浏览 CLI。当前版本优先解决多端浏览、便携数据和配置迁移。
 
+## 源码与内核
+
+[共享 C++](src/core/) · [Windows](src/win32/) · [Android](android/) · [Linux](src/linux/) · [构建脚本](ci/) 均在本公开仓库。自研部分暂未指定开源许可证，第三方许可保持不变。
+
+[内核源码构建指南](docs/ENGINE_BUILD.md)列出固定的 Chromium、CEF 和 depot_tools 提交、免费 GitHub Actions 任务和验收条件。v0.2.0 的 Windows 完整版使用上游 CEF 发行包。后续 Windows 完整包通过 ENGINE.json 标识内核来源。
+
 ## 下载与启动
 
 从 [最新 Release](https://github.com/forever-zephyr/my_new_browser/releases/latest) 选一个平台包。每个包包含独立目录、START-HERE.txt、使用说明、示例配置、第三方声明和许可原文。不要只提取 CEF 版的 EXE。更新前先备份已有配置。
