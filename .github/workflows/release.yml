@@ -19,3 +19,21 @@ jobs:
           name: linux
           path: out/
           if-no-files-found: error
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [static, cef]
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and open a real page in the Win32 window
+        run: ./ci/windows.ps1 ${{ matrix.flavor }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.flavor }}
+          path: out/
+          if-no-files-found: error
