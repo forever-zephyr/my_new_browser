@@ -15,7 +15,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 - implemented · src/win32/toolbar.inl 和 main.cpp 提供横向标签、常用快捷键和本地新标签，两种模式均通过 tests/windows.py 的真实窗口切换、首次导航、中键关闭和书签回归。对照数据见 BROWSER_ARCHITECTURE.md。
 - implemented · Android 原生顶部工具栏、标签列表及本地新标签页，按需创建 WebView。tests/device.py 检查首次导航、标签数、设置与实际内核。模拟器截图随测试任务保留。
-- in progress · 无已有配置时使用本地起始页。各端 BUILDINFO.json 记录来源和文件摘要，由 tests/bundles.py 核对。等待全平台发布任务验证。
+- implemented · 无已有配置时使用本地起始页。各端 BUILDINFO.json 记录来源和文件摘要，由 tests/bundles.py 核对。v0.2.0 发布任务已验证四个归档。
 
 ## Planned Features
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
@@ -54,3 +54,9 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 ### v0.1.3 发布记录
 
 2026-12-29 [Release](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.1.3) · [GitHub Actions](https://github.com/forever-zephyr/my_new_browser/actions/runs/52462416131) · 提交 ae32e6f。七个任务均通过。Windows 两个 ZIP 从新目录启动并完成标签和书签测试，CEF 版两次收到脚本请求。Linux 从 tar.gz 运行静态与常规 CLI，通过 HTTPS 和 WebDAV 回归。Android 模拟器安装从通用 ZIP 提取的预览 APK，内核弹窗显示的 com.google.android.webview 83.0.4103.106 与该模拟器系统报告一致。该版本号仅代表测试环境，其他设备取决于本机 WebView。
+
+### v0.2.0 发布记录
+
+2026-12-29 [Release](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.2.0) · [GitHub Actions](https://github.com/forever-zephyr/my_new_browser/actions/runs/52466317077) · 提交 0264d34。7 个任务均通过，GitHub 上 10 个附件的摘要与 SHA256SUMS 一致。归档检查覆盖 BUILDINFO.json 的来源提交、运行编号和内部文件摘要。Windows 两种模式均通过无配置启动、关闭、已有配置导航、横向切换、中键关闭和书签回归。Android 模拟器检查本地页、WebView 导航与菜单。预览 APK 使用临时证书签名，禁止应用调试，仅声明 INTERNET。
+
+正式版新建 8 个空标签，CEF 从 6 个进程保持在 6 个，私有提交内存增加约 0.29 MiB。阅读版保持在 1 个进程，增加约 0.01 MiB。两者新增首页请求均为 0。单次运行存在波动，对照方法与限制见 [架构文档](BROWSER_ARCHITECTURE.md)。本次验证未包含独立安全审计、源码到二进制的可复现性或 Android 真机。
