@@ -15,11 +15,17 @@
 
 Release 还保留单独的 EXE、Linux 可执行文件与 APK。SHA256SUMS 可用于校验下载文件。macOS 目前只预留接口。
 
+### 如何核对下载包
+
+先比对 Release 上的 SHA256SUMS。Windows 可使用 PowerShell 的 `Get-FileHash .\mybrowser-windows-cef-x64.zip -Algorithm SHA256`，Linux 可使用 `sha256sum mybrowser-linux-x64.tar.gz`。每个归档的 BUILDINFO.json 记录来源仓库、提交、工作流运行编号和包内其余文件的 SHA-256。发布任务会逐项复核。摘要验证的是文件一致性，不能证明代码安全或独立证明作者身份。
+
+本项目公开了自研源码，尚未为自研部分指定开源许可证。依赖原文见 licenses/，核验范围和未覆盖部分见 [第三方清单](THIRD_PARTY.md)。CEF 和静态 TLS 组件需要随版本更新。浏览敏感站点前请确认浏览器、系统和实际使用的网页内核都在维护期内。
+
 ### Android 为什么只有几 MB
 
 APK 内含应用界面和三个架构的 C++ 共享核心，调用 Android 系统提供的 WebView。常见的 Android WebView 基于 Chromium，包含 Blink 和 V8。APK 没有重复分发独立 Chromium。实际引擎来源和版本由设备决定，可从 **菜单 → 浏览器内核** 查看当前 WebView 提供程序的包名与版本。请在系统中启用并更新 WebView。
 
-Android 需要安装 APK。文件名含 preview 表示使用本次 CI 的临时调试签名，升级前先导出配置。若系统报告签名冲突，先确认已备份，再卸载旧版、安装新版并导入配置。正式签名包使用仓库 Actions 签名配置。
+Android 需要安装 APK。文件名含 preview 表示使用本次 CI 的临时调试证书签署 Release 构建，应用调试已关闭，升级前先导出配置。若系统报告签名冲突，先确认已备份，再卸载旧版、安装新版并导入配置。正式签名包使用仓库 Actions 签名配置。
 
 ### Linux 解压示例
 
@@ -34,7 +40,10 @@ cd mybrowser-linux-x64
 
 ## 使用桌面和手机界面
 
-窗口标题或 Android 顶部显示构建版本。输入 HTTP(S) 地址、域名或搜索词并回车。Windows 上方下拉框切换标签，＋ 新建，× 关闭。Android 底栏的数字按钮展开标签列表。☆ 添加或取消收藏，菜单列出已存书签。
+窗口标题或 Android 顶部显示构建版本。没有保存配置时，图形界面从本地新标签页启动。保存过配置的用户启动时仍打开配置中的首页。点击 ＋ 只显示本地搜索、首页和书签入口，首次导航时再创建网页实例或发起阅读请求。输入 HTTP(S) 地址、域名或搜索词并回车，搜索词会提交给 DuckDuckGo。
+
+- Windows 点击横向标签切换，中键或 × 关闭，右侧箭头列出所有标签。Ctrl+L 定位地址栏，Ctrl+T 新建，Ctrl+W 关闭，Ctrl+Tab 和 Ctrl+Shift+Tab 切换，Ctrl+1 到 Ctrl+8 选择标签，Ctrl+9 选末页。F5 刷新，Alt+左右方向键前进后退。点星号或 Ctrl+D 收藏。导入、导出和 WebDAV 在菜单的“配置与同步”中。
+- Android 顶栏数字显示标签数，点按切换或关闭，长按关闭当前页。系统返回键优先返回上一页，无历史时可关闭多余标签。菜单里可刷新、前进、管理书签、查看内核。在“设置”中管理首页、缩放、脚本、配置和 WebDAV。
 
 - 菜单可设置首页、导入或导出 JSON、同步 WebDAV。完整网页模式另可调整缩放和 JavaScript 设置。Windows 的 JavaScript 设置从新标签起生效。
 - Win32 阅读版底部选择带编号的链接。它和 Linux CLI 只提取静态 HTML 的文本和常用链接，适合 UTF-8 文档。脚本生成页面、登录表单、复杂 DOM、视频和还原视觉排版请使用完整网页模式。

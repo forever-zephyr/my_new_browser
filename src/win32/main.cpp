@@ -216,6 +216,10 @@ void navigate(string url,bool remember){
         out.url=r.url;out.page=render(r.url,r.body);
     });
 #endif
+#ifndef MB_CEF
+    // Never leave a previous document visible under the destination URL.
+    SetWindowTextW(view,L"");SendMessageW(links,CB_RESETCONTENT,0,0);
+#endif
     if(fromStart)layout();
     updateBar();
 }
@@ -243,6 +247,7 @@ void tryExit(){
     PostMessageW(win,WM_APP+3,0,0);
 }
 HWND widget(HWND parent,const wchar_t* kind,int id,const wchar_t* title,DWORD style,int x,int y,int w,int h){
+    if(parent==panel){x=px(x);y=px(y);w=px(w);h=px(h);}
     HWND hnd=CreateWindowExW(0,kind,title,WS_CHILD|WS_VISIBLE|style,x,y,w,h,parent,(HMENU)(INT_PTR)id,GetModuleHandleW(nullptr),nullptr);
     SendMessageW(hnd,WM_SETFONT,(WPARAM)font,TRUE);
     return hnd;
@@ -253,8 +258,8 @@ void layout(){
     int w=r.right,h=r.bottom;
     layoutTabs(w);
     for(int i=0;i<4;++i)MoveWindow(GetDlgItem(win,Back+i),px(6+i*38),px(50),px(36),px(36),TRUE);
-    MoveWindow(bar,px(179),px(58),w-px(274),px(22),TRUE);
-    MoveWindow(GetDlgItem(win,Star),w-px(89),px(51),px(34),px(34),TRUE);
+    MoveWindow(bar,px(179),px(58),w-px(285),px(22),TRUE);
+    MoveWindow(GetDlgItem(win,Star),w-px(100),px(51),px(34),px(34),TRUE);
     MoveWindow(GetDlgItem(win,Menu),w-px(44),px(50),px(36),px(36),TRUE);
     bool start=!pages.empty()&&current().url.empty();
     int center=w/2,y=std::max(px(162),h*2/5);
@@ -334,7 +339,7 @@ void dav(int mode){
     davMode=mode;
     RECT r;GetWindowRect(win,&r);
     panel=CreateWindowW(L"MBSettings",mode==Sync?L"WebDAV · 同步配置":mode==Pull?L"采用远端配置":L"采用本机配置",
-        WS_CAPTION|WS_SYSMENU|WS_POPUP,r.left+100,r.top+100,510,292,win,nullptr,GetModuleHandleW(nullptr),nullptr);
+        WS_CAPTION|WS_SYSMENU|WS_POPUP,r.left+100,r.top+100,px(510),px(292),win,nullptr,GetModuleHandleW(nullptr),nullptr);
     widget(panel,L"STATIC",0,L"HTTPS 文件地址",0,18,12,315,22);
     endpoint=widget(panel,L"EDIT",0,L"",WS_BORDER|ES_AUTOHSCROLL,18,38,456,30);
     widget(panel,L"STATIC",0,L"用户名",0,18,80,180,22);
@@ -362,6 +367,10 @@ LRESULT CALLBACK settingsProc(HWND h,UINT m,WPARAM w,LPARAM l){
 void command(int id,int change){
     if(quitting||pages.empty())return;
     auto& p=current();
+    if(id==Address){
+        if(change==EN_KILLFOCUS)SetWindowTextW(bar,wide(p.url).c_str());
+        return;
+    }
     if(id==NextTab||id==PrevTab)id=SelectAt+(selected+(id==NextTab?1:-1)+int(pages.size()))%int(pages.size());
     if(id>=SelectAt&&id<SelectAt+int(pages.size())){
         selected=id-SelectAt;showPage();
@@ -520,7 +529,7 @@ int run(HINSTANCE instance){
     if(view)SetWindowSubclass(view,controlProc,1,0);
     if(links)SetWindowSubclass(links,controlProc,1,0);
     layout();ShowWindow(win,SW_SHOW);
-    createTab(config.home);
+    createTab(fs::exists(file)?config.home:"");
 #ifdef MB_CEF
     CefRunMessageLoop();
 #else

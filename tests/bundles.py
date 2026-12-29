@@ -1,5 +1,6 @@
 """Validate the archives received by the release job, including raw binary identity."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import sys
@@ -20,6 +21,13 @@ def check(target, prefix, files, open_file):
     assert not any(n.startswith("data/") or n.endswith((".jks", ".keystore")) for n in paths)
     assert {*DOCUMENTS, "START-HERE.txt", "licenses/json-MIT.txt"} <= paths
     assert os.environ["GITHUB_REF_NAME"] in open_file(prefix+"/START-HERE.txt").read().decode("utf-8-sig")
+    manifest = json.loads(open_file(prefix+"/BUILDINFO.json").read())
+    assert manifest["target"] == target
+    for key,env in (("commit","SHA"),("run_id","RUN_ID"),("repository","REPOSITORY"),("version","REF_NAME")):
+        assert manifest[key] == os.environ["GITHUB_"+env]
+    assert set(manifest["sha256"]) == paths-{"BUILDINFO.json"}
+    for name,checksum in manifest["sha256"].items():
+        assert digest(open_file(prefix+"/"+name)).hex() == checksum, name
     originals = {}
     if target == "linux":
         originals = {"mybrowser": "mybrowser-linux-musl-static-x64", "mybrowser-glibc": "mybrowser-linux-x64"}

@@ -45,7 +45,18 @@ def sample():
 with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     root=folder/'data'
-    root.mkdir()
+    proc=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder)
+    try:
+        def fresh():
+            h=ui.FindWindowW('MyNewBrowser',None)
+            return h and ui.IsWindowVisible(wt.HWND(ui.GetDlgItem(h,124))) and h
+        # SearchBox is the native start page control, visible only without a URL.
+        wait_for(fresh,'fresh profile start page')
+        ui.PostMessageW(fresh(),0x10,0,0)
+        assert proc.wait(25)==0
+    finally:
+        if proc.poll() is None:proc.terminate()
+    root.mkdir(exist_ok=True)
     settings=root/'settings.json'
     settings.write_text(json.dumps(dict(schema=1,bookmarks=[],javascript=True,zoom=100,
                                         home='http://127.0.0.1:18123/index.html')))

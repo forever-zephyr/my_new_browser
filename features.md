@@ -13,6 +13,10 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · Android 通过 JNI 复用共享配置和同步决策，系统 WebView 渲染，三个 ABI 的预览签名包已通过签名检查，模拟器确认 WebView、版本号、新标签及菜单。
 - implemented · release.yml 归集原件、按尺寸生成 UPX 版本、上传许可证与 SHA256SUMS。
 
+- implemented · src/win32/toolbar.inl 和 main.cpp 提供横向标签、常用快捷键和本地新标签，两种模式均通过 tests/windows.py 的真实窗口切换、首次导航、中键关闭和书签回归。对照数据见 BROWSER_ARCHITECTURE.md。
+- implemented · Android 原生顶部工具栏、标签列表及本地新标签页，按需创建 WebView。tests/device.py 检查首次导航、标签数、设置与实际内核。模拟器截图随测试任务保留。
+- in progress · 无已有配置时使用本地起始页。各端 BUILDINFO.json 记录来源和文件摘要，由 tests/bundles.py 核对。等待全平台发布任务验证。
+
 ## Planned Features
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
@@ -24,6 +28,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-29 重做桌面与移动端标签，记录 Windows 受控对照数据，固定 CI 直接依赖并收紧 Android 预览构建。
 - 2026-12-29 初始实现 C++ 核心、CLI、Win32、Android 与远端测试流程。
 - 2026-12-29 [v0.1.2](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.1.2) 已发布。[GitHub Actions](https://github.com/forever-zephyr/my_new_browser/actions/runs/52457156465) 的 7 个任务通过，源提交为 0acc27d。
 

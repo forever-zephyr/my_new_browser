@@ -1,5 +1,7 @@
 """Assemble each portable directory in its build job, before any GUI launch."""
 import argparse
+import hashlib
+import json
 import os
 import shutil
 import tarfile
@@ -31,7 +33,7 @@ mybrowser-glibc 是可选常规版，适用于带 libcurl 的 Ubuntu 24.04 兼�
     if target == "android":
         apk, = OUT.glob("my_new_browser*.apk")
         shutil.copyfile(apk, root / apk.name)
-        preview = ("这是临时调试签名预览版。升级前请先导出配置。若系统提示签名冲突，"
+        preview = ("这是使用临时调试证书签名的预览版，已关闭应用调试。升级前请先导出配置。若系统提示签名冲突，"
                    "请先备份，再卸载旧版并安装新版。\n") if "preview" in apk.name else ""
         return f"""Android 8+ · 系统 WebView 版
 解压后在手机上点按 {apk.name} 安装。无需再解压 APK。
@@ -58,10 +60,23 @@ def build(target):
     shutil.copytree("licenses", root / "licenses")
     guide = (f"My New Browser  {version}\n\n{instructions}\n\n"
              "settings.example.json 是配置示例。导入会替换现有配置，请先备份。\n"
-             "操作与 WebDAV 同步方法见 README.md，开源声明见 THIRD_PARTY.md 和 licenses/。\n")
+             "操作与 WebDAV 同步方法见 README.md，依赖声明见 THIRD_PARTY.md 和 licenses/。\n")
     (root / "START-HERE.txt").write_text(guide, encoding="utf-8-sig")
     if (root / "data").exists():
         raise ValueError("A portable distribution must not contain a browser profile")
+    provenance = {
+        "target": target,
+        "version": version,
+        "repository": os.environ["GITHUB_REPOSITORY"],
+        "commit": os.environ["GITHUB_SHA"],
+        "run_id": os.environ["GITHUB_RUN_ID"],
+        "sha256": {},
+    }
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            with path.open("rb") as stream:
+                provenance["sha256"][path.relative_to(root).as_posix()] = hashlib.file_digest(stream,"sha256").hexdigest()
+    (root / "BUILDINFO.json").write_text(json.dumps(provenance,indent=2)+"\n",encoding="utf-8")
     if target == "linux":
         archive = OUT / (name + ".tar.gz")
         with tarfile.open(archive, "w:gz") as tf:

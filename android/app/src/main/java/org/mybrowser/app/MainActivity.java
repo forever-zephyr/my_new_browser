@@ -320,7 +320,9 @@ public class MainActivity extends Activity {
         });
         canvas=new FrameLayout(this);canvas.setFocusableInTouchMode(true);
         base.addView(canvas,new LinearLayout.LayoutParams(-1,0,1));
-        start=startPage();setContentView(base);open();navigate(settings.optString("home"));
+        address.setOnFocusChangeListener((v,focused)->{if(!focused)refresh();});
+        start=startPage();setContentView(base);open();
+        if(prefs.contains("config"))navigate(settings.optString("home"));
     }
     @Override public void onBackPressed(){
         if(address.hasFocus()){canvas.requestFocus();refresh();}
