@@ -74,6 +74,25 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bash ci/android.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android
+          path: out/
+          if-no-files-found: error
+  android-ui:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: android
+          path: out
+      - name: Use the runner SDK
+        run: echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
       - name: Allow the runner to use KVM
         run: sudo chown "$USER" /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -81,6 +100,8 @@ jobs:
           api-level: 30
           arch: x86_64
           target: google_apis
+          disk-size: 2048M
+          emulator-boot-timeout: 180
           disable-animations: true
           script: bash tests/android.sh
       - uses: actions/upload-artifact@v6
@@ -90,11 +111,6 @@ jobs:
           path: |
             ${{ runner.temp }}/screen.png
             ${{ runner.temp }}/browser.xml
-      - uses: actions/upload-artifact@v6
-        with:
-          name: android
-          path: out/
-          if-no-files-found: error
   packaging:
     runs-on: ubuntu-24.04
     if: "!contains(github.ref_name, '-android.')"
@@ -112,7 +128,7 @@ jobs:
           path: out/licenses.zip
   release:
     if: "!contains(github.ref_name, '-')"
-    needs: [linux, windows, android, packaging]
+    needs: [linux, windows, android, android-ui, packaging]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
