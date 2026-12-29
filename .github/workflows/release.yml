@@ -33,6 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Fetch dependencies and configure
+        timeout-minutes: 5
         run: ./ci/windows.ps1 ${{ matrix.flavor }} prepare
       - name: Compile Win32 Chromium host
         if: matrix.flavor == 'cef'

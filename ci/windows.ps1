@@ -7,12 +7,7 @@ python ci/deps.py
 New-Item -ItemType Directory out,stage | Out-Null
 $options=@("-DMB_VERSION=$version")
 if ($Flavor -eq "cef") {
-    $package="cef_binary_150.0.26+g3457369+chromium-150.0.7871.323_windows64_minimal"
-    $uri="https://cef-builds.spotifycdn.com/"+[uri]::EscapeDataString($package)+".tar.xz"
-    curl.exe --fail --retry 3 --connect-timeout 25 --max-time 220 -sS -L $uri -o cef.tar.xz
-    if ((Get-FileHash cef.tar.xz -Algorithm SHA1).Hash -ne "1aaa6f741402f2abea0f6a7d36779fec3c734398") {throw "CEF archive mismatch"}
-    New-Item -ItemType Directory cef | Out-Null
-    tar -xf cef.tar.xz -C cef --strip-components=1
+    python -u ci/cef.py
     $options+=@("-DCEF_ROOT=$pwd/cef","-DUSE_SANDBOX=ON")
 }
 cmake -S . -B build -A x64 @options
