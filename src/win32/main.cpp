@@ -92,7 +92,7 @@ public:
         return true;
     }
     bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString& url,
-                       const CefString&,WindowOpenDisposition,bool gesture,const CefPopupFeatures&,
+                       const CefString&,CefLifeSpanHandler::WindowOpenDisposition,bool gesture,const CefPopupFeatures&,
                        CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,
                        CefRefPtr<CefDictionaryValue>&,bool*) override{
         if(gesture&&!quitting&&is_url(url.ToString())){

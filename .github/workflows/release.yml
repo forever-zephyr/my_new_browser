@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   linux:
-    if: "!contains(github.ref_name, '-android.')"
+    if: "!contains(github.ref_name, '-android.') && !contains(github.ref_name, '-cef.')"
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [static, cef]
+        flavor: ${{ fromJSON(contains(github.ref_name, '-cef.') && '["cef"]' || '["static","cef"]') }}
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
@@ -51,7 +51,7 @@ jobs:
           path: out/
           if-no-files-found: error
   android:
-    if: "!contains(github.ref_name, '-desktop.')"
+    if: "!contains(github.ref_name, '-desktop.') && !contains(github.ref_name, '-cef.')"
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -113,7 +113,7 @@ jobs:
             ${{ runner.temp }}/browser.xml
   packaging:
     runs-on: ubuntu-24.04
-    if: "!contains(github.ref_name, '-android.')"
+    if: "!contains(github.ref_name, '-android.') && !contains(github.ref_name, '-cef.')"
     steps:
       - uses: actions/checkout@v6
         with:
