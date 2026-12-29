@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from tempfile import TemporaryDirectory
 import re
 import subprocess
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -107,53 +106,31 @@ def use_precompiled(build, cached, *, verify_only=False):
         raise ValueError(f"Could not isolate {len(pending)} compiler edges: {sorted(pending)[:3]}")
 
 
-def test_roundtrip(graph, hashes):
-    # Compile one real upstream unit, validate its receipt and exercise re-import.
-    name = next(n for n in sorted(graph.units) if n.startswith("obj/third_party/zlib/"))
-    graph.compile(name)
-    graph.parts["test"] = {name}
-    original = digest(graph.build/name)
-    with TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        package(graph, "test", hashes, folder)
-        try:
-            restore(graph, "test", {name: "changed"}, folder)
-        except ValueError as exc:
-            if "command changed" not in str(exc):
-                raise
-        else:
-            raise AssertionError("Expected a mismatched compiler command to fail")
-        (graph.build/name).unlink()
-        restore(graph, "test", hashes, folder)
-        if digest(graph.build/name) != original:
-            raise AssertionError("Object changed during transport")
-        use_precompiled(graph.build, {name})
-        graph.group("restored", {name})
-        graph.compile("mb_restored")
-    del graph.parts["test"]
-    print("Verified live object checkout, compilation, mismatched flags, transport and reuse")
-
-
 def build_part(graph, part):
     folder = Path("objects")
-    previous = [] if part == "common" else ["common"]
     if part == "link":
-        previous = list(graph.parts)
-    cached = set().union(*(graph.parts[p] for p in previous))
-    wanted = graph.parts.get(part, set())
-    if part == "common":
-        hashes = command_hashes(graph, graph.units)
-        use_precompiled(graph.build, graph.units, verify_only=True)
-        test_roundtrip(graph, hashes)
+        previous = sorted(graph.parts)
+        wanted = set()
     else:
-        hashes = command_hashes(graph, cached | wanted)
+        previous = graph.previous[part]
+        wanted = graph.parts[part]
+        inputs = graph.inputs(graph.tasks[part]) & graph.units
+        if not wanted <= inputs:
+            raise ValueError("Incomplete Ninja partition")
+        previous = [p for p in previous if not graph.parts[p].isdisjoint(inputs)]
+    cached = set().union(*(graph.parts[p] for p in previous))
+    if part == "link":
+        if cached != graph.units:
+            raise ValueError("Incomplete link inputs")
+    elif inputs - cached - wanted:
+        raise ValueError(f"Unscheduled dependencies: {sorted(inputs-cached-wanted)[:3]}")
+    print("Building", part, "using", previous, "verified sets,", len(wanted), "new objects")
+    hashes = command_hashes(graph, cached | wanted)
     for name in previous:
         restore(graph, name, hashes, folder)
     if cached:
         use_precompiled(graph.build, cached)
     if part == "link":
-        if cached != graph.units:
-            raise ValueError("Not all partitions were restored")
         graph.compile(*TARGETS)
     else:
         graph.compile(graph.tasks[part])

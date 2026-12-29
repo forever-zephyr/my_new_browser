@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 from zipfile import ZipFile
 
 from engine_sdk import digest
@@ -41,7 +42,7 @@ def layers(lines, units):
         fields = line.split(b'"', 4)
         if fields[2] == b' -> ':
             parents[fields[3]].append(fields[1])
-        elif fields[2] == b' [label="' and fields[3].endswith(b".obj"):
+        elif fields[2] == b' [label=' and fields[3].endswith(b".obj"):
             path = fields[3].decode("utf-8")
             if path in units:
                 names[fields[1]] = path
@@ -52,7 +53,7 @@ def layers(lines, units):
     for node, path in names.items():
         grouped[depth(node)].add(path)
     if set(names.values()) != units:
-        raise ValueError("Graph does not cover all compile edges")
+        raise ValueError(f"Graph covers {len(names)} of {len(units)} edges, missing {sorted(units-set(names.values()))[:4]}")
     return [grouped[i] for i in sorted(grouped)]
 
 
@@ -106,7 +107,9 @@ class Graph:
         subprocess.run([self.ninja,"-f",self.file,"-j","4",*targets],cwd=self.build,check=True)
 
     def probe(self):
-        from engine_objects import command_hashes, use_precompiled, test_roundtrip
+        from engine_objects import command_hashes, use_precompiled
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tests"))
+        from engine_objects_live import test_roundtrip
         hashes = command_hashes(self, self.units)
         use_precompiled(self.build, self.units, verify_only=True)
         print("Verified GN commands and definitions", len(hashes))
