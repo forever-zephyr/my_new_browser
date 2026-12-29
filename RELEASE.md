@@ -1,7 +1,12 @@
-## My New Browser
+## 选择一个压缩包
 
-- Windows 完整网页使用 CEF ZIP。解压后运行 mybrowser.exe。
-- Windows 静态 EXE 和 Linux 两种 CLI 适合文本阅读，不执行网页脚本。纯静态 Linux 版本名含 musl-static。
-- Android 使用系统 WebView。若文件名含 preview，本轮为临时调试签名，下次安装前请先导出配置。
-- 三端共用 JSON 配置、书签与 WebDAV 冲突决策。使用私有 HTTPS WebDAV 文件路径，首次接入已有配置请选拉取。
-- SHA256SUMS 覆盖发布文件。发布清单附第三方代码来源和许可证。
+| 平台包 | 用法 |
+|---|---|
+| mybrowser-windows-cef-x64.zip | **Windows 完整版**。完整解压后双击 mybrowser.exe，自带 Chromium 与 V8，保留全部子目录和 DLL |
+| mybrowser-windows-static-x64.zip | Windows 轻量文本阅读，解压后双击 mybrowser.exe，不执行网页脚本 |
+| mybrowser-linux-x64.tar.gz | 使用 tar -xzf 解压，在包目录中运行 ./mybrowser -i https://example.org/ 。默认入口为纯静态 CLI，另含常规版 mybrowser-glibc |
+| mybrowser-android-webview-universal.zip | Android 8+ 解压后点按 APK 安装。也可直接下载单独的 APK |
+
+Android 调用设备的系统 WebView，不内置独立 Chromium。打开菜单 → 浏览器内核，可查看实际提供程序和版本。文件名含 preview 时使用临时调试签名，请在升级前先导出配置。
+
+每个包都包含 START-HERE.txt、示例配置和许可证。SHA256SUMS 覆盖发布附件。桌面升级请保留 data/。

@@ -169,6 +169,15 @@ public class MainActivity extends Activity {
                 });
             }).show();
     }
+    private void showEngine(){
+        android.content.pm.PackageInfo provider=WebView.getCurrentWebViewPackage();
+        String detail=provider==null?"系统未返回提供程序信息":
+            provider.packageName+"\n版本 "+provider.versionName;
+        new AlertDialog.Builder(this).setTitle("浏览器内核")
+            .setMessage("Android 系统 WebView\n"+detail+
+                "\n\n网页由设备的 WebView 组件渲染。APK 不内置独立的 Chromium，内核版本随系统组件更新。")
+            .setPositiveButton("知道了",null).show();
+    }
     private void menu(){
         if(busy){note("正在处理配置");return;}
         JSONObject c=settings();
@@ -177,7 +186,9 @@ public class MainActivity extends Activity {
             c.optBoolean("javascript")?"关闭 JavaScript":"开启 JavaScript","放大文字","缩小文字"};
         ArrayList<String> items=new ArrayList<>(Arrays.asList(labels));
         for(int i=0;i<list.length();i++)items.add(list.optString(i));
-        new AlertDialog.Builder(this).setTitle("设置与书签").setItems(items.toArray(new String[0]),(d,i)->{
+        new AlertDialog.Builder(this).setTitle("设置与书签")
+            .setNeutralButton("浏览器内核",(d,i)->showEngine())
+            .setItems(items.toArray(new String[0]),(d,i)->{
             try{
                 switch(i){
                 case 0:web.loadUrl(c.getString("home"));break;

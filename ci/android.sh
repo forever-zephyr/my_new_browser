@@ -23,3 +23,5 @@ fi
 for arch in armeabi-v7a arm64-v8a x86_64;do
   unzip -Z1 out/*.apk | grep -Fx "lib/$arch/libbrowser.so"
 done
+python3 ci/bundle.py android
+unzip -Z1 out/*.apk | grep -E '^lib/[^/]+/[^/]+\.so$' | sort

@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "home": "https://example.org/",
+  "javascript": true,
+  "zoom": 100,
+  "bookmarks": ["https://example.org/news"]
+}

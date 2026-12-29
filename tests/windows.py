@@ -22,7 +22,10 @@ ui.GetDlgItem.restype=wt.HWND
 ui.GetDlgItem.argtypes=[wt.HWND,ctypes.c_int]
 ui.SendMessageW.argtypes=[wt.HWND,wt.UINT,wt.WPARAM,wt.LPARAM]
 ui.PostMessageW.argtypes=[wt.HWND,wt.UINT,wt.WPARAM,wt.LPARAM]
-cef=Path("stage/mybrowser.dll").exists()
+folder=Path(sys.argv[2]).resolve()
+cef=sys.argv[3]=="cef"
+assert (folder/"mybrowser.dll").exists()==cef
+assert (folder/"libcef.dll").exists()==cef
 def wait_for(predicate,label,timeout=35):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline and proc.poll() is None:
@@ -32,12 +35,12 @@ def wait_for(predicate,label,timeout=35):
 
 with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
-    root=Path('stage/data')
-    root.mkdir(exist_ok=True)
+    root=folder/'data'
+    root.mkdir()
     settings=root/'settings.json'
     settings.write_text(json.dumps(dict(schema=1,bookmarks=[],javascript=True,zoom=100,
                                         home='http://127.0.0.1:18123/index.html')))
-    proc=subprocess.Popen(['stage/mybrowser.exe'])
+    proc=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder)
     try:
         def loaded(n):
             return requests.count('/index.html')>=n and (not cef or requests.count('/v8-ready')>=n)

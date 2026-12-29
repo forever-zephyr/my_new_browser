@@ -42,7 +42,7 @@ jobs:
         run: ./ci/windows.ps1 ${{ matrix.flavor }} link
       - name: Package and inspect DLL imports
         run: ./ci/windows.ps1 ${{ matrix.flavor }} package
-      - name: Verify Win32 title and load a real page
+      - name: Extract the Windows ZIP and exercise the browser
         timeout-minutes: 3
         run: ./ci/windows.ps1 ${{ matrix.flavor }} launch
       - uses: actions/upload-artifact@v6
@@ -145,10 +145,11 @@ jobs:
         run: |
           cp THIRD_PARTY.md out/
           test -s out/licenses.zip
+          python3 tests/bundles.py
           python3 ci/package.py
           cd out
           sha256sum -c SHA256SUMS
-      - name: Publish private release
+      - name: Publish verified archives and original binaries
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

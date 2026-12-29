@@ -26,8 +26,6 @@ if ($Flavor -eq "cef"){
     Copy-Item build/Release/mybrowser.dll stage
     Copy-Item cef/LICENSE.txt stage/LICENSE-CEF.txt
     Copy-Item vendor/nlohmann/LICENSE.MIT stage/LICENSE-json.txt
-    icacls stage /grant "*S-1-15-2-2:(OI)(CI)(RX)"
-    7z a -tzip -mx=3 out/mybrowser-windows-cef-x64.zip ./stage/*
 } else {
     Copy-Item build/Release/mybrowser.exe stage
     Copy-Item stage/mybrowser.exe out/mybrowser-windows-static-x64.exe
@@ -41,6 +39,10 @@ if ($Flavor -eq "cef"){
         }
     }
 }
+python ci/bundle.py $Flavor
 } elseif ($Phase -eq "launch") {
-python tests/windows.py $version
+$name="mybrowser-windows-$Flavor-x64"
+$dest=Join-Path $env:RUNNER_TEMP "Portable Browser"
+Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $dest
+python tests/windows.py $version "$dest/$name" $Flavor
 }

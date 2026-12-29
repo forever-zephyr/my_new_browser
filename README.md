@@ -2,17 +2,35 @@
 
 一个共享 C++20 配置与同步逻辑的个人浏览器。Windows 有两种原生 Win32 窗口，Android 使用系统 WebView，Linux 提供文本浏览 CLI。当前版本优先解决多端浏览、便携数据和配置迁移。
 
-## 如何选择
+## 下载与启动
 
-| 产物 | 适用场景 | 运行条件 |
+从 [最新 Release](https://github.com/forever-zephyr/my_new_browser/releases/latest) 选一个平台包。每个包包含独立目录、START-HERE.txt、使用说明、示例配置、第三方声明和许可原文。不要只提取 CEF 版的 EXE。更新前先备份已有配置。
+
+| 压缩包 | 解压后如何使用 | 网页能力 |
 |---|---|---|
-| mybrowser-windows-cef-x64.zip | 需要 JavaScript、CSS 和完整网页的 Windows 浏览器 | Windows x64，完整解压，在可写目录运行 mybrowser.exe |
-| mybrowser-windows-static-x64.exe | 独立 Win32 文本阅读、链接和书签 | Windows x64，只使用系统 DLL，无 CEF，无 JavaScript |
-| mybrowser-linux-musl-static-x64 | 纯静态 Linux ELF，适合终端和移动目录 | Linux x64，需要系统 CA 信任库访问 HTTPS |
-| mybrowser-linux-x64 | 发行版工具链构建的 CLI | 与 Ubuntu 24.04 兼容的运行库及 libcurl |
-| my_new_browser-preview.apk 或 my_new_browser.apk | 手机上的多标签 WebView 浏览器 | Android 8 或更新版本，支持 arm64-v8a、armeabi-v7a、x86_64 |
+| [Windows x64 完整版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-cef-x64.zip) | 在可写目录双击 mybrowser.exe，保留同目录的 DLL、资源和 locales | 自带 Chromium、Blink、V8 和 CEF 沙箱 |
+| [Windows x64 静态阅读版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-static-x64.zip) | 双击 mybrowser.exe，只依赖 Windows 系统 DLL | 文本和链接，不执行脚本 |
+| [Linux x64 CLI](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-linux-x64.tar.gz) | 用 tar 解压，进入目录后执行 ./mybrowser -i https://example.org/ | 文本和链接，含静态与常规两个构建 |
+| [Android 通用版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-android-webview-universal.zip) | 在 Android 8+ 设备上解压后点按 APK 安装，支持 arm64-v8a、armeabi-v7a、x86_64 | 系统 WebView 提供完整网页渲染 |
 
-**下载时请同时取 SHA256SUMS 和许可声明。** Linux 下载后赋予执行权限。名为 preview 的 Android 包使用本轮 CI 临时调试签名，下一轮的签名可能不同，升级前先导出配置。正式签名包使用仓库 Actions 签名配置。macOS 目前只预留接口。
+Release 还保留单独的 EXE、Linux 可执行文件与 APK。SHA256SUMS 可用于校验下载文件。macOS 目前只预留接口。
+
+### Android 为什么只有几 MB
+
+APK 内含应用界面和三个架构的 C++ 共享核心，调用 Android 系统提供的 WebView。常见的 Android WebView 基于 Chromium，包含 Blink 和 V8。APK 没有重复分发独立 Chromium。实际引擎来源和版本由设备决定，可从 **菜单 → 浏览器内核** 查看当前 WebView 提供程序的包名与版本。请在系统中启用并更新 WebView。
+
+Android 需要安装 APK。文件名含 preview 表示使用本次 CI 的临时调试签名，升级前先导出配置。若系统报告签名冲突，先确认已备份，再卸载旧版、安装新版并导入配置。正式签名包使用仓库 Actions 签名配置。
+
+### Linux 解压示例
+
+~~~bash
+tar -xzf mybrowser-linux-x64.tar.gz
+cd mybrowser-linux-x64
+./mybrowser --version
+./mybrowser -i https://example.org/
+~~~
+
+默认入口 mybrowser 是 musl 静态版，tar.gz 保留可执行权限。HTTPS 需要系统 CA 证书。可选的 mybrowser-glibc 依赖兼容 Ubuntu 24.04 的运行库与 libcurl。
 
 ## 使用桌面和手机界面
 
@@ -78,7 +96,7 @@ unset MB_DAV_PASSWORD
 ## 开发、验证与发布
 
 - 共享逻辑在 src/core，Win32 窗口和 WinHTTP 适配在 src/win32，终端及 libcurl 适配在 src/linux。Android 的 Java 层调用 JNI，复用 C++ 的配置校验、地址解析、收藏和冲突决策。新增平台首先实现文件选择、网络传输及页面生命周期。
-- 本地仓库只编辑源码。GitHub Actions 根据 v 开头的标签执行构建与测试，稳定版本通过后发布至同一私有仓库。构建号由标签去掉 v 后注入，预览标签仅供验证。
-- Linux CI 用真实 Apache HTTPS WebDAV 验证双端同步，静态 ELF 必须没有 INTERP 和 NEEDED。Windows 静态版核对 DLL 导入并打开真实本地网页。Android 检查 ABI、签名、版本和模拟器 UI。独立 ELF 或 EXE 超过 20 MiB 时保留原件并生成 UPX 副本。ZIP、APK 和第三方共享库不作 UPX 处理。
+- 本地仓库只编辑源码。GitHub Actions 根据 v 开头的标签执行构建与测试，稳定版本通过后发布至本仓库的公开 Release。构建号由标签去掉 v 后注入，预览标签仅供验证。
+- CI 在新目录解压各平台归档。Linux 用真实 Apache HTTPS WebDAV 验证双端同步，静态 ELF 必须没有 INTERP 和 NEEDED。Windows 静态版核对 DLL 导入并打开真实本地网页。Android 从 ZIP 内安装 APK，检查 ABI、签名、版本、系统 WebView 和模拟器 UI。独立 ELF 或 EXE 超过 20 MiB 时保留原件并生成 UPX 副本。ZIP、APK 和第三方共享库不作 UPX 处理。
 - 正式 APK 需要 GitHub Actions Secrets 中的 KEY_JKS、ANDROID_KEY_PASSWORD、ANDROID_STORE_PASSWORD 和变量 ALIAS。仅向签名步骤注入，禁止把密钥提交到仓库。
 - 阅读 [功能状态](features.md)、[第三方依赖](THIRD_PARTY.md)、[架构设计与后续方向](BROWSER_ARCHITECTURE.md)。设计文档里的 CEF Views、SQLite 和自动释放策略是早期方案，当前实现使用 Win32 控件和小型 JSON 配置文件。

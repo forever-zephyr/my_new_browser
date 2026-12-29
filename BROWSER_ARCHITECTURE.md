@@ -442,6 +442,8 @@ my_new_browser/
 
 <a id="references"></a>
 
+实际发行包的启动方式及 Android 系统 WebView 的版本查看方法见 [下载与启动](README.md#下载与启动)。各平台归档由 ci/bundle.py 在对应构建任务中生成，发布前从干净目录解压并验证。
+
 ## 11. 官方文档和源码阅读顺序
 
 1. [CEF 示例项目](https://github.com/chromiumembedded/cef-project) 与 [cefsimple](https://github.com/chromiumembedded/cef/tree/master/tests/cefsimple)　先看构建、子进程入口、窗口创建与关闭。

@@ -9,3 +9,6 @@
 *.keystore
 local.properties
 .env*
+/portable/
+/stage/
+__pycache__/

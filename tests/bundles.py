@@ -1,0 +1,47 @@
+"""Validate the archives received by the release job, including raw binary identity."""
+import hashlib
+import os
+from pathlib import Path
+import sys
+import tarfile
+import zipfile
+
+sys.path.insert(0, "ci")
+from bundle import DOCUMENTS, NAMES, OUT
+
+def digest(stream):
+    with stream:
+        return hashlib.file_digest(stream, "sha256").digest()
+
+def check(target, prefix, files, open_file):
+    assert len(files) == len(set(files)), "Duplicate archive entries"
+    assert all(f.startswith(prefix + "/") and ".." not in Path(f).parts for f in files)
+    paths = {f[len(prefix)+1:] for f in files}
+    assert not any(n.startswith("data/") or n.endswith((".jks", ".keystore")) for n in paths)
+    assert {*DOCUMENTS, "START-HERE.txt", "licenses/json-MIT.txt"} <= paths
+    assert os.environ["GITHUB_REF_NAME"] in open_file(prefix+"/START-HERE.txt").read().decode("utf-8-sig")
+    originals = {}
+    if target == "linux":
+        originals = {"mybrowser": "mybrowser-linux-musl-static-x64", "mybrowser-glibc": "mybrowser-linux-x64"}
+    elif target == "static":
+        originals = {"mybrowser.exe": "mybrowser-windows-static-x64.exe"}
+    elif target == "android":
+        apk, = OUT.glob("my_new_browser*.apk")
+        originals = {apk.name: apk.name}
+    elif target == "cef":
+        assert {"mybrowser.exe","mybrowser.dll","libcef.dll","icudtl.dat","resources.pak",
+                "v8_context_snapshot.bin","locales/en-US.pak","locales/zh-CN.pak"} <= paths
+    for entry, raw in originals.items():
+        assert digest(open_file(prefix+"/"+entry)) == digest((OUT/raw).open("rb")), entry
+    print(target, len(paths), "files, version and contents verified")
+
+for target, name in NAMES.items():
+    if target == "linux":
+        with tarfile.open(OUT/(name+".tar.gz")) as tf:
+            for entry in ("mybrowser", "mybrowser-glibc"):
+                assert tf.getmember(name+"/"+entry).mode & 0o111 == 0o111
+            check(target,name,[f.name for f in tf if f.isfile()],tf.extractfile)
+    else:
+        with zipfile.ZipFile(OUT/(name+".zip")) as zf:
+            assert zf.testzip() is None
+            check(target,name,zf.namelist(),zf.open)

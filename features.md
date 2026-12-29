@@ -40,3 +40,8 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 当次独立可执行文件均小于 20 MiB。打包任务另用超过阈值的 ELF 验证 UPX 压缩、完整性和压缩后执行。CEF ZIP 超过阈值，但属于资源归档，不是独立可执行文件。
 
 验证范围不包含真实 Android 手机、外部商业 WebDAV 提供商或 Win32 和 Android 界面的端到端 WebDAV 认证。当前 APK 是临时调试签名的预览包。
+
+## 分平台便携包
+
+- in progress · ci/bundle.py 分别生成 Windows 完整版与阅读版 ZIP、Linux 双版本 tar.gz 和 Android 通用 ZIP，保留原始可执行文件下载。每包附启动说明、配置样例与开源许可。tests/bundles.py 复核归档内容和原件摘要，平台任务从新解压目录运行或安装。
+- in progress · Android 菜单通过 WebView.getCurrentWebViewPackage() 展示实际提供程序和版本。系统 WebView 由设备负责更新。

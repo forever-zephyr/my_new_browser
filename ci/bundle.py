@@ -1,0 +1,81 @@
+"""Assemble each portable directory in its build job, before any GUI launch."""
+import argparse
+import os
+import shutil
+import tarfile
+import zipfile
+from pathlib import Path
+
+OUT = Path("out")
+DOCUMENTS = ["README.md", "THIRD_PARTY.md", "settings.example.json"]
+NAMES = {
+    "cef": "mybrowser-windows-cef-x64",
+    "static": "mybrowser-windows-static-x64",
+    "linux": "mybrowser-linux-x64",
+    "android": "mybrowser-android-webview-universal",
+}
+
+
+def populate(target, root):
+    if target == "linux":
+        for source, name in [("mybrowser-linux-musl-static-x64", "mybrowser"),
+                             ("mybrowser-linux-x64", "mybrowser-glibc")]:
+            shutil.copyfile(OUT / source, root / name)
+            (root / name).chmod(0o755)
+        return """Linux x86-64 · 终端阅读版
+在解压目录打开终端，运行 ./mybrowser -i https://example.org/
+默认入口 mybrowser 已静态链接。访问 HTTPS 时使用系统 CA 证书。
+mybrowser-glibc 是可选常规版，适用于带 libcurl 的 Ubuntu 24.04 兼容环境。
+两个版本均提取 HTML 文本与链接，不执行页面脚本。
+用 ./mybrowser -h 查看命令。配置在 data/，更新时保留该目录。"""
+    if target == "android":
+        apk, = OUT.glob("my_new_browser*.apk")
+        shutil.copyfile(apk, root / apk.name)
+        preview = ("这是临时调试签名预览版。升级前请先导出配置。若系统提示签名冲突，"
+                   "请先备份，再卸载旧版并安装新版。\n") if "preview" in apk.name else ""
+        return f"""Android 8+ · 系统 WebView 版
+解压后在手机上点按 {apk.name} 安装。无需再解压 APK。
+支持 arm64-v8a、armeabi-v7a、x86_64。
+{preview}请确保系统 WebView 可用并保持更新。APK 不内置独立 Chromium。
+打开菜单，点“浏览器内核”可查看当前 WebView 提供程序和版本。"""
+    shutil.copytree("stage", root, dirs_exist_ok=True)
+    mode = ("完整网页模式，内含 Chromium、V8、CEF 运行库和资源。请保留整个目录。"
+            if target == "cef" else "静态阅读版，适合阅读 HTML 文本和链接，不执行网页脚本。")
+    return f"""Windows x64
+完整解压到可写目录，双击 mybrowser.exe。无需安装。
+{mode}
+配置在 data/，更新时先关闭程序，备份并保留该目录。"""
+
+
+def build(target):
+    name = NAMES[target]
+    version = os.environ["GITHUB_REF_NAME"]
+    root = Path("portable") / name
+    root.mkdir(parents=True)
+    instructions = populate(target, root)
+    for file in DOCUMENTS:
+        shutil.copyfile(file, root / file)
+    shutil.copytree("licenses", root / "licenses")
+    guide = (f"My New Browser  {version}\n\n{instructions}\n\n"
+             "settings.example.json 是配置示例。导入会替换现有配置，请先备份。\n"
+             "操作与 WebDAV 同步方法见 README.md，开源声明见 THIRD_PARTY.md 和 licenses/。\n")
+    (root / "START-HERE.txt").write_text(guide, encoding="utf-8-sig")
+    if (root / "data").exists():
+        raise ValueError("A portable distribution must not contain a browser profile")
+    if target == "linux":
+        archive = OUT / (name + ".tar.gz")
+        with tarfile.open(archive, "w:gz") as tf:
+            tf.add(root, arcname=name)
+    else:
+        archive = OUT / (name + ".zip")
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as zf:
+            for file in sorted(root.rglob("*")):
+                if file.is_file():
+                    zf.write(file, file.relative_to(root.parent))
+    print(archive, archive.stat().st_size, "bytes")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("target", choices=NAMES)
+    build(parser.parse_args().target)
