@@ -9,7 +9,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 ## Current Capabilities
 - implemented · src/core 与 src/linux 支持共享配置、书签、文本阅读、交互跳转、导入导出、HTTPS WebDAV。tests/integration.py 通过真实 Apache 检查不同本地目录之间的同步与冲突。
 - implemented · src/win32 的静态阅读版采用 Win32 控件、WinHTTP 和静态 CRT，测试检查依赖、标题版本号和真实页面加载。
-- in progress · Win32 CEF 版本使用独立沙箱进程及原生 C++ 窗口，验证页面脚本、部署资源和退出行为。
+- implemented · Win32 CEF 版本使用独立沙箱进程及原生 C++ 窗口，已验证两次脚本请求、书签、关闭单个标签和正常退出。
 - implemented · Android 通过 JNI 复用共享配置和同步决策，系统 WebView 渲染，三个 ABI 的预览签名包已通过签名检查，模拟器确认 WebView、版本号、新标签及菜单。
 - implemented · release.yml 归集原件、按尺寸生成 UPX 版本、上传许可证与 SHA256SUMS。
 
@@ -25,3 +25,18 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## Change Log
 - 2026-12-29 初始实现 C++ 核心、CLI、Win32、Android 与远端测试流程。
+- 2026-12-29 [v0.1.2](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.1.2) 已发布。[GitHub Actions](https://github.com/forever-zephyr/my_new_browser/actions/runs/52457156465) 的 7 个任务通过，源提交为 0acc27d。
+
+## v0.1.2 验证记录
+
+| 交付物 | 验证结果 |
+|---|---|
+| Linux 常规与 musl CLI | 两版均通过 HTTPS 页面、Apache WebDAV、配置往返、冲突、错误凭据和两个版本参数的回归。静态 ELF 无解释器及动态依赖 |
+| Windows 静态阅读版 | EXE 只导入 7 个系统 DLL，验证原生窗口标题、实际 HTTP 页面、增删标签、书签和退出 |
+| Windows CEF 完整版 | 运行时与程序一起打包，使用沙箱。验证窗口和标签，两个页面均执行脚本并发出预期请求 |
+| Android 预览 APK | 三个 ABI、调试签名和版本核对通过。API 30 x86_64 模拟器验证系统 WebView、版本栏、第二个标签与 WebDAV 菜单 |
+| 发布 | 5 个应用产物、许可归档、第三方说明与 SHA256SUMS。7 项内容摘要与 GitHub 返回值一致 |
+
+当次独立可执行文件均小于 20 MiB。打包任务另用超过阈值的 ELF 验证 UPX 压缩、完整性和压缩后执行。CEF ZIP 超过阈值，但属于资源归档，不是独立可执行文件。
+
+验证范围不包含真实 Android 手机、外部商业 WebDAV 提供商或 Win32 和 Android 界面的端到端 WebDAV 认证。当前 APK 是临时调试签名的预览包。
