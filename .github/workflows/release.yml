@@ -37,3 +37,45 @@ jobs:
           name: windows-${{ matrix.flavor }}
           path: out/
           if-no-files-found: error
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK and verify signature, ABIs and version
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+          SIGNING_KEY_ALIAS: ${{ vars.ALIAS || secrets.ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash ci/android.sh
+      - name: Allow the runner to use KVM
+        run: sudo setfacl -m u:$USER:rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash tests/android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screen
+          path: |
+            ${{ runner.temp }}/screen.png
+            ${{ runner.temp }}/browser.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/
+          if-no-files-found: error

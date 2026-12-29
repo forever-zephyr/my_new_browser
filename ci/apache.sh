@@ -29,4 +29,7 @@ Listen 127.0.0.1:18443
  </Directory>
 </VirtualHost>
 SITE
-systemctl restart apache2
+# Only bind our dedicated TLS loopback port on this disposable runner.
+: >/etc/apache2/ports.conf
+apache2ctl configtest
+systemctl restart apache2 || { journalctl -u apache2 -n 30; exit 1; }

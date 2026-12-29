@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export VERSION="${GITHUB_REF_NAME#v}"
+python3 ci/deps.py
+sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
+mkdir -p out
+if [[ -n "$KEY_JKS" ]]; then
+  export SIGNING_STORE_FILE="$RUNNER_TEMP/release.jks"
+  : "${SIGNING_KEY_ALIAS:?Missing alias}" "${SIGNING_KEY_PASSWORD:?Missing key password}" "${SIGNING_STORE_PASSWORD:?Missing store password}"
+  printf '%s' "$KEY_JKS" | base64 --decode >"$SIGNING_STORE_FILE"
+  unset KEY_JKS
+  gradle -p android --no-daemon :app:assembleRelease
+  cp android/app/build/outputs/apk/release/app-release.apk out/my_new_browser.apk
+else
+  echo "::warning::No release signing credentials. Publishing an explicitly marked debug-signed preview."
+  gradle -p android --no-daemon :app:assembleDebug
+  cp android/app/build/outputs/apk/debug/app-debug.apk out/my_new_browser-preview.apk
+fi
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs out/*.apk
+"$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging out/*.apk | grep -F "versionName='$VERSION'"
+for arch in armeabi-v7a arm64-v8a x86_64;do
+  unzip -Z1 out/*.apk | grep -Fx "lib/$arch/libbrowser.so"
+done
