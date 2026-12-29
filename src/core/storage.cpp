@@ -1,3 +1,5 @@
+#include <chrono>
+#include <thread>
 #include "browser.hpp"
 #include <fstream>
 #include <random>
@@ -55,6 +57,13 @@ string sync(const fs::path& file,const string& mode,const string& url,const Cred
         req.put=true; req.body=d.value;
         if(r.code==404) req.condition="If-None-Match: *";
         else {
+            if(r.etag.rfind("W/",0)==0) {
+                // Some servers initially return a weak ETag for a newly written file.
+                std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+                auto fresh=transfer(Request{url,true,auth});
+                if(fresh.code!=200 || fresh.body!=r.body) throw Error("Remote settings changed during sync");
+                r.etag=fresh.etag;
+            }
             if(r.etag.size()<2||r.etag.front()!='"'||r.etag.back()!='"'||
                r.etag.find_first_of("\r\n")!=string::npos) throw Error("Strong WebDAV ETag required for update");
             req.condition="If-Match: "+r.etag;

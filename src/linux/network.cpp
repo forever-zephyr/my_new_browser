@@ -38,7 +38,7 @@ Response transfer(const Request& r){
     curl_easy_setopt(c,CURLOPT_CONNECTTIMEOUT,10L);
     curl_easy_setopt(c,CURLOPT_TIMEOUT,35L);
     curl_easy_setopt(c,CURLOPT_USERAGENT,"MyNewBrowser/" MB_VERSION);
-    curl_easy_setopt(c,CURLOPT_ACCEPT_ENCODING,"");
+    curl_easy_setopt(c,CURLOPT_ACCEPT_ENCODING,r.dav?"identity":"");
     curl_easy_setopt(c,CURLOPT_WRITEFUNCTION,receive);
     curl_easy_setopt(c,CURLOPT_WRITEDATA,&sink);
     curl_easy_setopt(c,CURLOPT_HEADERFUNCTION,header);

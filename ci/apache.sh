@@ -20,6 +20,8 @@ Listen 127.0.0.1:18443
  DocumentRoot /var/www/mb
  <Directory /var/www/mb/dav>
   Dav On
+  FileETag INode MTime Size
+  SetEnv no-gzip 1
   AuthType Basic
   AuthName "Browser CI"
   AuthUserFile /etc/apache2/mb.passwd
