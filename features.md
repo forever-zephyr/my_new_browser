@@ -43,5 +43,9 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## 分平台便携包
 
-- in progress · ci/bundle.py 分别生成 Windows 完整版与阅读版 ZIP、Linux 双版本 tar.gz 和 Android 通用 ZIP，保留原始可执行文件下载。每包附启动说明、配置样例与开源许可。tests/bundles.py 复核归档内容和原件摘要，平台任务从新解压目录运行或安装。
-- in progress · Android 菜单通过 WebView.getCurrentWebViewPackage() 展示实际提供程序和版本。系统 WebView 由设备负责更新。
+- implemented · ci/bundle.py 分别生成 Windows 完整版与阅读版 ZIP、Linux 双版本 tar.gz 和 Android 通用 ZIP，保留原始可执行文件下载。每包附启动说明、配置样例与开源许可。tests/bundles.py 复核归档内容和原件摘要，平台任务从新解压目录运行或安装。
+- implemented · Android 菜单通过 WebView.getCurrentWebViewPackage() 展示实际提供程序和版本。系统 WebView 由设备负责更新。
+
+### v0.1.3 发布记录
+
+2026-12-29 [Release](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.1.3) · [GitHub Actions](https://github.com/forever-zephyr/my_new_browser/actions/runs/52462416131) · 提交 ae32e6f。七个任务均通过。Windows 两个 ZIP 从新目录启动并完成标签和书签测试，CEF 版两次收到脚本请求。Linux 从 tar.gz 运行静态与常规 CLI，通过 HTTPS 和 WebDAV 回归。Android 模拟器安装从通用 ZIP 提取的预览 APK，内核弹窗显示的 com.google.android.webview 83.0.4103.106 与该模拟器系统报告一致。该版本号仅代表测试环境，其他设备取决于本机 WebView。
