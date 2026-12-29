@@ -17,7 +17,8 @@ namespace {
 using namespace mb;
 constexpr UINT DONE=WM_APP+1;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
-               SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,FirstBookmark=1000 };
+               SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
+               PrevTab,NextTab,SelectAt=200,CloseAt=300,FirstBookmark=1000 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -38,7 +39,7 @@ struct Result {
 };
 HWND win{},bar{},view{},status{},links{},tabs{},panel{},endpoint{},login{},password{};
 HFONT font{};
-HBRUSH paper=CreateSolidBrush(RGB(243,247,250));
+HBRUSH paper=CreateSolidBrush(RGB(255,255,255));
 std::vector<Tab> pages;
 int selected=0,lastId=0,workers=0,davMode=Sync;
 bool quitting=false,syncing=false;
@@ -58,23 +59,19 @@ void navigate(string url,bool remember=true);
 void createTab(string url);
 void showPage();
 void tryExit();
+#include "toolbar.inl"
 void retitle(){
-    SendMessageW(tabs,CB_RESETCONTENT,0,0);
-    for(auto& p:pages){
-        auto t=wide(p.title.empty()?p.url:p.title).substr(0,80);
-        SendMessageW(tabs,CB_ADDSTRING,0,(LPARAM)t.c_str());
-    }
-    SendMessageW(tabs,CB_SETCURSEL,selected,0);
+    InvalidateRect(tabs,nullptr,FALSE);
 }
 void updateBar(){
     SetWindowTextW(bar,wide(current().url).c_str());
-    bool marked=std::find(config.bookmarks.begin(),config.bookmarks.end(),current().url)!=config.bookmarks.end();
-    SetDlgItemTextW(win,Star,marked?L"★":L"☆");
+    marked=std::find(config.bookmarks.begin(),config.bookmarks.end(),current().url)!=config.bookmarks.end();
+    InvalidateRect(GetDlgItem(win,Star),nullptr,FALSE);
     retitle();
 }
 #ifdef MB_CEF
 class Client final : public CefClient,public CefDisplayHandler,public CefLifeSpanHandler,
-                     public CefLoadHandler,public CefRequestHandler,public CefJSDialogHandler {
+                     public CefKeyboardHandler,public CefLoadHandler,public CefRequestHandler,public CefJSDialogHandler {
     int id;
 public:
     explicit Client(int id):id(id){}
@@ -83,6 +80,14 @@ public:
     CefRefPtr<CefLoadHandler> GetLoadHandler() override{return this;}
     CefRefPtr<CefRequestHandler> GetRequestHandler() override{return this;}
     CefRefPtr<CefJSDialogHandler> GetJSDialogHandler() override{return this;}
+    CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override{return this;}
+    bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent& event,CefEventHandle,bool*) override{
+        if(event.type!=KEYEVENT_RAWKEYDOWN)return false;
+        int id=shortcut(event.windows_key_code,event.modifiers&EVENTFLAG_CONTROL_DOWN,
+                        event.modifiers&EVENTFLAG_SHIFT_DOWN,event.modifiers&EVENTFLAG_ALT_DOWN);
+        if(!id)return false;
+        PostMessageW(win,WM_COMMAND,id,0);return true;
+    }
     bool OnBeforeUnloadDialog(CefRefPtr<CefBrowser>,const CefString&,bool,
                               CefRefPtr<CefJSDialogCallback> callback) override{
         const bool leave=MessageBoxW(win,L"此页面可能有尚未保存的内容。确定离开？",caption.c_str(),
@@ -105,7 +110,7 @@ public:
         if(auto* p=findTab(id)){
             p->web=b;p->pending=false;
             if(quitting){b->GetHost()->CloseBrowser(false);return;}
-            if(p==&current()){layout();b->GetHost()->SetFocus(true);}
+            if(p==&current()){showPage();}
             else ShowWindow(b->GetHost()->GetWindowHandle(),SW_HIDE);
         } else b->GetHost()->CloseBrowser(true);
     }
@@ -138,6 +143,7 @@ public:
     void OnBeforeClose(CefRefPtr<CefBrowser> b) override{
         auto* p=findTab(id);
         if(!p||!p->web||!p->web->IsSame(b))return;
+        if(visibleWeb==b->GetHost()->GetWindowHandle())visibleWeb=nullptr;
         p->web=nullptr;
         if(quitting){tryExit();return;}
         PostMessageW(win,WM_APP+2,id,0);
@@ -147,14 +153,20 @@ public:
 #endif
 void showPage(){
     updateBar();
-#ifdef MB_CEF
-    for(auto& p:pages) if(p.web)ShowWindow(p.web->GetHost()->GetWindowHandle(),&p==&current()?SW_SHOW:SW_HIDE);
     layout();
-    if(current().web)current().web->GetHost()->SetFocus(true);
-#else
     auto& p=current();
-    string text=p.page.text;
-    string shown;
+#ifdef MB_CEF
+    HWND child=p.web?p.web->GetHost()->GetWindowHandle():nullptr;
+    if(child!=visibleWeb){
+        if(visibleWeb&&IsWindow(visibleWeb))ShowWindow(visibleWeb,SW_HIDE);
+        visibleWeb=child;
+        if(child)ShowWindow(child,SW_SHOW);
+    }
+    if(p.web)p.web->GetHost()->SetFocus(true);
+#else
+    if(p.url.empty())return;
+    const auto& text=p.page.text;
+    string shown;shown.reserve(text.size());
     for(char c:text){ if(c=='\n')shown+='\r';shown+=c; }
     SetWindowTextW(view,wide(shown).c_str());
     SendMessageW(links,CB_RESETCONTENT,0,0);
@@ -178,6 +190,7 @@ template<class F> void asyncJob(F job){
 void navigate(string url,bool remember){
     if(!is_url(url)) throw Error("Use an HTTP(S) URL");
     auto& p=current();
+    bool fromStart=p.url.empty();
     note("Loading…");
 #ifdef MB_CEF
     if(p.web){p.web->GetMainFrame()->LoadURL(url);return;}
@@ -189,7 +202,7 @@ void navigate(string url,bool remember){
     CefBrowserSettings opts;
     opts.javascript=config.javascript?STATE_ENABLED:STATE_DISABLED;
     p.pending=CefBrowserHost::CreateBrowser(info,new Client(p.id),url,opts,nullptr,nullptr);
-    if(!p.pending) throw Error("Cannot create browser");
+    if(!p.pending){p.url.clear();throw Error("Cannot create browser");}
 #else
     if(workers>=12)throw Error("Too many active page requests");
     if(remember&&!p.url.empty()&&p.url!=url){p.history.push_back(p.url);p.future.clear();}
@@ -203,21 +216,24 @@ void navigate(string url,bool remember){
         out.url=r.url;out.page=render(r.url,r.body);
     });
 #endif
+    if(fromStart)layout();
     updateBar();
 }
 void createTab(string url){
     if(pages.size()>=64) throw Error("64 tabs open");
     int previous=selected;
     pages.push_back(Tab{++lastId});selected=int(pages.size())-1;
-    try{navigate(url);}catch(...){pages.pop_back();selected=previous;throw;}
+    try{if(!url.empty())navigate(url);}catch(...){pages.pop_back();selected=previous;throw;}
     showPage();
+    if(url.empty())SetFocus(bar);
 }
 void eraseTab(int id){
     auto p=findTab(id);if(!p)return;
     if(pages.size()==1){PostMessageW(win,WM_CLOSE,0,0);return;}
+    bool active=p==&current();
     int i=int(p-pages.data());pages.erase(pages.begin()+i);
     if(i<selected||selected>=int(pages.size()))--selected;
-    showPage();
+    if(active)showPage();else layout();
 }
 void tryExit(){
     if(!quitting||workers)return;
@@ -232,38 +248,73 @@ HWND widget(HWND parent,const wchar_t* kind,int id,const wchar_t* title,DWORD st
     return hnd;
 }
 void layout(){
-    if(!win)return;
+    if(!win||!tabs||IsIconic(win))return;
     RECT r{};GetClientRect(win,&r);
     int w=r.right,h=r.bottom;
-    MoveWindow(tabs,16,10,w-124,420,TRUE);
-    MoveWindow(GetDlgItem(win,Add),w-100,8,38,30,TRUE);
-    MoveWindow(GetDlgItem(win,Remove),w-54,8,38,30,TRUE);
-    MoveWindow(bar,184,51,w-352,30,TRUE);
-    MoveWindow(GetDlgItem(win,Go),w-160,46,58,35,TRUE);
-    MoveWindow(GetDlgItem(win,Star),w-96,46,36,35,TRUE);
-    MoveWindow(GetDlgItem(win,Menu),w-54,46,38,35,TRUE);
-    MoveWindow(status,16,h-27,w-32,22,TRUE);
+    layoutTabs(w);
+    for(int i=0;i<4;++i)MoveWindow(GetDlgItem(win,Back+i),px(6+i*38),px(50),px(36),px(36),TRUE);
+    MoveWindow(bar,px(179),px(58),w-px(274),px(22),TRUE);
+    MoveWindow(GetDlgItem(win,Star),w-px(89),px(51),px(34),px(34),TRUE);
+    MoveWindow(GetDlgItem(win,Menu),w-px(44),px(50),px(36),px(36),TRUE);
+    bool start=!pages.empty()&&current().url.empty();
+    int center=w/2,y=std::max(px(162),h*2/5);
+    MoveWindow(GetDlgItem(win,SearchBox),center-px(250),y+px(20),px(500),px(52),TRUE);
+    MoveWindow(GetDlgItem(win,StartHome),center-px(132),y+px(96),px(124),px(44),TRUE);
+    MoveWindow(GetDlgItem(win,Saved),center+px(8),y+px(96),px(124),px(44),TRUE);
+    for(int id:{SearchBox,StartHome,Saved})ShowWindow(GetDlgItem(win,id),start?SW_SHOWNA:SW_HIDE);
+    if(start)note("");
+    MoveWindow(status,px(12),h-px(20),w-px(24),px(20),TRUE);
 #ifdef MB_CEF
     if(!pages.empty()&&current().web)
-        MoveWindow(current().web->GetHost()->GetWindowHandle(),0,92,w,h-124,TRUE);
+        MoveWindow(current().web->GetHost()->GetWindowHandle(),0,px(94),w,h-px(114),TRUE);
 #else
-    MoveWindow(view,16,92,w-32,h-166,TRUE);
-    MoveWindow(links,16,h-68,w-32,390,TRUE);
+    MoveWindow(view,px(16),px(96),w-px(32),h-px(164),TRUE);
+    MoveWindow(links,px(16),h-px(60),w-px(32),px(390),TRUE);
+    for(auto child:{view,links})ShowWindow(child,start?SW_HIDE:SW_SHOWNA);
 #endif
+    InvalidateRect(win,nullptr,TRUE);
+}
+void paintWindow(){
+    PAINTSTRUCT ps{};auto dc=BeginPaint(win,&ps);RECT r{};GetClientRect(win,&r);
+    int w=r.right;
+    box(dc,{0,0,w,px(43)},strip);
+    box(dc,{px(159),px(49),w-px(50),px(88)},field,20);
+    box(dc,{0,px(92),w,px(93)},strip);
+    if(!pages.empty()&&current().url.empty()){
+        int y=std::max(px(162),int(r.bottom)*2/5);
+        label(dc,{0,y-px(54),w,y+px(4)},L"My Browser",brand,accent);
+    }
+    EndPaint(win,&ps);
+}
+void choosePage(bool saved){
+    if(saved&&config.bookmarks.empty()){note("还没有书签");return;}
+    HMENU menu=CreatePopupMenu();
+    if(saved){
+        int n=FirstBookmark;
+        for(auto& url:config.bookmarks)AppendMenuW(menu,MF_STRING,n++,wide(url).substr(0,90).c_str());
+    }else for(int i=0;i<int(pages.size());++i){
+        auto& p=pages[i];wstring title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
+        AppendMenuW(menu,MF_STRING|(i==selected?MF_CHECKED:0),SelectAt+i,title.substr(0,90).c_str());
+    }
+    RECT rc{};GetWindowRect(GetDlgItem(win,saved?Saved:TabList),&rc);
+    TrackPopupMenu(menu,TPM_RIGHTALIGN,rc.right,rc.bottom,0,win,nullptr);DestroyMenu(menu);
 }
 void settingsMenu(){
     HMENU popup=CreatePopupMenu();
     auto item=[&](int id,const wchar_t* label){AppendMenuW(popup,MF_STRING,id,label);};
+    item(Add,L"新标签页\tCtrl+T");item(Remove,L"关闭标签页\tCtrl+W");
+    item(Saved,L"书签");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
     item(SetHome,L"将当前页设为首页");
 #ifdef MB_CEF
     item(ZoomIn,L"放大网页");item(ZoomOut,L"缩小网页");
     item(ToggleJS,config.javascript?L"关闭 JavaScript（新标签生效）":L"允许 JavaScript（新标签生效）");
 #endif
-    item(Import,L"导入配置…");item(Export,L"导出配置…");
-    item(Sync,L"WebDAV · 同步…");item(Pull,L"WebDAV · 采用远端…");item(Push,L"WebDAV · 采用本机…");
-    if(!config.bookmarks.empty())AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
-    int n=FirstBookmark;
-    for(auto& b:config.bookmarks)item(n++,wide(b).substr(0,80).c_str());
+    HMENU data=CreatePopupMenu();
+    AppendMenuW(data,MF_STRING,Import,L"导入配置…");AppendMenuW(data,MF_STRING,Export,L"导出配置…");
+    AppendMenuW(data,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(data,MF_STRING,Sync,L"WebDAV 同步…");AppendMenuW(data,MF_STRING,Pull,L"采用远端…");
+    AppendMenuW(data,MF_STRING,Push,L"采用本机…");
+    AppendMenuW(popup,MF_POPUP,(UINT_PTR)data,L"配置与同步");
     RECT r{};GetWindowRect(GetDlgItem(win,Menu),&r);
     TrackPopupMenu(popup,TPM_RIGHTALIGN,r.right,r.bottom,0,win,nullptr);
     DestroyMenu(popup);
@@ -311,17 +362,25 @@ LRESULT CALLBACK settingsProc(HWND h,UINT m,WPARAM w,LPARAM l){
 void command(int id,int change){
     if(quitting||pages.empty())return;
     auto& p=current();
-    if(id==Tabs&&change==CBN_SELCHANGE){selected=int(SendMessageW(tabs,CB_GETCURSEL,0,0));showPage();}
+    if(id==NextTab||id==PrevTab)id=SelectAt+(selected+(id==NextTab?1:-1)+int(pages.size()))%int(pages.size());
+    if(id>=SelectAt&&id<SelectAt+int(pages.size())){
+        selected=id-SelectAt;showPage();
+    }
+    else if(id==TabList)choosePage(false);
+    else if(id==Saved)choosePage(true);
+    else if(id==SearchBox){SetFocus(bar);SendMessageW(bar,EM_SETSEL,0,-1);}
     else if(id==Go)navigate(address(utf8(value(bar))));
-    else if(id==Home)navigate(config.home);
-    else if(id==Add)createTab(config.home);
+    else if(id==Home||id==StartHome)navigate(config.home);
+    else if(id==Add)createTab("");
     else if(id==Menu)settingsMenu();
-    else if(id==Remove){
+    else if((id==Star||id==Reload)&&p.url.empty())return;
+    else if(id==Remove||(id>=CloseAt&&id<CloseAt+int(pages.size()))){
+        auto& closing=id==Remove?p:pages[id-CloseAt];
 #ifdef MB_CEF
-        if(p.web){p.web->GetHost()->CloseBrowser(false);return;}
-        if(p.pending)return;
+        if(closing.web){closing.web->GetHost()->CloseBrowser(false);return;}
+        if(closing.pending)return;
 #endif
-        eraseTab(p.id);
+        eraseTab(closing.id);
     }
 #ifdef MB_CEF
     else if(id==Back && p.web)p.web->GoBack();
@@ -355,16 +414,19 @@ void command(int id,int change){
 #endif
     }
 }
-LRESULT CALLBACK editProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
-    if(m==WM_KEYDOWN&&w==VK_RETURN){PostMessageW(win,WM_COMMAND,Go,0);return 0;}
-    return DefSubclassProc(h,m,w,l);
-}
 LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     switch(m){
-    case WM_GETMINMAXINFO: ((MINMAXINFO*)l)->ptMinTrackSize={640,420};return 0;
+    case WM_GETMINMAXINFO: ((MINMAXINFO*)l)->ptMinTrackSize={px(640),px(420)};return 0;
+    case WM_PAINT:paintWindow();return 0;
+    case WM_DRAWITEM:paintButton(*(DRAWITEMSTRUCT*)l);return TRUE;
+    case WM_CTLCOLOREDIT:
+        if((HWND)l==bar){
+            SetBkColor((HDC)w,field);SetTextColor((HDC)w,ink);SetDCBrushColor((HDC)w,field);
+            return (LRESULT)GetStockObject(DC_BRUSH);
+        }break;
     case WM_SIZE:layout();return 0;
     case WM_CTLCOLORSTATIC:
-        SetBkColor((HDC)w,RGB(243,247,250));SetTextColor((HDC)w,RGB(35,60,76));return (LRESULT)paper;
+        SetBkColor((HDC)w,RGB(255,255,255));SetTextColor((HDC)w,RGB(35,60,76));return (LRESULT)paper;
     case WM_COMMAND:command(LOWORD(w),HIWORD(w));return 0;
     case DONE:{
         std::unique_ptr<Result> r((Result*)l);
@@ -419,11 +481,17 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
 }catch(const std::exception& e){error(e.what());return 0;}
 int run(HINSTANCE instance){
     config=load(file);
-    font=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
+    HDC screen=GetDC(nullptr);dpi=GetDeviceCaps(screen,LOGPIXELSX);ReleaseDC(nullptr,screen);
+    auto face=[](int size,const wchar_t* family,int weight=FW_NORMAL){
+        return CreateFontW(-px(size),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,family);
+    };
+    font=face(16,L"Segoe UI");small=face(14,L"Segoe UI");
+    symbol=face(17,L"Segoe MDL2 Assets");brand=face(44,L"Segoe UI",FW_SEMIBOLD);
     WNDCLASSW cls{};
     cls.hInstance=instance;cls.lpfnWndProc=windowProc;cls.hbrBackground=paper;
     cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.lpszClassName=L"MyNewBrowser";RegisterClassW(&cls);
     cls.lpszClassName=L"MBSettings";cls.lpfnWndProc=settingsProc;RegisterClassW(&cls);
+    cls.lpszClassName=L"MBTabs";cls.lpfnWndProc=stripProc;RegisterClassW(&cls);
     caption=L"My New Browser   "+wide(version());
 #ifndef MB_CEF
     caption+=L"   ·   Reader";
@@ -431,20 +499,26 @@ int run(HINSTANCE instance){
     win=CreateWindowW(L"MyNewBrowser",caption.c_str(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
         CW_USEDEFAULT,CW_USEDEFAULT,1140,780,nullptr,nullptr,instance,nullptr);
     if(!win)throw Error("Cannot create window");
-    tabs=widget(win,L"COMBOBOX",Tabs,L"",CBS_DROPDOWNLIST|WS_VSCROLL,0,0,0,0);
-    auto button=[](int id,const wchar_t* label,int x=0){
-        widget(win,L"BUTTON",id,label,BS_FLAT,x,46,38,35);
+    tabs=widget(win,L"MBTabs",Tabs,L"标签页",0,0,0,0,0);
+    auto button=[](int id,const wchar_t* label){
+        auto h=widget(win,L"BUTTON",id,label,BS_OWNERDRAW,0,0,0,0);
+        SetWindowSubclass(h,controlProc,1,0);
     };
-    button(Add,L"＋");button(Remove,L"×");
-    button(Back,L"←",16);button(Next,L"→",57);button(Reload,L"↻",98);button(Home,L"⌂",139);
-    button(Go,L"前往");button(Star,L"☆");button(Menu,L"☰");
+    button(Add,L"新标签页");button(TabList,L"所有标签页");
+    button(Back,L"后退");button(Next,L"前进");button(Reload,L"刷新");button(Home,L"首页");
+    button(Star,L"收藏");button(Menu,L"菜单");button(SearchBox,L"搜索或输入网址");
+    button(StartHome,L"打开首页");button(Saved,L"书签");
     bar=widget(win,L"EDIT",Address,L"",ES_AUTOHSCROLL|WS_TABSTOP,0,0,0,0);
-    SetWindowSubclass(bar,editProc,1,0);
+    SendMessageW(bar,EM_SETCUEBANNER,TRUE,(LPARAM)L"搜索或输入网址");
+    SetWindowSubclass(bar,controlProc,1,0);
     status=widget(win,L"STATIC",0,L"",SS_LEFT,0,0,0,0);
+    SendMessageW(status,WM_SETFONT,(WPARAM)small,TRUE);
 #ifndef MB_CEF
     view=widget(win,L"EDIT",0,L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL|ES_AUTOVSCROLL,0,0,0,0);
     links=widget(win,L"COMBOBOX",Link,L"",CBS_DROPDOWNLIST|WS_VSCROLL,0,0,0,0);
 #endif
+    if(view)SetWindowSubclass(view,controlProc,1,0);
+    if(links)SetWindowSubclass(links,controlProc,1,0);
     layout();ShowWindow(win,SW_SHOW);
     createTab(config.home);
 #ifdef MB_CEF
@@ -453,7 +527,8 @@ int run(HINSTANCE instance){
     MSG msg;
     while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
 #endif
-    DeleteObject(font);DeleteObject(paper);
+    for(auto f:{font,symbol,small,brand})DeleteObject(f);
+    DeleteObject(paper);
     return 0;
 }
 void paths(){

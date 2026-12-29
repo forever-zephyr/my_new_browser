@@ -62,13 +62,13 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
         assert sys.argv[1] in title.value
         tabs=ui.GetDlgItem(h,104)
         assert tabs
-        def count():return ui.SendMessageW(tabs,0x146,0,0)
+        def count():return ui.SendMessageW(tabs,0x1304,0,0)
         assert count()==1
         time.sleep(2)
         start=sample()
         for n in range(2,10):
-            ui.PostMessageW(h,0x111,105,0)
-            wait_for(lambda:count()==n and loaded(n),'open tab')
+            ui.SendMessageW(ui.GetDlgItem(h,105),0xf5,0,0)
+            wait_for(lambda:count()==n,'open tab')
         time.sleep(3)
         end=sample()
         stats=dict(version=sys.argv[1],flavor=sys.argv[3],initial=start,final=end,
@@ -77,9 +77,22 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
         print('Tab measurements',stats,flush=True)
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as report:
             print('Eight new tabs, [processes, private bytes] ·',stats,file=report)
-        for n in range(8,0,-1):
+        assert stats["extra_home_requests"]==0
+        for n in range(8,1,-1):
             ui.PostMessageW(h,0x111,106,0)
             wait_for(lambda:count()==n,'close tab')
+        subprocess.run(["powershell.exe","-NoProfile","-File","tests/window_capture.ps1",str(h)],check=True)
+        def index():return ui.SendMessageW(tabs,0x130B,0,0)
+        def tab_click(x,button):
+            ui.PostMessageW(tabs,button,0,(20<<16)|x)
+        tab_click(50,0x202)
+        wait_for(lambda:index()==0,'select first tab')
+        tab_click(280,0x202)
+        wait_for(lambda:index()==1,'select local tab')
+        ui.SendMessageW(ui.GetDlgItem(h,103),0xf5,0,0)
+        wait_for(lambda:loaded(2),'navigate local tab to homepage')
+        tab_click(280,0x208)
+        wait_for(lambda:count()==1,'middle-click to close loaded tab')
         ui.PostMessageW(h,0x111,109,0)
         wait_for(lambda:bool(json.loads(settings.read_text())['bookmarks']),'bookmark first page')
         print('Verified tabs, bookmark and JS mode:',cef,flush=True)

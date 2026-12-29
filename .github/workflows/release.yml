@@ -50,6 +50,11 @@ jobs:
           name: windows-${{ matrix.flavor }}
           path: out/
           if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: screen-${{ matrix.flavor }}
+          path: ${{ runner.temp }}/new-tab.png
   android:
     if: "!contains(github.ref_name, '-desktop.') && !contains(github.ref_name, '-cef.')"
     runs-on: ubuntu-24.04

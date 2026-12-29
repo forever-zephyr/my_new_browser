@@ -15,7 +15,8 @@ with archive.open('rb') as stream:
     if hashlib.file_digest(stream,'sha1').hexdigest()!='1aaa6f741402f2abea0f6a7d36779fec3c734398':
         raise ValueError('Unexpected CEF archive')
 with archive.open('rb') as stream:
-    print("Input SHA256",name,hashlib.file_digest(stream,"sha256").hexdigest(),flush=True)
+    if hashlib.file_digest(stream,"sha256").hexdigest()!="c9a56b734303c9958177cb2d64a8cfca3995e19a28cbcfabe586a2d9e69e5ac9":
+        raise ValueError("CEF SHA-256 mismatch")
 print('Verified archive. Extracting SDK',flush=True)
 with tarfile.open(archive,'r|xz') as tar:
     tar.extractall('sdk',filter='data')
