@@ -12,7 +12,7 @@ Write-Host ("CPU {0}, RAM {1:n1} GiB" -f $cpu, ($memory / 1GB))
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 & $vswhere -products '*' -requires Microsoft.VisualStudio.Component.VC.ATLMFC -property installationVersion
 Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Name
-$env:ENGINE_WORK = "$($disks[0].DeviceID)\mb-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+$env:ENGINE_WORK = "$($disks[0].DeviceID)\mb-$env:GITHUB_RUN_ID"
 $env:GIT_CONFIG_COUNT = '2'
 $env:GIT_CONFIG_KEY_0 = 'core.autocrlf'
 $env:GIT_CONFIG_VALUE_0 = 'false'

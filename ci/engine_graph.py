@@ -1,6 +1,7 @@
 """Partition the CEF Windows GN graph into shared tool objects and compiler units."""
 import hashlib
-import json
+from collections import defaultdict
+from functools import lru_cache
 import os
 from pathlib import Path
 import re
@@ -30,6 +31,31 @@ def hashed(name):
     return int(hashlib.sha256(name.encode()).hexdigest(), 16)
 
 
+def layers(lines, units):
+    """Classify units by the longest chain of C/C++ objects in their prerequisites."""
+    parents = defaultdict(list)
+    names = {}
+    for line in lines:
+        if not line.startswith(b'"'):
+            continue
+        fields = line.split(b'"', 4)
+        if fields[2] == b' -> ':
+            parents[fields[3]].append(fields[1])
+        elif fields[2] == b' [label="' and fields[3].endswith(b".obj"):
+            path = fields[3].decode("utf-8")
+            if path in units:
+                names[fields[1]] = path
+    @lru_cache(None)
+    def depth(node):
+        return (1 if node in names else 0) + max((depth(p) for p in parents.get(node, ())), default=0)
+    grouped = defaultdict(set)
+    for node, path in names.items():
+        grouped[depth(node)].add(path)
+    if set(names.values()) != units:
+        raise ValueError("Graph does not cover all compile edges")
+    return [grouped[i] for i in sorted(grouped)]
+
+
 class Graph:
     def __init__(self, root):
         self.build = root/"chromium/src/out/Release_GN_x64"
@@ -50,18 +76,13 @@ class Graph:
         print("Object rules", rules, "eligible", len(units))
         if len(units) < 10000:
             raise ValueError("Unrecognized GN rules or empty Chromium build")
-        # Reachability from opposite halves identifies shared generator dependencies.
-        # Other prerequisites remain in each task's unmodified Ninja dependency closure.
-        halves = [set(), set()]
-        for name in units:
-            halves[hashed(name)%2].add(name)
-        shared = set()
-        for i, half in enumerate(halves):
-            target = self.group("side"+str(i), half)
-            shared.update(self.inputs(target) & halves[1-i])
-        self.parts = {"common": shared, **{str(i): set() for i in range(PARTS)}}
-        for name in units-shared:
-            self.parts[str(hashed(name)%PARTS)].add(name)
+        with subprocess.Popen([self.ninja, "-t", "graph", *TARGETS], cwd=self.build,
+                              stdout=subprocess.PIPE) as process:
+            self.layers = layers(process.stdout, units)
+            if process.wait():
+                raise ValueError("Ninja graph query failed")
+        print("Layer sizes", [len(v) for v in self.layers])
+        self.parts = {str(i): v for i,v in enumerate(self.layers)}
         self.tasks = {k:self.group("unit"+k, v) for k,v in self.parts.items()}
         counts = {k:len(v) for k,v in self.parts.items()}
         print("Partition sizes", counts)
@@ -85,14 +106,8 @@ class Graph:
         subprocess.run([self.ninja,"-f",self.file,"-j","4",*targets],cwd=self.build,check=True)
 
     def probe(self):
-        for name, task in self.tasks.items():
-            inputs = self.inputs(task)
-            deps = (inputs & self.units)-self.parts[name]-self.parts["common"]
-            print("Partition",name,"inputs",len(inputs),"additional objects",len(deps))
-        # Verify a real leaf of the checked-out Chromium graph, including its headers.
-        candidates = sorted(name for name in self.units if name.startswith("obj/third_party/zlib/"))
-        print("Example targets", candidates[:5])
-        if candidates:
-            self.compile(candidates[0])
-        for path in sorted(self.build.glob("obj/third_party/zlib/*.ninja"))[:2]:
-            print(path.name, [s[:250] for s in path.read_text().splitlines() if s.startswith("build ")][:3])
+        from engine_objects import command_hashes, use_precompiled, test_roundtrip
+        hashes = command_hashes(self, self.units)
+        use_precompiled(self.build, self.units, verify_only=True)
+        print("Verified GN commands and definitions", len(hashes))
+        test_roundtrip(self, hashes)
