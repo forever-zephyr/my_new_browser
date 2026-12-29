@@ -18,4 +18,5 @@ $env:GIT_CONFIG_KEY_0 = 'core.autocrlf'
 $env:GIT_CONFIG_VALUE_0 = 'false'
 $env:GIT_CONFIG_KEY_1 = 'core.longpaths'
 $env:GIT_CONFIG_VALUE_1 = 'true'
-python -u ci/engine_build.py
+"ENGINE_WORK=$env:ENGINE_WORK" >> $env:GITHUB_ENV
+python -u ci/engine_build.py prepare

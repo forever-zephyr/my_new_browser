@@ -6,24 +6,33 @@ on:
         description: Verify dependencies or build the Windows x64 SDK
         type: choice
         default: inspect
-        options: [inspect, hosted]
+        options: [inspect, graph, hosted]
 permissions:
   contents: read
 jobs:
   source:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: windows-2025
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Verify upstream commits and bootstrap pinned tools
+      - name: Prepare pinned tools and select NTFS volume
         env:
           ENGINE_MODE: ${{ inputs.mode }}
         run: ./ci/engine_host.ps1
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - name: Fetch the pinned Chromium source and generate GN files
         if: inputs.mode != 'inspect'
+        run: python -u ci/engine_build.py sync
+      - name: Inspect the actual Ninja graph
+        if: inputs.mode == 'graph'
+        run: python -u ci/engine_build.py graph
+      - name: Compile the SDK
+        if: inputs.mode == 'hosted'
+        run: python -u ci/engine_build.py compile
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: inputs.mode == 'hosted'
         with:
           name: source-sdk
           path: engine-output/
@@ -31,7 +40,7 @@ jobs:
           compression-level: 0
   browser:
     needs: source
-    if: inputs.mode != 'inspect'
+    if: inputs.mode == 'hosted'
     runs-on: windows-2022
     timeout-minutes: 35
     env:

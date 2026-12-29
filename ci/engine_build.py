@@ -65,13 +65,8 @@ def check_tag():
     print("Verified Chromium tag:", commit)
 
 
-def prepare(root):
-    cef = root / "cef"
-    depot = root / "depot_tools"
-    checkout(cef, "cef", CEF_URL)
-    check_compatibility(ast.literal_eval((cef/"CHROMIUM_BUILD_COMPATIBILITY.txt").read_text()))
-    check_tag()
-    checkout(depot, "depot_tools", CHROMIUM + "tools/depot_tools.git")
+def automation(root):
+    cef = root/"cef"
     os.environ.update(DEPOT_TOOLS_WIN_TOOLCHAIN="0", DEPOT_TOOLS_UPDATE="0",
                       GN_DEFINES=LOCK["gn"], GN_OUT_CONFIGS="Release_GN_x64")
     tool = cef/"tools/automate/automate-git.py"
@@ -81,6 +76,18 @@ def prepare(root):
                "--no-chromium-history", "--x64-build", "--no-debug-build",
                "--minimal-distrib-only", "--no-distrib-docs", "--no-distrib-symbols",
                "--no-distrib-archive"]
+    return command
+
+
+def prepare(root):
+    cef = root / "cef"
+    depot = root / "depot_tools"
+    checkout(cef, "cef", CEF_URL)
+    check_compatibility(ast.literal_eval((cef/"CHROMIUM_BUILD_COMPATIBILITY.txt").read_text()))
+    check_tag()
+    checkout(depot, "depot_tools", CHROMIUM + "tools/depot_tools.git")
+    command = automation(root)
+    tool = command[1]
     usage = output(sys.executable, str(tool), "--help")
     for option in command[2:]:
         if option.split("=")[0] not in usage:
@@ -97,17 +104,36 @@ def prepare(root):
     return command
 
 
-def compile_sdk(root, command):
-    # Split checkout and compilation so an unexpected Chromium SHA stops the build.
-    run(*command, "--no-build", "--no-distrib")
+def verify_sources(root):
     src = root/"chromium/src"
     require_head(src, "chromium")
     require_head(src/"cef", "cef")
     require_head(root/"depot_tools", "depot_tools")
+
+
+def build_phase(root, phase):
+    command = automation(root)
+    src = root/"chromium/src"
+    depot = root/"depot_tools"
+    os.environ.update(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.autocrlf",
+                      GIT_CONFIG_VALUE_0="false", GIT_CONFIG_KEY_1="core.longpaths",
+                      GIT_CONFIG_VALUE_1="true")
+    if phase == "sync":
+        run(*command, "--no-build", "--no-distrib")
+        verify_sources(root)
+        os.environ["PATH"] = str(depot) + os.pathsep + os.environ["PATH"]
+        run(str(depot/"python3.bat"), "tools/gclient_hook.py", cwd=src/"cef")
+        return
+    verify_sources(root)
+    if phase == "graph":
+        os.environ["PATH"] = str(depot) + os.pathsep + os.environ["PATH"]
+        from engine_graph import Graph
+        Graph(root).probe()
+        return
+    if phase != "compile":
+        raise ValueError(phase)
     run(*command, "--no-chromium-update", "--force-build")
-    require_head(src, "chromium")
-    require_head(src/"cef", "cef")
-    require_head(root/"depot_tools", "depot_tools")
+    verify_sources(root)
     sdk, = (src/"cef/binary_distrib").glob("cef_binary_*_windows64_minimal")
     from engine_sdk import export_sdk
     export_sdk(sdk, OUT, src/"out/Release_GN_x64/args.gn")
@@ -115,6 +141,10 @@ def compile_sdk(root, command):
 
 def main():
     root = Path(os.environ["ENGINE_WORK"])
+    phase, = sys.argv[1:]
+    if phase != "prepare":
+        build_phase(root, phase)
+        return
     if not root.is_absolute() or " " in str(root) or root.exists():
         raise ValueError("Need a new, absolute build directory without spaces")
     root.mkdir()
@@ -132,7 +162,7 @@ def main():
         return
     if not available:
         raise RuntimeError("Chromium requires at least 100 GB free. No prebuilt fallback.")
-    compile_sdk(root, command)
+
 
 
 if __name__ == "__main__":
