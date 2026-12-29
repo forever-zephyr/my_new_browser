@@ -50,7 +50,7 @@ Config Config::parse(const string& s) {
             if(depth>4) throw Error("Config too deep");
             return true;
         });
-        if(!j.is_object() || j.size()!=5 || j.at("schema")!=1 ||
+        if(!j.is_object() || j.size()!=5 || !j.at("schema").is_number_integer() || j.at("schema")!=1 ||
            !j.at("zoom").is_number_integer() || j.at("zoom")<50 || j.at("zoom")>200 ||
            !j.at("bookmarks").is_array() || j.at("bookmarks").size()>1000)
             throw Error("Invalid settings");

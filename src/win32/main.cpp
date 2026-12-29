@@ -74,7 +74,7 @@ void updateBar(){
 }
 #ifdef MB_CEF
 class Client final : public CefClient,public CefDisplayHandler,public CefLifeSpanHandler,
-                     public CefLoadHandler,public CefRequestHandler {
+                     public CefLoadHandler,public CefRequestHandler,public CefJSDialogHandler {
     int id;
 public:
     explicit Client(int id):id(id){}
@@ -82,6 +82,25 @@ public:
     CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override{return this;}
     CefRefPtr<CefLoadHandler> GetLoadHandler() override{return this;}
     CefRefPtr<CefRequestHandler> GetRequestHandler() override{return this;}
+    CefRefPtr<CefJSDialogHandler> GetJSDialogHandler() override{return this;}
+    bool OnBeforeUnloadDialog(CefRefPtr<CefBrowser>,const CefString&,bool,
+                              CefRefPtr<CefJSDialogCallback> callback) override{
+        const bool leave=MessageBoxW(win,L"此页面可能有尚未保存的内容。确定离开？",caption.c_str(),
+                                      MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)==IDYES;
+        if(!leave)quitting=false;
+        callback->Continue(leave,CefString());
+        return true;
+    }
+    bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString& url,
+                       const CefString&,WindowOpenDisposition,bool gesture,const CefPopupFeatures&,
+                       CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,
+                       CefRefPtr<CefDictionaryValue>&,bool*) override{
+        if(gesture&&!quitting&&is_url(url.ToString())){
+            auto next=std::make_unique<string>(url.ToString());
+            if(PostMessageW(win,WM_APP+4,0,(LPARAM)next.get()))next.release();
+        }
+        return true;
+    }
     void OnAfterCreated(CefRefPtr<CefBrowser> b) override{
         if(auto* p=findTab(id)){
             p->web=b;p->pending=false;
@@ -97,7 +116,10 @@ public:
         }
     }
     void OnTitleChange(CefRefPtr<CefBrowser>,const CefString& t) override{
-        if(auto* p=findTab(id)){p->title=t.ToString();retitle();}
+        if(auto* p=findTab(id)){
+            p->title=t.ToString();retitle();
+            if(smoke && p->title=="V8 ready")PostMessageW(win,WM_CLOSE,0,0);
+        }
     }
     bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> f,CefRefPtr<CefRequest> r,bool,bool) override{
         return f->IsMain()&&!is_url(r->GetURL().ToString());
@@ -106,7 +128,7 @@ public:
         if(f->IsMain() && findTab(id)==&current()){
             b->GetHost()->SetZoomLevel(std::log(config.zoom/100.0)/std::log(1.2));
             note("HTTP "+std::to_string(code)+"   ·   Chromium");
-            if(smoke && code==200) PostMessageW(win,WM_CLOSE,0,0);
+            if(smoke && code==200 && current().title=="V8 ready") PostMessageW(win,WM_CLOSE,0,0);
         }
     }
     void OnBeforeClose(CefRefPtr<CefBrowser> b) override{
@@ -165,6 +187,7 @@ void navigate(string url,bool remember){
     p.pending=CefBrowserHost::CreateBrowser(info,new Client(p.id),url,opts,nullptr,nullptr);
     if(!p.pending) throw Error("Cannot create browser");
 #else
+    if(workers>=12)throw Error("Too many active page requests");
     if(remember&&!p.url.empty()&&p.url!=url){p.history.push_back(p.url);p.future.clear();}
     p.url=url;p.title="";p.page={};
     int id=p.id;
@@ -180,8 +203,10 @@ void navigate(string url,bool remember){
 }
 void createTab(string url){
     if(pages.size()>=64) throw Error("64 tabs open");
+    int previous=selected;
     pages.push_back(Tab{++lastId});selected=int(pages.size())-1;
-    navigate(url);showPage();
+    try{navigate(url);}catch(...){pages.pop_back();selected=previous;throw;}
+    showPage();
 }
 void eraseTab(int id){
     auto p=findTab(id);if(!p)return;
@@ -355,12 +380,19 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         }
 #endif
         return 0;}
-    case WM_APP+2:eraseTab(int(w));return 0;
-    case WM_APP+3:DestroyWindow(h);return 0;
+    case WM_APP+2:if(!quitting)eraseTab(int(w));return 0;
+    case WM_APP+3:if(quitting)DestroyWindow(h);return 0;
+    case WM_APP+4:{
+        std::unique_ptr<string> target((string*)l);
+        if(!quitting)createTab(*target);
+        return 0;}
     case WM_CLOSE:
         quitting=true;
 #ifdef MB_CEF
-        for(auto& p:pages)if(p.web)p.web->GetHost()->CloseBrowser(false);
+        for(auto& p:pages){
+            if(!quitting)break;
+            if(p.web)p.web->GetHost()->CloseBrowser(false);
+        }
 #endif
         tryExit();return 0;
     case WM_DESTROY:

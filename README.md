@@ -1,0 +1,84 @@
+# My New Browser
+
+一个共享 C++20 配置与同步逻辑的个人浏览器。Windows 有两种原生 Win32 窗口，Android 使用系统 WebView，Linux 提供文本浏览 CLI。当前版本优先解决多端浏览、便携数据和配置迁移。
+
+## 如何选择
+
+| 产物 | 适用场景 | 运行条件 |
+|---|---|---|
+| mybrowser-windows-cef-x64.zip | 需要 JavaScript、CSS 和完整网页的 Windows 浏览器 | Windows x64，完整解压，在可写目录运行 mybrowser.exe |
+| mybrowser-windows-static-x64.exe | 独立 Win32 文本阅读、链接和书签 | Windows x64，只使用系统 DLL，无 CEF，无 JavaScript |
+| mybrowser-linux-musl-static-x64 | 纯静态 Linux ELF，适合终端和移动目录 | Linux x64，需要系统 CA 信任库访问 HTTPS |
+| mybrowser-linux-x64 | 发行版工具链构建的 CLI | 与 Ubuntu 24.04 兼容的运行库及 libcurl |
+| my_new_browser-preview.apk 或 my_new_browser.apk | 手机上的多标签 WebView 浏览器 | Android 8 或更新版本，支持 arm64-v8a、armeabi-v7a、x86_64 |
+
+**下载时请同时取 SHA256SUMS 和许可声明。** Linux 下载后赋予执行权限。名为 preview 的 Android 包使用本轮 CI 临时调试签名，下一轮的签名可能不同，升级前先导出配置。正式签名包使用仓库 Actions 签名配置。macOS 目前只预留接口。
+
+## 使用桌面和手机界面
+
+窗口标题或 Android 顶部显示构建版本。输入 HTTP(S) 地址、域名或搜索词并回车。Windows 上方下拉框切换标签，＋ 新建，× 关闭。Android 底栏的数字按钮展开标签列表。☆ 添加或取消收藏，菜单列出已存书签。
+
+- 菜单可设置首页、导入或导出 JSON、同步 WebDAV。完整网页模式另可调整缩放和 JavaScript 设置。Windows 的 JavaScript 设置从新标签起生效。
+- Win32 阅读版底部选择带编号的链接。它和 Linux CLI 只提取静态 HTML 的文本和常用链接，适合 UTF-8 文档。脚本生成页面、登录表单、复杂 DOM、视频和还原视觉排版请使用完整网页模式。
+- Windows 将配置保存在可执行文件旁的 data/settings.json，CEF 的持久化数据位于 data/chromium/。更新时先退出程序，替换程序和运行库，保留 data/。不要同时启动两个实例写同一目录。系统加密的登录信息不保证跨设备可用。
+- Android 的配置在应用私有目录，导入导出使用系统文件选择器。只同步显式的浏览偏好和书签，不同步 Cookie、密码、历史、缓存和页面内容。
+
+## Linux CLI
+
+以下示例把选定的 Linux 可执行文件命名为 mybrowser。命令输出写到标准输出，日志写到标准错误。
+
+~~~bash
+./mybrowser --version
+./mybrowser --verison
+./mybrowser -h
+./mybrowser
+./mybrowser -d -color -i --data-dir ./data https://example.org/
+./mybrowser home https://example.org/
+./mybrowser bookmark https://example.org/news
+./mybrowser bookmarks
+./mybrowser export settings.json
+./mybrowser import settings.json
+~~~
+
+默认打开首页，首次默认为 https://example.org/ 。命令行可直接接网址或搜索词。交互模式下输入链接编号跳转，b 后退，r 刷新，* 切换收藏，q 退出。数据目录默认在执行文件旁，--data-dir 指定其他可写目录。-d、-debug、--debug、-v 开启详细日志。-color 单独启用终端颜色，重定向和 NO_COLOR 下保持纯文本。
+
+## 配置和 WebDAV
+
+~~~json
+{
+  "schema": 1,
+  "home": "https://example.org/",
+  "javascript": true,
+  "zoom": 100,
+  "bookmarks": ["https://example.org/news"]
+}
+~~~
+
+配置只接受以上五个字段。大小上限 512 KiB，缩放为 50 至 200 的整数，最多 1000 个不重复的 HTTP(S) 书签。会被同步的 URL 可能包含私人信息，请只用可信的 WebDAV 空间。应用密码不进入 JSON。
+
+在 WebDAV 服务端先建好父目录。填写**完整的 HTTPS 文件地址**，禁止嵌入凭据、查询参数和片段，不跟随认证重定向。使用 Basic 认证与独立应用密码，CLI 从环境读取。下例适用于 Bash。
+
+~~~bash
+export MB_DAV_URL=https://dav.example.org/personal/browser.json
+export MB_DAV_USER=alice
+read -rs -p '应用密码 ' MB_DAV_PASSWORD
+export MB_DAV_PASSWORD
+./mybrowser -d -color --data-dir ./data --dav "$MB_DAV_URL" sync
+unset MB_DAV_PASSWORD
+~~~
+
+| 操作 | 行为 |
+|---|---|
+| sync | 远端文件首次不存在时创建。已同步过的设备以最后一次相同内容为基线，仅一端改变就采用该端。两端同时修改时停止并报告冲突 |
+| pull | 显式用远端替换本地配置，适用于第二台设备首次接入 |
+| push | 显式用本地替换远端配置，仍要求服务端通过条件写入检查 |
+
+第一次连接已有且不同的远端配置时，先导出备份，再选 pull 或 push。创建使用 If-None-Match，更新要求强 ETag 和 If-Match。若服务端只返回弱 ETag、拒绝条件写入或发生并发修改，客户端会提示失败。同步由用户发起，不常驻轮询。
+
+## 开发、验证与发布
+
+- 共享逻辑在 src/core，Win32 窗口和 WinHTTP 适配在 src/win32，终端及 libcurl 适配在 src/linux。Android 的 Java 层调用 JNI，复用 C++ 的配置校验、地址解析、收藏和冲突决策。新增平台首先实现文件选择、网络传输及页面生命周期。
+- 本地仓库只编辑源码。GitHub Actions 根据 v 开头的标签执行构建与测试，稳定版本通过后发布至同一私有仓库。构建号由标签去掉 v 后注入，预览标签仅供验证。
+- Linux CI 用真实 Apache HTTPS WebDAV 验证双端同步，静态 ELF 必须没有 INTERP 和 NEEDED。Windows 静态版核对 DLL 导入并打开真实本地网页。Android 检查 ABI、签名、版本和模拟器 UI。独立 ELF 或 EXE 超过 20 MiB 时保留原件并生成 UPX 副本。ZIP、APK 和第三方共享库不作 UPX 处理。
+- 正式 APK 需要 GitHub Actions Secrets 中的 KEY_JKS、ANDROID_KEY_PASSWORD、ANDROID_STORE_PASSWORD 和变量 ALIAS。仅向签名步骤注入，禁止把密钥提交到仓库。
+- 阅读 [功能状态](features.md)、[第三方依赖](THIRD_PARTY.md)、[架构设计与后续方向](BROWSER_ARCHITECTURE.md)。设计文档里的 CEF Views、SQLite 和自动释放策略是早期方案，当前实现使用 Win32 控件和小型 JSON 配置文件。

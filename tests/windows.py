@@ -10,7 +10,7 @@ class Page(BaseHTTPRequestHandler):
         if self.path=='/index.html':
             seen.set()
             time.sleep(1)
-        self.wfile.write(b'<title>Local page</title><p>Win32 smoke</p>')
+        self.wfile.write(b'<title>Local page</title><p>Win32 smoke</p><script>document.title="V8 ready"</script>')
 with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     proc=subprocess.Popen(['stage/mybrowser.exe','--ci-smoke'])

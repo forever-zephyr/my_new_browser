@@ -7,16 +7,17 @@
 #include <windows.h>
 #endif
 namespace mb {
-string read(const fs::path& file) {
+static string readBounded(const fs::path& file, size_t limit) {
     std::ifstream f(file, std::ios::binary);
     if(!f) throw Error("Cannot open settings");
-    string s(config_limit+1,'\0');
+    string s(limit+1,'\0');
     f.read(s.data(),s.size());
-    if(f.bad() || f.gcount()>static_cast<std::streamsize>(config_limit))
+    if(f.bad() || f.gcount()>static_cast<std::streamsize>(limit))
         throw Error("Unreadable or oversized settings");
     s.resize(f.gcount());
     return s;
 }
+string read(const fs::path& file) { return readBounded(file,config_limit); }
 void save(const fs::path& file,const string& s) {
     if(!file.parent_path().empty()) fs::create_directories(file.parent_path());
     auto tmp=file;
@@ -44,7 +45,7 @@ string sync(const fs::path& file,const string& mode,const string& url,const Cred
     auto local=load(file).dump();
     string base;
     if(fs::exists(state)){
-        string data=read(state);
+        string data=readBounded(state,config_limit+8193);
         if(data.rfind(url+"\n",0)==0) base=data.substr(url.size()+1);
     }
     Request req{url,true,auth};

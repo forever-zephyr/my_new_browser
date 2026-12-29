@@ -1,5 +1,6 @@
 # 个人轻量浏览器设计指南
 
+> **实施更新**　当前 Windows 版本改用原生 Win32，Linux 为 CLI，Android 复用系统 WebView。本文保留早期选型和性能实验设计，实际交付范围见 [README](README.md) 和 [功能清单](features.md)。\n
 > 项目 `my_new_browser` · 技术选型草案 · 尚未实现或跑分
 
 首版建议在 **Linux 上用 C++20、CEF Views 和 Alloy 风格的网页视图**做一个桌面浏览器。用 CMake 和 Ninja 构建，SQLite 保存书签、历史和会话。窗口与网页都交给 CEF 管理，暂不引入 Qt。先验证日常浏览、中文输入和多标签恢复，再决定哪些地方值得深入 Chromium。

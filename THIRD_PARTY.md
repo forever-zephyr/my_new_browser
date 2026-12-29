@@ -1,0 +1,21 @@
+# 第三方代码与部署清单
+
+复核日期 2026-12-29。范围为直接链接的运行库、公开源码和许可证、发布脚本选择的文件及依赖检查。GitHub 星数为查阅时的近似值，用于判断社区规模，不代表安全审计结果。没有引入 WebView2、收费控件、广告 SDK、分析 SDK 或闭源同步 SDK。
+
+| 依赖 | 约星数 | 来源及许可 | 使用边界 |
+|---|---:|---|---|
+| nlohmann/json 3.12.0 | 51,193 | [MIT](https://github.com/nlohmann/json/blob/55f93686c01528224f448c19128836e7df245f72/LICENSE.MIT) | 固定提交的单头文件，仅在共享配置层解析受限输入 |
+| curl | 43,915 | [curl license](https://github.com/curl/curl/blob/curl-8_24_0/COPYING) | Linux 常规版使用 Ubuntu libcurl，musl 版固定 8.24.0 源码与 SHA-256，仅编入 HTTP(S) |
+| OpenSSL | 31,812 | [Apache 2.0](https://github.com/openssl/openssl/blob/master/LICENSE.txt) | musl 版使用 Alpine 提供的静态库，证书信任来自系统 |
+| zlib | 7,468 | [zlib license](https://github.com/madler/zlib/blob/develop/LICENSE) | Linux 静态网络库的压缩支持 |
+| Chromium Embedded Framework | 4,967 | [BSD](https://github.com/chromiumembedded/cef/blob/master/LICENSE.txt) | 仅 Win32 完整版使用，固定 Spotify CDN 的 150.0.26 Windows x64 minimal 发布包并核对上游索引校验值 |
+| Chromium | 25,693 | [BSD 及上游声明](https://chromium.googlesource.com/chromium/src/+/main/LICENSE) | 通过 CEF 提供 Blink、V8、合成器、网络服务和沙箱 |
+| UPX | 18,102 | [GPL 及输出例外](https://github.com/upx/upx/blob/devel/LICENSE) | 仅打包工具，固定 5.3.1 Linux x64 和 SHA-256，不参与应用运行 |
+
+## 平台边界
+
+- C++ 代码使用标准库。静态 Linux 版本包含 musl、GCC 运行库及 libstdc++，参阅 [musl 许可](https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT) 和 [GCC 运行库例外](https://www.gnu.org/licenses/gcc-exception-3.1.html)。
+- Win32 版本依赖 Windows 自身 API，包括窗口、WinHTTP、系统证书和密码编码接口。编译器为 MSVC，使用 /MT。阅读版按系统 DLL 白名单审计导入表。完整版本带 CEF bootstrap、运行时及资源，不附带 d3dcompiler_47.dll、dxil.dll、dxcompiler.dll。
+- Android UI 使用平台 Java API、NDK libc++ 和系统 WebView。APK 不打包第三方 Java 依赖，不要求专有浏览器 SDK。手机实际安装的系统 WebView 由设备提供商维护。
+- 构建工具链、操作系统、系统 WebView 发行物及驱动不在应用第三方开源库清单内。Windows 和 Android 平台服务不能宣称全部开源。CEF 使用上游预编译发行包，未逐行审计 Chromium 全部间接依赖，也未从源码复现二进制文件。
+- 发行时同时保存随附的许可证文件。更新依赖需复核来源、许可、哈希及 CI 回归，尤其需及时升级 CEF 和静态链接的 TLS 组件。
