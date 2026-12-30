@@ -7,3 +7,7 @@
 Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chromium.googlesource.com/chromium/src/+/f9bafaff6cd140ac12949071a417ed464f9808c5/docs/android_build_instructions.md)、[独立目标](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/android/BUILD.gn) 和 [包名与拆包规则](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/android/chrome_public_apk_tmpl.gni)。选择 chrome_public_apk，排除 testonly Content Shell。独立包使用 Chromium 自带界面，Lite 的 JNI、WebDAV 和配置 UI 不会自动移植。ci/engine.json 固定 Chromium 和 depot_tools，ci/android-engine.json 固定 ARM64、Ninja 1.13.2 Linux 压缩包摘要和 GN 参数。探测计划为在 ubuntu-24.04 运行 python3 -u ci/android_engine.py，对两档配置运行 gn gen --fail-on-unused-args 和 ninja -t graph，记录磁盘、编译规则和依赖层。
 
 用户选择 Docker Hub。gh secret list 和 gh variable list 查询名称均为空。尚未推送镜像。计划用公开仓库的版本标签和不可变摘要分开管理两个平台，保留 Release 作为现有 Windows 通道。
+
+## 2026-12-30 05:57 UTC · Windows 镜像往返
+
+在根目录触发 gh workflow run engine-image.yml --ref main -f platform=windows-x64 -f publish=false。[68fc5f1 的真实镜像验证](https://github.com/forever-zephyr/my_new_browser/actions/runs/52690231702) 耗时 4 分 9 秒，两个执行任务均成功，匿名下载按开关跳过。ubuntu-24.04 从 cef-52562253571-2 取回 240016848 字节，镜像解出文件与 Git 记录一致。tests/engine_image.py 验证拒绝损坏数据和可变标签。windows-2022 通过 MB_IMAGE_DIR 使用这个归档，内核摘要与前文一致，核心测试 1/1 通过，05:57:25 和 05:57:39 两次 /v8-ready，标签、书签、AppContainer 文件隔离均通过。本次没有公开上传，没有测量 Docker Hub 速度。旧流程也复用 SDK，不能把整个首次源码构建耗时算作切换仓库带来的提速。

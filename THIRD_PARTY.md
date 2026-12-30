@@ -30,3 +30,7 @@
 - Android 校验 APK 签名、三个 ABI 的 libbrowser.so、仅声明 INTERNET 权限以及不可调试标志。preview 仍使用一次性调试证书，不能作为跨版本身份凭据。允许用户主动浏览普通 HTTP 地址，HTTP 内容可能被篡改，敏感访问应使用 HTTPS。配置同步只接受 HTTPS。
 - BUILDINFO.json 列出归档内除清单自身外的文件摘要，SHA256SUMS 覆盖发布附件（校验表自身除外）。清单没有独立签名，不能抵御发布渠道本身遭到篡改，也不是完整的传递依赖清单。
 - 尚未实现逐位可复现构建，未固定 CI 主机镜像的每一个包、Gradle 的所有传递依赖或设备系统版本。当前验证包含功能测试和发布校验，未进行全面的独立安全审计。
+
+## Android Full 与 Docker 镜像
+
+Android Full 以 ci/engine.json 锁定的 Chromium 公开源码和 depot_tools 为输入，依赖上游 DEPS 指定的 Android SDK、NDK、JDK 和第三方库。使用 [Ninja 1.13.2](https://github.com/ninja-build/ninja/releases/tag/v1.13.2) Linux 预编译工具，归档 SHA-256 见 ci/android-engine.json。工具链和传递依赖不承诺全部从源码构建。Android 发行时须保留 Chromium 许可及内置第三方说明。Docker scratch 数据镜像沿用同一份 SDK 或 Android 归档及其许可，不增加基础发行版。来源与验证范围见 [Android 构建记录](docs/analysis/android-full.md)。

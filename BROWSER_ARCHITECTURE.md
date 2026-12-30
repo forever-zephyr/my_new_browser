@@ -482,3 +482,7 @@ my_new_browser/
 8. [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/)、[Android WebView](https://developer.android.com/develop/ui/views/layout/webapps/webview)、[WKWebView](https://developer.apple.com/documentation/webkit/wkwebview) 与 [WebKitGTK](https://webkitgtk.org/)　用于各平台适配评估。
 
 以上 CEF 源码链接指向上游开发分支。实际编译时以项目锁定的发行版本、随包头文件和对应版本示例为准。
+
+## 内核版本与应用构建的边界
+
+Windows 的复用单位是带头文件、导入库、运行时与资源的 CEF SDK。应用仓库重新编译 Win32 宿主和共享核心。Android Lite 的 WebView 由系统提供。Android Full 采用 Chromium chrome_public_apk 目标，与本版 JNI、Java、快照和资源一起构建。完整包支持独立签名和分发，修改原生功能和编译参数时按配置重新构建。两端版本锁、Docker 传输和回滚方式见[内核镜像说明](docs/ENGINE_IMAGES.md)。

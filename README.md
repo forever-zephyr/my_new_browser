@@ -117,3 +117,7 @@ unset MB_DAV_PASSWORD
 - CI 在新目录解压各平台归档。Linux 用真实 Apache HTTPS WebDAV 验证双端同步，静态 ELF 必须没有 INTERP 和 NEEDED。Windows 静态版核对 DLL 导入并打开真实本地网页。Android 从 ZIP 内安装 APK，检查 ABI、签名、版本、系统 WebView 和模拟器 UI。独立 ELF 或 EXE 超过 20 MiB 时保留原件并生成 UPX 副本。ZIP、APK 和第三方共享库不作 UPX 处理。
 - 正式 APK 需要 GitHub Actions Secrets 中的 KEY_JKS、ANDROID_KEY_PASSWORD、ANDROID_STORE_PASSWORD 和变量 ALIAS。仅向签名步骤注入，禁止把密钥提交到仓库。
 - 阅读 [功能状态](features.md)、[第三方依赖](THIRD_PARTY.md)、[架构设计与后续方向](BROWSER_ARCHITECTURE.md)。设计文档里的 CEF Views、SQLite 和自动释放策略是早期方案，当前实现使用 Win32 控件和小型 JSON 配置文件。
+
+### 内核复用与 Android Full
+
+Windows 应用构建已经复用固定 SDK。可通过 [Docker Hub 内核分发](docs/ENGINE_IMAGES.md)改用按摘要拉取的同一份 SDK。Android Lite 继续使用系统 WebView。独立的 Android Full 面向 arm64-v8a，采用 Chromium 的原生 Android 界面，与 Lite 的设置和 WebDAV 分开。构建及验证进度见[专门记录](docs/analysis/android-full.md)。

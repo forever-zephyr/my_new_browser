@@ -1,0 +1,30 @@
+# 固定内核的构建和分发
+
+普通用户继续下载浏览器压缩包。Docker Hub 用来保存构建输入，用户设备无需 Docker。仓库中原有的 Windows 源码构建仍由 engine.yml 完成。当前固定版本见 [engine.json](../ci/engine.json)。
+
+| 选择 | 镜像中的文件 | 可免去的步骤 |
+|---|---|---|
+| windows-x64 | cef-windows-x64.zip、source-sdk.json | 链接项目自己的 Win32 宿主时不必编译 Chromium 和 CEF |
+| android-arm64-full | android-full.zip、android-full.json | 相同 Chromium、界面和配置的 APK 可重复签名和分发 |
+| android-arm64-compact | android-compact.zip、android-compact.json | 复用已单独编译的裁剪版 |
+
+Android 条目只有在相应源码构建通过验证、发布并将清单固定到 ci/ 后才可用。Android 独立浏览器依赖与本版本匹配的 Java 类、JNI、V8 快照和资源，不能把一个 libchrome.so 放进现有 WebView 应用就当作独立内核。更改 ABI、源码、界面或编译裁剪项需要重建相应 Android 配置。不能混用两档清单。
+
+## 发布
+
+1. 在 Docker Hub 建立公开仓库。GitHub 仓库 Settings → Secrets and variables → Actions 中分别设置 DOCKERHUB_USERNAME 和 DOCKERHUB_TOKEN，令牌只需读取和写入权限。不要把令牌放进输入框、源码、日志或 Docker 构建参数。
+2. 在 main 上手动运行 [Docker Hub engine](../.github/workflows/engine-image.yml)，选择平台。默认 publish 关闭，读取已锁定的 Release 文件，核实 SHA-256，构建并解出镜像，测试破损清单和归档；Windows 再编译、启动浏览器。开启 publish 需填写 namespace/repository。只给登录步骤提供凭据。发布后由新的虚拟机匿名按摘要拉取，再核对文件。镜像只包含两个文件，容器永不启动。
+3. 使用验证输出中的 namespace/repository@sha256:… 引用。Windows 通过 Actions 仓库变量 WINDOWS_ENGINE_IMAGE 启用。留空沿用固定 Release，启用后拉取失败直接停止。这个变量即使被改动也不能改变 Git 锁定的 SDK 摘要。切换前可先执行一次针对 CEF 的预览标签验证。镜像仓库和 GitHub Release 均需保留旧版，直至不再需要回滚。
+4. 标签由平台、Chromium 版本、构建编号组成，供检索。Docker Hub 对清单的摘要与 ZIP 文件摘要是两种不同的值，均需校验。浏览器安全更新仍需定期升级源码、重建、验证并切换摘要。
+
+在 Linux Docker 主机取件的示例，IMAGE 替换为实际发布的完整摘要引用。镜像用 Linux 作为数据载体，内含目录名为 /engine。取出后还要对照仓库清单核对 SHA-256。
+
+~~~bash
+docker pull "$IMAGE"
+id=$(docker create "$IMAGE" /unused)
+docker cp "$id:/engine" ./engine
+docker rm "$id"
+sha256sum ./engine/*.zip
+~~~
+
+镜像不能运行浏览器。CI 构建上下文只包含核验过的归档和版本清单，不包含用户目录、源码树、签名密钥或认证配置。无需在 Android 或 Windows 上启用容器。免费 Docker Hub 存在拉取限额，发布与拉取的实测状态见[记录](analysis/android-full.md)。

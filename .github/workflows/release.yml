@@ -20,8 +20,33 @@ jobs:
           name: linux
           path: out/
           if-no-files-found: error
+  windows-sdk:
+    if: vars.WINDOWS_ENGINE_IMAGE != '' && !contains(github.ref_name, '-android.')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Pull the locked Windows SDK from Docker Hub
+        env:
+          PLATFORM: windows-x64
+          IMAGE_ACTION: pull
+          IMAGE_REF: ${{ vars.WINDOWS_ENGINE_IMAGE }}
+        run: python3 -u ci/engine_image.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: verified-windows-sdk
+          path: extracted/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
   windows:
-    if: "!contains(github.ref_name, '-android.')"
+    needs: windows-sdk
+    if: >-
+      !cancelled() && !contains(github.ref_name, '-android.') &&
+      (needs.windows-sdk.result == 'success' ||
+      (needs.windows-sdk.result == 'skipped' && vars.WINDOWS_ENGINE_IMAGE == ''))
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +57,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        if: matrix.flavor == 'cef' && vars.WINDOWS_ENGINE_IMAGE != ''
+        with:
+          name: verified-windows-sdk
+          path: engine-input
+      - name: Use the checked Docker payload
+        if: matrix.flavor == 'cef' && vars.WINDOWS_ENGINE_IMAGE != ''
+        run: '"MB_IMAGE_DIR=engine-input" >> $env:GITHUB_ENV'
       - name: Fetch dependencies and configure
         timeout-minutes: 5
         run: ./ci/windows.ps1 ${{ matrix.flavor }} prepare
@@ -134,7 +167,11 @@ jobs:
           name: notices
           path: out/licenses.zip
   release:
-    if: "!contains(github.ref_name, '-')"
+    if: >-
+      !cancelled() && !contains(github.ref_name, '-') &&
+      needs.linux.result == 'success' && needs.windows.result == 'success' &&
+      needs.android.result == 'success' && needs.android-ui.result == 'success' &&
+      needs.packaging.result == 'success'
     needs: [linux, windows, android, android-ui, packaging]
     runs-on: ubuntu-24.04
     permissions:
