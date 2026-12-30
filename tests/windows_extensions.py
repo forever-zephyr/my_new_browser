@@ -61,6 +61,9 @@ def check(enabled,expected,version=3,changed=False):
         ui.PostMessageW(window,0x10,0,0)
         assert app.wait(30)==0
     except BaseException:
+        stages=folder/"startup.log"
+        if stages.exists():
+            print("Host checkpoints",stages.read_text(),flush=True)
         log=folder/"cef-test.log"
         if log.exists():
             lines=[line[:350] for line in log.read_bytes().splitlines() if any(term in line.lower() for term in (b"extension", b":fatal:", b":error:"))]

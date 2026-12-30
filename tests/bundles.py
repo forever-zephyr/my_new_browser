@@ -39,6 +39,10 @@ def check(target, prefix, files, open_file):
     elif target == "cef":
         pin = json.loads(Path("ci/source-sdk.json").read_bytes())
         assert json.loads(open_file(prefix+"/ENGINE.json").read()) == {"origin":"source-build", **pin}
+        assert {"examples/reading/manifest.json","examples/reading/reading.css"} <= paths
+        example = json.loads(open_file(prefix+"/examples/reading/manifest.json").read())
+        assert example["manifest_version"] == 3
+        assert example["content_scripts"] == [{"matches":["https://example.org/*"],"css":["reading.css"]}]
         assert {"ENGINE.json","mybrowser.exe","mybrowser.dll","libcef.dll","icudtl.dat","resources.pak",
                 "v8_context_snapshot.bin","locales/en-US.pak","locales/zh-CN.pak"} <= paths
     for entry, raw in originals.items():

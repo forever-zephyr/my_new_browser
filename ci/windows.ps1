@@ -48,10 +48,17 @@ $name="mybrowser-windows-$Flavor-x64"
 $dest=Join-Path $env:RUNNER_TEMP "Portable Browser"
 Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $dest
 if ($Flavor -eq "cef"){ $env:MB_CEF_TEST_LOG="1" }
-python tests/windows.py $version "$dest/$name" $Flavor
+$failed=@()
+try { python -u tests/windows.py $version "$dest/$name" $Flavor }
+catch { $failed+="tabs"; Write-Warning $_ }
 $another=Join-Path $env:RUNNER_TEMP "Search Browser"
 Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $another
-python -u tests/windows_search.py "$another/$name"
-if ($Flavor -eq "cef"){ python -u tests/windows_extensions.py "$another/$name" }
+try { python -u tests/windows_search.py "$another/$name" }
+catch { $failed+="search"; Write-Warning $_ }
+if ($Flavor -eq "cef"){
+    try { python -u tests/windows_extensions.py "$another/$name" }
+    catch { $failed+="extensions"; Write-Warning $_ }
+}
+if ($failed.Count){ throw "Failed browser tests: $failed" }
 if ($Flavor -eq "cef"){ ./tests/cef_files.ps1 "$dest/$name" }
 }

@@ -23,3 +23,7 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 ## 2026-12-30 16:31 UTC · Windows Server 2022 复测
 
 [旧版两档](https://github.com/forever-zephyr/my_new_browser/actions/runs/52791417402) 已通过点击、UTF-8 搜索与新标签焦点检查。更正前述超时结论，未在托管机复现用户点击时的退出。新版 [desktop.2](https://github.com/forever-zephyr/my_new_browser/actions/runs/52791361133) 的阅读版从 ZIP 解压后验证通过，截图 screen-static 中两个原生输入框均缺少提示，改为由输入控件绘制提示，并以多边形替换逐列绘制的山林。完整版编译成功，首次启动在 35 秒内没有观察到窗口，默认日志为空。下一轮仅在有启用项时注册 CefApp，测试环境启用本地诊断。
+
+## 2026-12-30 16:38 UTC · 重启
+
+[desktop.3](https://github.com/forever-zephyr/my_new_browser/actions/runs/52792585645) 静态版全部通过，实际截图已显示两个中文输入提示。CEF 首次启动和退出成功，第二次启动在访问本地首页前超时，未看到主窗口或网络请求，CEF 日志停在初始化，未见 fatal。空扩展清单并未消除问题。下次在主进程初始化 CEF 前启动系统绘图库并延后释放，记录初始化阶段。在独立的目录继续运行搜索和扩展检查，任何一项失败仍阻止发布。

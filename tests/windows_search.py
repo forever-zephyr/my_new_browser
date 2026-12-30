@@ -2,7 +2,6 @@
 import ctypes
 from ctypes import wintypes as wt
 from pathlib import Path
-import os
 from urllib.parse import parse_qs,urlsplit
 import subprocess
 import sys
@@ -14,7 +13,6 @@ ui.GetDlgItem.restype = wt.HWND
 ui.GetDlgItem.argtypes = [wt.HWND, ctypes.c_int]
 ui.SendMessageW.argtypes = ui.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
 ui.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
-ui.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
 
 
 def check_browser(folder, legacy):
@@ -87,6 +85,15 @@ def check_browser(folder, legacy):
             click(search)
             wait_for(lambda: focused(edit), "Click homepage search and check focus", 5)
         if not legacy:
+            name = ctypes.create_unicode_buffer(32)
+            ui.GetClassNameW(wt.HWND(search),name,len(name))
+            assert name.value.lower() == "edit"
+            # Typing goes to the center field. Escape clears only that field.
+            for char in "本地输入":
+                ui.SendMessageW(search,0x102,ord(char),1)
+            assert text(search) == "本地输入" and text(address) == ""
+            ui.SendMessageW(search,0x100,27,1)
+            assert text(search) == ""
             assert ui.GetDlgItem(main,129)
             ui.SendMessageW(ui.GetDlgItem(main,129),0xf5,0,0)
             assert window() and focused(search)

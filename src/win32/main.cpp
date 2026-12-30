@@ -584,7 +584,6 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     return DefWindowProcW(h,m,w,l);
 }catch(const std::exception& e){error(e.what());return 0;}
 int run(HINSTANCE instance){
-    art::Session graphics;
     INITCOMMONCONTROLSEX init{sizeof(init),ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&init);
     config=load(file);
@@ -665,6 +664,15 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     if(!sandbox)return 2;
     paths();
     mb::cef_files::prepare(root.parent_path());
+    auto checkpoint=[](const char* stage){
+        if(GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0){
+            std::ofstream log(root.parent_path()/L"startup.log",std::ios::app);
+            log<<GetTickCount64()<<" "<<stage<<"\n";
+        }
+    };
+    checkpoint("prepared");
+    art::Session graphics;
+    checkpoint("graphics");
     CefSettings settings;
     CefString(&settings.root_cache_path)=(root/L"chromium").wstring();
     CefString(&settings.cache_path)=(root/L"chromium"/L"default").wstring();
@@ -676,12 +684,16 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     auto folders=extensionManager.startup(root);
     CefRefPtr<CefApp> app;
     if(!folders.empty())app=new BrowserApp(std::move(folders));
+    checkpoint(app?"init with extensions":"init");
     if(!CefInitialize(args,settings,app,sandbox))return CefGetExitCode();
+    checkpoint("initialized");
     int statusCode=run(h);
+    checkpoint("closing");
     CefShutdown();
+    checkpoint("closed");
     return statusCode;
 #else
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int)try{
-    SetProcessDPIAware();paths();return run(h);
+    SetProcessDPIAware();paths();art::Session graphics;return run(h);
 #endif
 }catch(const std::exception& e){error(e.what());return 1;}

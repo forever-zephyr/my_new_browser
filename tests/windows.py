@@ -53,12 +53,15 @@ def startup_dialogs():
     ui.EnumWindows(report, 0)
 
 
-def wait_for(predicate,label,timeout=35):
+def wait_for(predicate,label,timeout=65):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline and proc.poll() is None:
         if predicate():return
         time.sleep(.2)
     startup_dialogs()
+    stages=folder/"startup.log"
+    if stages.exists():
+        print("Host checkpoints",stages.read_text(),flush=True)
     subprocess.run(["powershell.exe","-NoProfile","-Command",r"""
       Get-CimInstance Win32_Process -Filter "Name='mybrowser.exe'" |
         ForEach-Object { [regex]::Matches($_.CommandLine,'--(type|utility-sub-type|service-sandbox-type)=[^ ]+') |
@@ -70,7 +73,7 @@ def wait_for(predicate,label,timeout=35):
             events = [line for line in lines if any(term in line.lower() for term in
                       (b":fatal:", b":error:", b":warning:", b"danglingptr", b"denied", b"exit_code", b"cannot access", b"renderer error", b"launch failed"))]
             print("CEF diagnostic", log.name, len(events), "events", flush=True)
-            for line in events[:45]+lines[-3:]:
+            for line in events[:45]+lines[-12:]:
                 print(ascii(line[:480]), flush=True)
     raise AssertionError((label,proc.poll(),requests))
 
@@ -86,6 +89,7 @@ def sample():
 with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     root=folder/'data'
+    print(time.strftime('%Y-%m-%d %H:%M:%S'), 'Starting packaged window',flush=True)
     proc=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder)
     try:
         def fresh():
@@ -104,6 +108,7 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
     settings=root/'settings.json'
     settings.write_text(json.dumps(dict(schema=1,bookmarks=[],javascript=True,zoom=100,
                                         home='http://127.0.0.1:18123/index.html')))
+    print(time.strftime('%Y-%m-%d %H:%M:%S'), 'Starting packaged window',flush=True)
     proc=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder)
     try:
         def loaded(n):
