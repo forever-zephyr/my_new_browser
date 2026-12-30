@@ -65,7 +65,12 @@ def wait_for(predicate,label,timeout=35):
     startup_dialogs()
     for log in folder.rglob("*.log"):
         if log.name.lower() in ("debug.log", "chrome_debug.log", "cef-test.log"):
-            print("CEF diagnostic", log.name, log.read_bytes()[-8000:].decode("ascii","replace"), flush=True)
+            lines = log.read_bytes().splitlines()
+            events = [line for line in lines if any(term in line.lower() for term in
+                      (b":fatal:", b":error:", b":warning:", b"crash", b"denied", b"exit_code", b"cannot access"))]
+            print("CEF diagnostic", log.name, len(events), "events", flush=True)
+            for line in events[:45]+lines[-3:]:
+                print(ascii(line[:480]), flush=True)
     raise AssertionError((label,proc.poll(),requests))
 
 def sample():
