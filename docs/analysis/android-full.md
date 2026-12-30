@@ -68,3 +68,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 15:01 UTC · 提供程序回退
 
 [API 35](https://github.com/forever-zephyr/my_new_browser/actions/runs/52775087412/job/163349935118) 报告停用成功，随后 WebView 服务又报告 com.google.android.webview 已启用，设备前置检查退出，未把该次列为通过。改用 API 34 确认提供程序状态和 ARM64 转译。
+
+## 2026-12-30 15:09 UTC · ARM64 系统测试
+
+[API 34](https://github.com/forever-zephyr/my_new_browser/actions/runs/52775962524/job/163352808590) 停用 WebView 成功，但 x86_64 运行 ARM64 so 时启动崩溃，未确认原因。测试计划改用整个 arm64-v8a Android 系统镜像，避免在同一进程混合两套架构。探测标准 macos-15 和 ubuntu-24.04 托管主机。
