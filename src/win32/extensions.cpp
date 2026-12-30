@@ -1,10 +1,10 @@
 #include "extensions.hpp"
 #include "extensions_resource.h"
-
-extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include <commdlg.h>
 #include <nlohmann/json.hpp>
 #include <algorithm>
+
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace mb::extensions {
 using json=nlohmann::json;
@@ -14,41 +14,42 @@ static fs::path localFolder(const fs::path& base,const fs::path& dir){
     auto raw=dir.native();
     if(raw.empty() || raw.find_first_of(L",\"\r\n")!=wstring::npos || raw.find(L'\0')!=wstring::npos ||
        (!dir.is_absolute() && (dir.has_root_path() || *dir.begin()==L"..")))
-        throw Error("Choose a local extension folder without commas");
+        throw Error("请选择不含逗号的本地扩展目录。");
     auto path=(base/dir).lexically_normal();
     if(path.root_name().native().size()!=2 || path.native().find(L',')!=wstring::npos)
-        throw Error("Choose a local extension folder without commas");
+        throw Error("请选择不含逗号的本地扩展目录。");
     auto drive=GetDriveTypeW(path.root_path().c_str());
     if(drive!=DRIVE_FIXED && drive!=DRIVE_REMOVABLE)
-        throw Error("Only local drives are supported");
+        throw Error("请把扩展放在本地磁盘或移动硬盘上。");
     return path;
 }
 
 wstring Manager::inspect(Entry& item) const{
     auto manifest=localFolder(base,item.directory)/L"manifest.json";
     auto doc=json::parse(read(manifest),[](int depth,json::parse_event_t,json&){
-        if(depth>32)throw Error("Manifest nesting too deep");
+        if(depth>32)throw Error("扩展清单嵌套过深。");
         return true;
     });
     if(!doc.is_object() || doc.value("manifest_version",0)!=3 || !doc.at("manifest_version").is_number_integer())
-        throw Error("Only Manifest V3 is supported");
+        throw Error("仅支持 Manifest V3 扩展。");
     auto name=doc.at("name").get<string>(), version=doc.at("version").get<string>();
     if(name.empty() || name.size()>256 || version.empty() || version.size()>32 ||
        version.find_first_not_of("0123456789.")!=string::npos)
-        throw Error("Invalid extension name or version");
+        throw Error("清单中的扩展名称或版本号无效。");
     // Chromium accepts one to four non-padded 16-bit numbers, not all zero.
+    constexpr auto versionError="扩展版本号无效。请使用 1 到 4 段数字，每段为 0 至 65535，不能全为零或带前导零。";
     size_t start=0;
     bool nonzero=false;
     for(int count=0;;++count){
         auto dot=version.find('.',start);
         auto part=version.substr(start,dot-start);
         if(count>=4 || part.empty() || part.size()>5 || (part.size()>1 && part[0]=='0') ||
-           std::stoi(part)>65535)throw Error("Invalid extension version");
+           std::stoi(part)>65535)throw Error(versionError);
         nonzero|=part!="0";
         if(dot==string::npos)break;
         start=dot+1;
     }
-    if(!nonzero)throw Error("Invalid extension version");
+    if(!nonzero)throw Error(versionError);
     auto clean=[](const string& s){
         wstring value=wide(s);
         for(auto& c:value)if(c<32 || (c>=0x202a && c<=0x202e) || (c>=0x2066 && c<=0x2069))c=L' ';
@@ -57,17 +58,23 @@ wstring Manager::inspect(Entry& item) const{
     item.name=clean(name)+L"  "+wide(version);
     wstring scope;
     auto add=[&](const char* key,const json& list){
-        if(!list.is_array())throw Error("Invalid extension permissions");
-        for(auto& value:list)scope+=L"\r\n"+wide(key)+L"   "+clean(value.get<string>());
+        if(!list.is_array())throw Error("扩展的权限列表格式有误。");
+        if(list.empty())return;
+        const string field(key);
+        auto label=field=="permissions"?L"API 权限":field=="host_permissions"?L"网站权限":
+                   field=="optional_permissions"?L"可选 API 权限":field=="optional_host_permissions"?
+                   L"可选网站权限":L"内容脚本匹配网站";
+        scope+=L"\r\n"+wstring(label)+L"\r\n";
+        for(auto& value:list)scope+=L"  "+clean(value.get<string>())+L"\r\n";
     };
     for(auto key:{"permissions","host_permissions","optional_permissions","optional_host_permissions"})
         if(doc.contains(key))add(key,doc.at(key));
     if(doc.contains("content_scripts")){
         auto& scripts=doc.at("content_scripts");
-        if(!scripts.is_array())throw Error("Invalid content scripts");
+        if(!scripts.is_array())throw Error("内容脚本列表格式有误。");
         for(auto& script:scripts)add("matches",script.at("matches"));
     }
-    if(scope.size()>3000)throw Error("Permission list too long to display");
+    if(scope.size()>24000)throw Error("权限列表过长，无法完整展示，请先核对并精简扩展权限。");
     // Keep the full parsed manifest so changes require a new confirmation.
     item.approval=doc.dump();
     return scope.empty()?L"\r\n未声明 API、站点或内容脚本权限":scope;
@@ -119,7 +126,7 @@ void Manager::persist(const std::vector<Entry>& next){
     json list=json::array();
     for(auto& e:next)list.push_back({{"path",utf8(e.directory.wstring())},{"enabled",e.enabled},{"manifest",e.approval}});
     auto bytes=list.dump(2);
-    if(bytes.size()>config_limit)throw Error("Extension list exceeds 512 KiB");
+    if(bytes.size()>config_limit)throw Error("扩展记录总大小超过 512 KiB，请先移除不再使用的记录。");
     save(settings,bytes);
     entries=next;
     pending=true;
@@ -135,6 +142,19 @@ wstring Manager::details(Entry& item) const{
     return item.name+L"\r\n"+localFolder(base,item.directory).wstring()+L"\r\n"+scope;
 }
 
+// Use the system's native colours in high contrast mode.
+static INT_PTR dialogColors(HWND h,UINT m,WPARAM w,LPARAM l){
+    if(m!=WM_CTLCOLORDLG && m!=WM_CTLCOLORSTATIC && m!=WM_CTLCOLORLISTBOX)return FALSE;
+    HIGHCONTRASTW contrast{sizeof(contrast)};
+    if(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0) &&
+       (contrast.dwFlags&HCF_HIGHCONTRASTON))return FALSE;
+    auto dc=reinterpret_cast<HDC>(w);
+    bool field=m==WM_CTLCOLORLISTBOX || (m==WM_CTLCOLORSTATIC && (HWND)l==GetDlgItem(h,IDC_EXT_DETAILS));
+    auto bg=field?RGB(255,255,255):RGB(241,247,255);
+    SetTextColor(dc,RGB(22,44,77));SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
+    return (INT_PTR)GetStockObject(DC_BRUSH);
+}
+
 static INT_PTR CALLBACK approvalProc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_INITDIALOG){
         SetDlgItemTextW(h,IDC_EXT_DETAILS,reinterpret_cast<const wchar_t*>(l));
@@ -144,7 +164,7 @@ static INT_PTR CALLBACK approvalProc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_COMMAND && (LOWORD(w)==IDYES || LOWORD(w)==IDCANCEL)){
         EndDialog(h,LOWORD(w));return TRUE;
     }
-    return FALSE;
+    return dialogColors(h,m,w,l);
 }
 
 void Manager::describe(HWND h) const{
@@ -201,11 +221,11 @@ void Manager::action(HWND h,int command){
         dlg.lpstrTitle=L"选择已解压扩展的 manifest.json";
         dlg.Flags=OFN_EXPLORER|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|OFN_FILEMUSTEXIST|OFN_DONTADDTORECENT;
         if(!GetOpenFileNameW(&dlg)){
-            if(CommDlgExtendedError())throw Error("Cannot open manifest picker");
+            if(CommDlgExtendedError())throw Error("无法打开文件选择器。");
             return;
         }
         fs::path path(name);
-        if(_wcsicmp(path.filename().c_str(),L"manifest.json"))throw Error("Select manifest.json");
+        if(_wcsicmp(path.filename().c_str(),L"manifest.json"))throw Error("请选择扩展目录中的 manifest.json。");
         auto dir=localFolder(base,path.parent_path());
         for(size_t n=0;n<next.size();++n){
             std::error_code ec;
@@ -226,17 +246,17 @@ void Manager::action(HWND h,int command){
         next.erase(next.begin()+index);
     }else{
         auto& item=next[index];
-        if(item.enabled){
+        if(item.enabled && !item.changed){
             item.enabled=false;
         }else{
             auto prompt=details(item);
             auto result=DialogBoxParamW(module(),MAKEINTRESOURCEW(IDD_APPROVE),h,approvalProc,(LPARAM)prompt.c_str());
-            if(result==-1)throw Error("Cannot open extension approval dialog");
+            if(result==-1)throw Error("无法打开权限确认页。");
             if(result!=IDYES)return;
             // Recheck the manifest in case it changed while the dialog was open.
             Entry verified=item;
             inspect(verified);
-            if(verified.approval!=item.approval)throw Error("Manifest changed during approval. Review again.");
+            if(verified.approval!=item.approval)throw Error("确认期间清单已更改，本次没有保存。请重新检查权限。");
             item.enabled=true;
             item.changed=item.unavailable=false;
         }
@@ -252,7 +272,7 @@ INT_PTR CALLBACK Manager::dialogProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         return TRUE;
     }
     auto* self=reinterpret_cast<Manager*>(GetWindowLongPtrW(h,DWLP_USER));
-    if(!self || m!=WM_COMMAND)return FALSE;
+    if(!self || m!=WM_COMMAND)return dialogColors(h,m,w,l);
     switch(LOWORD(w)){
     case IDOK:case IDCANCEL:EndDialog(h,0);return TRUE;
     case IDC_EXT_LIST:
@@ -279,13 +299,12 @@ void Manager::show(HWND owner){
             item.name=actual.name;
             item.changed=actual.approval!=item.approval;
             item.unavailable=false;
-            if(item.changed)item.enabled=false;
         }catch(const std::exception&){
             item.unavailable=true;
-            item.enabled=false;
+            item.changed=false;
         }
     }
     if(DialogBoxParamW(module(),MAKEINTRESOURCEW(IDD_EXTENSIONS),owner,dialogProc,(LPARAM)this)==-1)
-        throw Error("Cannot open extension manager");
+        throw Error("无法打开扩展管理窗口。");
 }
 }

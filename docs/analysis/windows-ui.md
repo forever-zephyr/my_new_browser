@@ -68,3 +68,11 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 ## 2026-12-30 18:30 UTC · 从界面验证本地审批
 
 起点 a466433，main 与 origin/main 一致，初始工作树干净。上轮 tests/windows_extensions.py 通过手写 extensions.json 验证脚本注入，未操作管理界面。计划在 Windows 2022 上从解压包点击入口、选择 manifest.json、取消和同意审批，重启验证页面变化、停用和移除。新增搜索组合消息、连续点击和失焦切换检查。输入为测试目录临时创建的 MV3 文件，未使用个人扩展、个人数据或新依赖。
+
+### 18:33 UTC · 输入与边界
+
+原生对话框资源编入 mybrowser.dll，检查与选择使用 Win32。扩展版本按 [Chrome 清单版本说明](https://developer.chrome.com/docs/extensions/reference/manifest/version)限制为一至四段、每段 0 至 65535、无前导零且不全为零。该规则当日直接核对官方文档，前次 Tavily 配额不可用。tests/windows_search.py 发送 WM_IME_STARTCOMPOSITION、回车和 WM_IME_ENDCOMPOSITION，检查保留草稿。20 次双击与新建关闭空标签交替进行，最后从本地 HTTP 服务器核对箭头导航。组合消息测试没有调用具体厂商输入法。
+
+### 18:36 UTC · 首次完整交互
+
+[desktop.1](https://github.com/forever-zephyr/my_new_browser/actions/runs/52813782744) 两端均通过组合消息、20 轮双击和开关标签、中文编码、实际 GET /test。CEF 十次启动通过。新扩展用中文和空格目录，经系统选择器取消、确认、保存相对路径成功，screen-cef/extensions.png 显示来源、权限及重启说明。重复登记触发正确的提示框，但测试等待 ID 1 超时，实际单按钮 ID 2。改为检查提示文字和唯一可见按钮，仍严格校验明确的同意与取消按钮。补测四种无效版本和确认中途清单变化。

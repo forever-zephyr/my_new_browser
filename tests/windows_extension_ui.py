@@ -81,6 +81,15 @@ class Manager:
         self.click(h,button)
         self.wait(lambda:not ui.IsWindow(h),"close modal dialog")
 
+    def notice(self,title,expected):
+        dialog=self.dialog(title)
+        controls=visible(self.app.pid,dialog)
+        buttons=[h for h in controls if kind(h)=="button"]
+        message=" ".join(text(h) for h in controls if kind(h)=="static")
+        assert len(buttons)==1 and expected in message,ascii(message)
+        assert ui.PostMessageW(buttons[0],0xf5,0,0)
+        self.wait(lambda:not ui.IsWindow(dialog),"dismiss single-button notice")
+
     def pick(self,path):
         self.click(self.h,503)
         dlg=self.dialog("选择已解压扩展的 manifest.json")
@@ -110,6 +119,22 @@ class Manager:
     def add(self,path,registry):
         print("Test cancel, approval, duplicate folder and portable record",flush=True)
         assert self.count()==0 and not ui.IsWindowEnabled(ui.GetDlgItem(self.h,504))
+        original=path.read_bytes()
+        # Invalid version and a manifest edited during review must leave no entry.
+        for version in ["0.0","1.02","65536","1.2.3.4.5"]:
+            path.write_text(json.dumps(dict(json.loads(original),version=version)))
+            self.pick(path)
+            self.notice("无法更新扩展","版本号无效")
+            assert not registry.exists() and self.count()==0
+        path.write_bytes(original)
+        self.pick(path)
+        prompt=self.dialog("确认本地扩展权限")
+        path.write_text(json.dumps(dict(json.loads(original),permissions=["storage"])))
+        self.dismiss(prompt,6)
+        self.notice("无法更新扩展","确认期间清单已更改")
+        assert not registry.exists() and self.count()==0
+        print("Rejected four invalid versions and edits during approval",flush=True)
+        path.write_bytes(original)
         self.pick(path)
         self.approve(False)
         assert not registry.exists() and self.count()==0
@@ -122,7 +147,7 @@ class Manager:
         assert "重启" in text(ui.GetDlgItem(self.h,506)) or "退出" in text(ui.GetDlgItem(self.h,506))
         capture(self.h,"extensions")
         self.pick(path)
-        self.dismiss(self.dialog("本地扩展"),1)
+        self.notice("本地扩展","已经登记")
         assert self.count()==1
 
     def toggle(self,enabled,registry,extra=None):
