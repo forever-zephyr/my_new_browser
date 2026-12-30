@@ -44,7 +44,7 @@ def layers(lines, units):
         fields = line.split(b'"', 4)
         if fields[2] == b' -> ':
             parents[fields[3]].append(fields[1])
-        elif fields[2] == b' [label=' and fields[3].endswith(b".obj"):
+        elif fields[2] == b' [label=' and fields[3].endswith((b".obj", b".o")):
             path = fields[3].decode("utf-8")
             if path in units:
                 names[fields[1]] = path

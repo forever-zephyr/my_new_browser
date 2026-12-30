@@ -1,0 +1,25 @@
+{
+  "target": "chrome_public_apk",
+  "ninja_sha256": "5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6",
+  "common": {
+    "target_os": "android",
+    "target_cpu": "arm64",
+    "chrome_public_manifest_package": "org.mybrowser.full",
+    "is_debug": false,
+    "is_java_debug": false,
+    "is_component_build": false,
+    "symbol_level": 0,
+    "blink_symbol_level": 0,
+    "v8_symbol_level": 0,
+    "chrome_pgo_phase": 0,
+    "enable_pseudolocales": false
+  },
+  "profiles": {
+    "full": {},
+    "compact": {
+      "enable_printing": false,
+      "enable_basic_printing": false,
+      "enable_vr": false
+    }
+  }
+}

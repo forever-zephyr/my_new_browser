@@ -1,0 +1,89 @@
+"""Prepare the pinned public Android browser on an ephemeral Actions host."""
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import time
+from zipfile import ZipFile
+
+from engine_build import CHROMIUM, LOCK, checkout, output, require_head, run
+from engine_graph import layers
+from engine_sdk import digest
+
+CONFIG = json.loads(Path(__file__).with_name("android-engine.json").read_text())
+TARGET = CONFIG["target"]
+ROOT = Path(os.environ["RUNNER_TEMP"])/"mb-android"
+SRC = ROOT/"src"
+OUT = SRC/"out/Full"
+DEPOT = ROOT/"depot_tools"
+NINJA = ROOT/"ninja"
+
+
+def report(*args):
+    message = " ".join(map(str, args))
+    print(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()), message)
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+        print(message, "\n", file=f)
+
+
+def sync():
+    ROOT.mkdir()
+    report("Disk available before sync (GiB)", shutil.disk_usage(ROOT).free >> 30)
+    checkout(DEPOT, "depot_tools", CHROMIUM+"tools/depot_tools.git")
+    checkout(SRC, "chromium", CHROMIUM+"src.git")
+    solutions = [dict(name="src", url=CHROMIUM+"src.git", managed=False,
+                      custom_vars=dict(checkout_configuration="small"))]
+    (ROOT/".gclient").write_text(f"solutions = {solutions!r}\ntarget_os = ['android', 'linux']\n")
+    run("gclient", "sync", "--no-history", "--nohooks", "--revision", "src@"+LOCK["chromium"], cwd=ROOT)
+    run("gclient", "runhooks", cwd=ROOT)
+    require_head(DEPOT, "depot_tools")
+    require_head(SRC, "chromium")
+    version = ".".join(x.split("=")[1] for x in (SRC/"chrome/VERSION").read_text().splitlines())
+    if version != LOCK["chromium_version"]:
+        raise ValueError(version)
+    report("Synced", version, "free GiB", shutil.disk_usage(ROOT).free >> 30)
+    archive = ROOT/"ninja.zip"
+    run("curl", "-fsSL", "--retry", "3", "-o", archive,
+        "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux.zip")
+    if digest(archive) != CONFIG["ninja_sha256"]:
+        raise ValueError("Ninja SHA-256 mismatch")
+    with ZipFile(archive) as z:
+        z.extract("ninja", ROOT)
+    NINJA.chmod(0o755)
+
+
+def generate(profile):
+    args = CONFIG["common"] | CONFIG["profiles"][profile]
+    OUT.mkdir(exist_ok=True, parents=True)
+    (OUT/"args.gn").write_text("".join(f"{k} = {json.dumps(v)}\n" for k,v in sorted(args.items())))
+    run("gn", "gen", "out/Full", "--fail-on-unused-args", cwd=SRC)
+    report(profile, "GN config SHA-256", digest(OUT/"args.gn"))
+    inputs = set(output(NINJA, "-t", "inputs", "-E", TARGET, cwd=OUT).splitlines())
+    rules = Counter()
+    units = set()
+    for line in output(NINJA, "-t", "targets", "all", cwd=OUT).splitlines():
+        name, _, rule = line.rpartition(": ")
+        if name in inputs and re.fullmatch(r"[a-zA-Z0-9_./+-]+\.o", name):
+            rules[rule] += 1
+            if re.fullmatch(r"(?:\w+_)?c(?:c|xx)", rule):
+                units.add(name)
+    report(profile, "Object rules", dict(rules))
+    if len(units) < 10000:
+        raise ValueError("Missing native units")
+    with subprocess.Popen([NINJA, "-t", "graph", TARGET], cwd=OUT, stdout=subprocess.PIPE) as graph:
+        levels = layers(graph.stdout, units)
+        if graph.wait():
+            raise ValueError("Ninja graph query failed")
+    report(profile, "Layer sizes", list(map(len, levels)))
+    report("Native libraries", sorted(p for p in inputs if "libchrome.so" in p)[:10])
+
+
+if __name__ == "__main__":
+    os.environ.update(DEPOT_TOOLS_UPDATE="0", PATH=f"{ROOT}:{DEPOT}:"+os.environ["PATH"])
+    sync()
+    for profile in CONFIG["profiles"]:
+        generate(profile)

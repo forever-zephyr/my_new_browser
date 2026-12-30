@@ -1,0 +1,25 @@
+name: Android Chromium Full
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  graph:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare a disposable Linux machine for the Android source tree
+        run: |
+          df -h / /mnt
+          free -h
+          nproc
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift
+          df -h / /mnt
+      - name: Resolve Android toolchain and inspect both build graphs
+        run: python3 -u ci/android_engine.py
+      - if: always()
+        run: df -h / /mnt
