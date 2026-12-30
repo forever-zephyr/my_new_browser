@@ -1,0 +1,90 @@
+"""Run on a clean extracted browser in an isolated Windows Actions job."""
+import ctypes
+from ctypes import wintypes as wt
+from pathlib import Path
+import os
+import subprocess
+import sys
+import time
+
+ui = ctypes.windll.user32
+ui.FindWindowW.restype = wt.HWND
+ui.GetDlgItem.restype = wt.HWND
+ui.GetDlgItem.argtypes = [wt.HWND, ctypes.c_int]
+ui.SendMessageW.argtypes = ui.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+ui.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+ui.SetWindowTextW.argtypes = [wt.HWND, wt.LPCWSTR]
+ui.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+
+
+def check_browser(folder, legacy):
+    def wait_for(check, stage, timeout=30):
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), stage, flush=True)
+        limit = time.monotonic()+timeout
+        while time.monotonic() < limit:
+            if app.poll() is not None:
+                raise RuntimeError(f"{stage}: browser exit {app.returncode:#x}")
+            result = check()
+            if result:
+                return result
+            time.sleep(.12)
+        raise RuntimeError("Timeout at "+stage)
+
+    def text(h):
+        buf = ctypes.create_unicode_buffer(8193)
+        ui.GetWindowTextW(h, buf, len(buf))
+        return buf.value
+
+    def click(h):
+        assert h and ui.IsWindowVisible(wt.HWND(h))
+        point = (10 << 16) | 25
+        ui.PostMessageW(h, 0x201, 1, point)
+        ui.PostMessageW(h, 0x202, 0, point)
+
+    def window():
+        h = ui.FindWindowW("MyNewBrowser", None)
+        if not h:
+            return None
+        pid = wt.DWORD()
+        ui.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        return h if pid.value == app.pid and ui.IsWindowVisible(wt.HWND(ui.GetDlgItem(h,124))) else None
+
+    def focused(h):
+        # GUITHREADINFO contains two DWORDs followed by the active and focus handles.
+        buf = ctypes.create_string_buffer(8+6*ctypes.sizeof(wt.HWND)+ctypes.sizeof(wt.RECT))
+        wt.DWORD.from_buffer(buf).value = len(buf)
+        tid = ui.GetWindowThreadProcessId(main, None)
+        return ui.GetGUIThreadInfo(tid, buf) and wt.HWND.from_buffer(buf, 8+ctypes.sizeof(wt.HWND)).value == h
+
+    assert not (folder/"data/settings.json").exists()
+    app = subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
+    try:
+        main = wait_for(window, "Clean first launch")
+        address = ui.GetDlgItem(main, 107)
+        search = ui.GetDlgItem(main, 124)
+        edit = address if legacy else search
+        for _ in range(3):
+            click(search)
+            wait_for(lambda: focused(edit), "Click homepage search and check focus", 5)
+        query = "浏览器 test"
+        assert ui.SetWindowTextW(edit,query)
+        assert text(edit) == query
+        ui.PostMessageW(edit,0x100,13,1)
+        ui.PostMessageW(edit,0x101,13,1)
+        wait_for(lambda: text(address).startswith("https://duckduckgo.com/?q="), "Submit a UTF-8 search")
+        print("Search target", text(address), flush=True)
+        time.sleep(3)
+        ui.PostMessageW(main,0x111,105,0)
+        wait_for(window, "Open a new tab after search")
+        click(search)
+        wait_for(lambda: focused(edit), "Refocus search on a new tab", 5)
+        ui.PostMessageW(main,0x10,0,0)
+        assert app.wait(timeout=40) == 0
+    finally:
+        if app.poll() is None:
+            app.terminate()
+            app.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    check_browser(Path(sys.argv[1]).resolve(), "--legacy" in sys.argv)
