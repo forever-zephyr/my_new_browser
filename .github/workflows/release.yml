@@ -76,7 +76,7 @@ jobs:
       - name: Package and inspect DLL imports
         run: ./ci/windows.ps1 ${{ matrix.flavor }} package
       - name: Extract the Windows ZIP and exercise the browser
-        timeout-minutes: 3
+        timeout-minutes: 6
         run: ./ci/windows.ps1 ${{ matrix.flavor }} launch
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

@@ -1,20 +1,21 @@
-// Native controls keep keyboard focus and accessible button names. Only the
-// tab strip and button faces are drawn here. All coordinates use system DPI.
-constexpr COLORREF ink=RGB(32,33,36),accent=RGB(24,90,188),strip=RGB(221,231,245),
-    field=RGB(237,242,250),white=RGB(255,255,255),muted=RGB(88,99,116);
+// Native controls preserve keyboard focus and accessible button names.
+constexpr COLORREF ink=RGB(22,44,77),accent=RGB(34,96,220),strip=RGB(222,233,249),
+    field=RGB(241,245,251),white=RGB(255,255,255),muted=RGB(75,96,124);
 int dpi=96,firstTab=0;
 int px(int v){return MulDiv(v,dpi,96);}
-HFONT symbol{},brand{},small{};
+HFONT brand{},small{},searchFont{};
+HWND composing{};
+#include "art.inl"
 HWND visibleWeb{};
 bool marked=false;
 int tabWidth(int w){return std::clamp(w/std::max(1,int(pages.size())),px(120),px(232));}
 int tabSlots(int w){return std::max(1,w/tabWidth(w));}
 void box(HDC dc,RECT rc,COLORREF color,int radius=0){
+    if(radius){art::pill(dc,rc,radius,color);return;}
     auto brush=SelectObject(dc,GetStockObject(DC_BRUSH));
     auto pen=SelectObject(dc,GetStockObject(NULL_PEN));
     SetDCBrushColor(dc,color);
-    if(radius)RoundRect(dc,rc.left,rc.top,rc.right,rc.bottom,px(radius*2),px(radius*2));
-    else Rectangle(dc,rc.left,rc.top,rc.right+1,rc.bottom+1);
+    Rectangle(dc,rc.left,rc.top,rc.right+1,rc.bottom+1);
     SelectObject(dc,pen);SelectObject(dc,brush);
 }
 void label(HDC dc,RECT rc,const wstring& s,HFONT face,COLORREF color,UINT align=DT_CENTER){
@@ -34,8 +35,7 @@ void layoutTabs(int w){
     MoveWindow(GetDlgItem(win,TabList),w-px(42),px(5),px(34),px(34),TRUE);
     InvalidateRect(tabs,nullptr,FALSE);
 }
-void paintTabs(HWND h){
-    PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);
+void paintTabs(HWND h,HDC dc){
     RECT r{};GetClientRect(h,&r);
     auto mem=CreateCompatibleDC(dc);
     auto bitmap=CreateCompatibleBitmap(dc,r.right,r.bottom);auto old=SelectObject(mem,bitmap);
@@ -51,20 +51,21 @@ void paintTabs(HWND h){
             box(mem,cell,white,12);box(mem,{x,px(26),cell.right,r.bottom},white);
         }else if(PtInRect(&cell,mouse))box(mem,cell,field,12);
         else box(mem,{cell.right-px(1),px(13),cell.right,px(32)},RGB(185,198,217));
-        label(mem,{x+px(9),cell.top,x+px(32),r.bottom},L"\uE774",symbol,i==selected?accent:muted);
+        art::icon(mem,Tabs,x+px(21),px(24),px(18),accent);
         auto title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
         label(mem,{x+px(37),cell.top,cell.right-px(29),r.bottom},title,small,ink,DT_LEFT);
         label(mem,{cell.right-px(29),cell.top,cell.right-px(3),r.bottom},L"×",font,ink);
     }
     BitBlt(dc,0,0,r.right,r.bottom,mem,0,0,SRCCOPY);
-    SelectObject(mem,old);DeleteObject(bitmap);DeleteDC(mem);EndPaint(h,&ps);
+    SelectObject(mem,old);DeleteObject(bitmap);DeleteDC(mem);
 }
 LRESULT CALLBACK stripProc(HWND h,UINT m,WPARAM w,LPARAM l){
     switch(m){
     case TCM_GETITEMCOUNT:return int(pages.size());
     case TCM_GETCURSEL:return selected;
     case WM_ERASEBKGND:return 1;
-    case WM_PAINT:paintTabs(h);return 0;
+    case WM_PAINT:{PAINTSTRUCT ps{};paintTabs(h,BeginPaint(h,&ps));EndPaint(h,&ps);return 0;}
+    case WM_PRINTCLIENT:paintTabs(h,(HDC)w);return 0;
     case WM_MOUSEMOVE:{
         TRACKMOUSEEVENT ev{sizeof(ev),TME_LEAVE,h,0};TrackMouseEvent(&ev);
         InvalidateRect(h,nullptr,FALSE);return 0;}
@@ -84,38 +85,33 @@ LRESULT CALLBACK stripProc(HWND h,UINT m,WPARAM w,LPARAM l){
 }
 void paintButton(const DRAWITEMSTRUCT& d){
     int id=d.CtlID;auto dc=d.hDC;RECT r=d.rcItem;
-    bool chip=id==SearchBox||id==StartHome||id==Saved;
-    COLORREF bg=id==Add||id==TabList?strip:id==Star?field:white;
+    bool chip=id==StartHome||id==Saved||id==Manage;
+    COLORREF bg=chip?art::sky:id==Add||id==TabList?strip:id==Star?field:white;
     POINT mouse{};GetCursorPos(&mouse);ScreenToClient(d.hwndItem,&mouse);
-    bool hot=PtInRect(&r,mouse);
+    bool hot=PtInRect(&r,mouse),down=(d.itemState&ODS_SELECTED)!=0;
+    bool focus=GetFocus()==d.hwndItem;
     box(dc,r,bg);
-    if(chip||hot||d.itemState&ODS_SELECTED)
-        box(dc,r,(d.itemState&ODS_SELECTED)?RGB(195,217,251):hot?RGB(217,229,247):field,chip?24:18);
-    const wchar_t* icon=nullptr;
-    switch(id){
-    case Back:icon=L"\uE72B";break;
-    case Next:icon=L"\uE72A";break;
-    case Reload:icon=L"\uE72C";break;
-    case Home:icon=L"\uE80F";break;
-    case Star:icon=marked?L"\uE735":L"\uE734";break;
-    case Add:icon=L"\uE710";break;
-    case TabList:icon=L"\uE70D";break;
-    case Menu:
-        for(int y:{-6,0,6}){
-            int x=r.right/2,cy=r.bottom/2+px(y);
-            box(dc,{x-px(2),cy-px(2),x+px(2),cy+px(2)},ink,2);
+    if(chip||hot||down||focus||id==SearchSubmit){
+        int radius=id==SearchSubmit?20:chip?15:12;
+        if(focus||chip){
+            box(dc,r,focus?accent:RGB(213,226,243),radius);
+            int edge=px(focus?2:1);InflateRect(&r,-edge,-edge);
         }
-        return;
+        auto fill=id==SearchSubmit?(down?RGB(11,59,165):hot?RGB(16,76,199):accent):
+            down?RGB(197,217,250):hot?RGB(226,237,254):white;
+        box(dc,r,fill,radius);
     }
-    if(icon)label(dc,r,icon,symbol,id==Star&&marked?accent:ink);
-    else if(id==SearchBox){
-        label(dc,{px(14),0,px(52),r.bottom},L"\uE721",symbol,muted);
-        r.left+=px(60);label(dc,r,value(d.hwndItem),font,muted,DT_LEFT);
-    }else label(dc,r,value(d.hwndItem),font,accent);
+    int cy=d.rcItem.bottom/2;
+    if(chip){
+        auto tint=id==StartHome?accent:id==Saved?RGB(166,92,13):RGB(5,126,117);
+        art::icon(dc,id,px(24),cy,px(19),tint);
+        r.left=px(41);label(dc,r,value(d.hwndItem),small,ink,DT_LEFT);
+    }else art::icon(dc,id,d.rcItem.right/2,cy,px(id==SearchSubmit?23:19),
+                     id==SearchSubmit?white:id==Star&&marked?accent:ink);
 }
 int shortcut(int key,bool ctrl,bool shift,bool alt){
     if(ctrl){
-        if(key=='L')return SearchBox;
+        if(key=='L')return FocusAddress;
         if(key=='T')return Add;
         if(key=='W')return Remove;
         if(key=='R')return Reload;
@@ -128,16 +124,32 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
     return key==VK_F5?Reload:0;
 }
 LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
+    bool input=h==bar||h==search;
+    if(input && m==WM_IME_STARTCOMPOSITION)composing=h;
+    if((m==WM_IME_ENDCOMPOSITION||m==WM_KILLFOCUS)&&composing==h)composing=nullptr;
+    if(m==WM_NCDESTROY)RemoveWindowSubclass(h,controlProc,1);
+    if(input && composing==h)return DefSubclassProc(h,m,w,l);
     if(m==WM_KEYDOWN||m==WM_SYSKEYDOWN){
         int id=shortcut(int(w),GetKeyState(VK_CONTROL)<0,GetKeyState(VK_SHIFT)<0,GetKeyState(VK_MENU)<0);
         if(id){PostMessageW(win,WM_COMMAND,id,0);return 0;}
-        if(h==bar&&w==VK_RETURN){PostMessageW(win,WM_COMMAND,Go,0);return 0;}
-        if(h==bar&&w==VK_ESCAPE&&!pages.empty()){
-            SetWindowTextW(bar,wide(current().url).c_str());SendMessageW(bar,EM_SETSEL,0,-1);return 0;
+        if(w==VK_TAB){
+            HWND next=GetNextDlgTabItem(win,h,GetKeyState(VK_SHIFT)<0);
+            if(next)SetFocus(next);
+            return 0;
+        }
+        if(input && w==VK_RETURN){
+            if(!(l&(1L<<30))&&!pages.empty())PostMessageW(win,SubmitEdit,current().id,(LPARAM)h);
+            return 0;
+        }
+        if(input && w==VK_ESCAPE&&!pages.empty()){
+            SetWindowTextW(h,h==bar?wide(current().url).c_str():L"");SendMessageW(h,EM_SETSEL,0,-1);return 0;
+        }
+        if(!input && w==VK_RETURN && h!=view && h!=links){
+            SendMessageW(h,BM_CLICK,0,0);return 0;
         }
     }
-    if(m==WM_CHAR&&h==bar&&(w==VK_RETURN||w==VK_ESCAPE||w==VK_TAB))return 0;
-    if(m==WM_MOUSEMOVE&&h!=bar){
+    if(m==WM_CHAR&&input&&(w==VK_RETURN||w==VK_ESCAPE||w==VK_TAB))return 0;
+    if(m==WM_MOUSEMOVE&&!input){
         TRACKMOUSEEVENT ev{sizeof(ev),TME_LEAVE,h,0};TrackMouseEvent(&ev);
         InvalidateRect(h,nullptr,FALSE);
     }

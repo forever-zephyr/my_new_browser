@@ -3,6 +3,7 @@ import ctypes
 from ctypes import wintypes as wt
 from pathlib import Path
 import os
+from urllib.parse import parse_qs,urlsplit
 import subprocess
 import sys
 import time
@@ -30,12 +31,25 @@ def check_browser(folder, legacy):
             time.sleep(.12)
         if stage.startswith("Submit"):
             print("Address at timeout", ascii(text(address)), "edit", ascii(text(edit)), "focused", focused(edit), flush=True)
+            callback = ctypes.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
+            @callback
+            def report(hwnd,child):
+                pid = wt.DWORD()
+                ui.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+                kind = ctypes.create_unicode_buffer(64)
+                ui.GetClassNameW(wt.HWND(hwnd),kind,len(kind))
+                if pid.value==app.pid and (child or kind.value=="#32770"):
+                    print("Dialog",kind.value,ascii(text(hwnd)),flush=True)
+                    if not child:
+                        ui.EnumChildWindows(wt.HWND(hwnd),report,1)
+                return True
+            ui.EnumWindows(report,0)
             subprocess.run(["powershell.exe","-NoProfile","-Command", "Get-Process mybrowser | Select-Object Id,MainWindowTitle,Responding"])
         raise RuntimeError("Timeout at "+stage)
 
     def text(h):
         buf = ctypes.create_unicode_buffer(8193)
-        ui.GetWindowTextW(h, buf, len(buf))
+        ui.SendMessageW(h, 0xD, len(buf), ctypes.addressof(buf))
         return buf.value
 
     def click(h):
@@ -69,18 +83,34 @@ def check_browser(folder, legacy):
         for _ in range(3):
             click(search)
             wait_for(lambda: focused(edit), "Click homepage search and check focus", 5)
+        if not legacy:
+            assert ui.GetDlgItem(main,129)
+            ui.SendMessageW(ui.GetDlgItem(main,129),0xf5,0,0)
+            assert window() and focused(search)
         query = "浏览器 test"
         assert ui.SetWindowTextW(edit,query)
         assert text(edit) == query
         ui.PostMessageW(edit,0x100,13,1)
         ui.PostMessageW(edit,0x101,13,1)
         wait_for(lambda: text(address).startswith("https://duckduckgo.com/?q="), "Submit a UTF-8 search")
-        print("Search target", text(address), flush=True)
+        target = text(address)
+        print("Search target", ascii(target), flush=True)
+        assert parse_qs(urlsplit(target).query)["q"] == [query]
         time.sleep(3)
         ui.PostMessageW(main,0x111,105,0)
         wait_for(window, "Open a new tab after search")
         click(search)
         wait_for(lambda: focused(edit), "Refocus search on a new tab", 5)
+        if not legacy:
+            assert text(search) == ""
+            assert ui.SetWindowTextW(search,"saved draft")
+            ui.SendMessageW(main,0x111,105,0)
+            assert text(search) == ""
+            ui.SendMessageW(main,0x111,106,0)
+            assert text(search) == "saved draft"
+            assert ui.SetWindowTextW(search,"  http://127.0.0.1:18123/test  ")
+            click(ui.GetDlgItem(main,129))
+            wait_for(lambda: text(address).startswith("http://127.0.0.1:18123/test"),"Submit URL with arrow")
         ui.PostMessageW(main,0x10,0,0)
         assert app.wait(timeout=40) == 0
     finally:

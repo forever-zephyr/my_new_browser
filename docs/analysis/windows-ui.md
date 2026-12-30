@@ -9,3 +9,9 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 ## 2026-12-30 16:13 UTC · 旧版事件顺序
 
 [初测](https://github.com/forever-zephyr/my_new_browser/actions/runs/52788637999) 两个进程均通过第一次点击及焦点检查，未退出，提交后 30 秒未见预期 URL。测试用 PostMessage 连发第二、三次点击，焦点可能在最后两个点击尚未处理时已满足。旧版失焦会清空地址栏。改为同步发送点击再输入，区分测试顺序与应用故障。
+
+## 2026-12-30 16:19 UTC · 同步点击与设计依据
+
+[0d08267 回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52789070739) 的两档 Windows ZIP 均通过三次同步点击，提交时仍超时。进程保持响应，跨进程读取的文本仍为测试词，焦点已移出。该结果不能证明点击崩溃的直接原因。新版将中央按钮改为独立 EDIT，移除失焦改写与跨控件转焦，以 WM_GETTEXT 核验导航。
+
+上游 [CEF 应用回调](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_app.h)与 [Chromium ExtensionService](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/browser/extensions/extension_service.cc#L380) 表明可在浏览器进程初始化时指定本地解包扩展。实际运行依赖品牌、策略、CEF 构建和扩展 API，以真实页面验证为准。

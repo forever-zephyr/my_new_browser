@@ -26,6 +26,7 @@ if ($Flavor -eq "cef"){
     Copy-Item cef/Release/bootstrap.exe stage/mybrowser.exe
     Copy-Item build/Release/mybrowser.dll stage
     Copy-Item cef/ENGINE.json stage
+    Copy-Item examples stage/examples -Recurse
     Copy-Item cef/LICENSE.txt stage/LICENSE-CEF.txt
     Copy-Item vendor/nlohmann/LICENSE.MIT stage/LICENSE-json.txt
 } else {
@@ -36,7 +37,7 @@ if ($Flavor -eq "cef"){
     $imports=& $dump /dependents stage/mybrowser.exe
     $imports
     foreach ($line in $imports){
-        if ($line -match '^\s*([\w.-]+\.dll)\s*$' -and $Matches[1] -notmatch '^(KERNEL32|USER32|GDI32|SHELL32|COMCTL32|COMDLG32|CRYPT32|WINHTTP|ADVAPI32|WS2_32|ole32|OLEAUT32|SHLWAPI|bcrypt|ntdll|api-ms-win-[\w-]+)\.dll$') {
+        if ($line -match '^\s*([\w.-]+\.dll)\s*$' -and $Matches[1] -notmatch '^(KERNEL32|USER32|GDI32|gdiplus|SHELL32|COMCTL32|COMDLG32|CRYPT32|WINHTTP|ADVAPI32|WS2_32|ole32|OLEAUT32|SHLWAPI|bcrypt|ntdll|api-ms-win-[\w-]+)\.dll$') {
             throw "Unexpected runtime dependency: $line"
         }
     }
@@ -47,5 +48,9 @@ $name="mybrowser-windows-$Flavor-x64"
 $dest=Join-Path $env:RUNNER_TEMP "Portable Browser"
 Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $dest
 python tests/windows.py $version "$dest/$name" $Flavor
+$another=Join-Path $env:RUNNER_TEMP "Search Browser"
+Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $another
+python -u tests/windows_search.py "$another/$name"
+if ($Flavor -eq "cef"){ python -u tests/windows_extensions.py "$another/$name" }
 if ($Flavor -eq "cef"){ ./tests/cef_files.ps1 "$dest/$name" }
 }

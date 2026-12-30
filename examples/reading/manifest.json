@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "My Browser · Example.org 阅读样式",
+  "version": "1.0",
+  "description": "仅在 example.org 演示更宽松的排版和蓝色标题。",
+  "content_scripts": [{
+    "matches": ["https://example.org/*"],
+    "css": ["reading.css"]
+  }]
+}
