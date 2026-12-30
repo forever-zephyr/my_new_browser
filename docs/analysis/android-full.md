@@ -82,3 +82,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 15:29 UTC · 原生 ARM64 备选
 
 GitHub 的 macos-15 任务在多次排队后报告无法获得 runner。改在 ubuntu-24.04-arm 的独立无签名密钥任务尝试 [ReDroid](https://github.com/remote-android/redroid-doc) 的 Android 13 环境。通过 Docker Hub v2 的 redroid/redroid/tags/13.0.0-latest 查询 ARM64 摘要 2b9921f302a2bf37c2b379e84f36ce8a200e0ccda8045c75d7e6e9bf5d282906。此任务使用上游要求的容器特权，仅开放回环 ADB，检查主机类型和 CPU 架构，不挂载工作目录。
+
+## 2026-12-30 15:37 UTC · 共享内存
+
+Ubuntu x86_64 的官方 emulator 明确拒绝启动 arm64-v8a 整机镜像。标准 ARM64 主机成功运行 ReDroid 13，关闭系统 WebView 并安装应用。[首测](https://github.com/forever-zephyr/my_new_browser/actions/runs/52781132524/job/163370511599) 报 SharedMemoryRegionGetProtectionFlags failed 和字体表映射失败。该容器只有 memfd，没有传统 Android 的 ashmem。固定版本的 [ashmem.cc](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/base/android/linker/ashmem.cc#L221) 对 vendor API 202604 采用带大小封印的 memfd。下一次仅在一次性容器中声明该模拟的 vendor API，保留 Chromium 的封印检查和沙箱。该组合不代表原厂 Android 13 或 Android 17 真机。

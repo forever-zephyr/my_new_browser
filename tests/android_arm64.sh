@@ -19,12 +19,14 @@ cleanup_android_vm() {
 }
 trap cleanup_android_vm EXIT
 docker run --name android-device --privileged --detach -p 127.0.0.1:5555:5555 "$image" \
-  androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest androidboot.redroid_fps=15
+  androidboot.use_memfd=true ro.vendor.api_level=202604 androidboot.redroid_gpu_mode=guest androidboot.redroid_fps=15
 export ANDROID_SERIAL=127.0.0.1:5555
 for n in {1..60}; do
   adb connect "$ANDROID_SERIAL" >/dev/null 2>&1 || true
   if [[ "$(timeout 5s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
     adb shell getprop ro.build.version.release
+    echo "Synthetic vendor API for Chromium sealed memfd support"
+    adb shell getprop ro.vendor.api_level
     adb shell input keyevent KEYCODE_WAKEUP
     adb shell wm dismiss-keyguard
     python3 -u tests/android_full.py
