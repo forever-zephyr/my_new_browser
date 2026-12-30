@@ -6,10 +6,6 @@
 #include <cmath>
 #include <memory>
 #include <thread>
-#include <objidl.h>
-using std::min;
-using std::max;
-#include <gdiplus.h>
 #ifdef MB_CEF
 #include "cef_files.hpp"
 #include "extensions.hpp"
@@ -671,8 +667,6 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
         }
     };
     checkpoint("prepared");
-    art::Session graphics;
-    checkpoint("graphics");
     CefSettings settings;
     CefString(&settings.root_cache_path)=(root/L"chromium").wstring();
     CefString(&settings.cache_path)=(root/L"chromium"/L"default").wstring();
@@ -694,6 +688,6 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     return statusCode;
 #else
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int)try{
-    SetProcessDPIAware();paths();art::Session graphics;return run(h);
+    SetProcessDPIAware();paths();return run(h);
 #endif
 }catch(const std::exception& e){error(e.what());return 1;}

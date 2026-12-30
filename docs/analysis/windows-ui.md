@@ -31,3 +31,7 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 ## 2026-12-30 16:44 UTC · 初始化与扩展分离取证
 
 [desktop.4](https://github.com/forever-zephyr/my_new_browser/actions/runs/52793609388/job/163413173757) 的阅读版、CEF 的两次 V8 页面、标签切换和书签均通过。screen-cef 的 new-tab.png 中可见中文提示、拼图按钮与三个入口。临时扩展首次启用后收到 /extension-ready，停用后收到 /plain。搜索测试启动和更改清单后启动均停在 init 与 initialized 之间，尚未创建 Win32 首页。调整图形会话时序未完全解决启动问题。新增 tests/windows_startup.py，对旧 ZIP 重复十次启动进程，验证是否为这次界面引入的问题。计时包括读取已存在的测试配置，失败时输出本地合成测试的进程阶段和线程等待状态。
+
+## 2026-12-30 16:48 UTC · 系统绘图依赖对照
+
+[旧版连续启动](https://github.com/forever-zephyr/my_new_browser/actions/runs/52795005121/job/163417740186) 十次均通过，测试配置下窗口在 0.31 至 0.42 秒可见。对照候选版撤除 GDI+ 和相关系统头，保留传统 GDI 图形栈，仅对图标、圆角和山景局部超采样，在新版执行相同十次启动，仍使用原沙箱及固定 SDK。

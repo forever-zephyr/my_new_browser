@@ -37,7 +37,7 @@ if ($Flavor -eq "cef"){
     $imports=& $dump /dependents stage/mybrowser.exe
     $imports
     foreach ($line in $imports){
-        if ($line -match '^\s*([\w.-]+\.dll)\s*$' -and $Matches[1] -notmatch '^(KERNEL32|USER32|GDI32|gdiplus|SHELL32|COMCTL32|COMDLG32|CRYPT32|WINHTTP|ADVAPI32|WS2_32|ole32|OLEAUT32|SHLWAPI|bcrypt|ntdll|api-ms-win-[\w-]+)\.dll$') {
+        if ($line -match '^\s*([\w.-]+\.dll)\s*$' -and $Matches[1] -notmatch '^(KERNEL32|USER32|GDI32|SHELL32|COMCTL32|COMDLG32|CRYPT32|WINHTTP|ADVAPI32|WS2_32|ole32|OLEAUT32|SHLWAPI|bcrypt|ntdll|api-ms-win-[\w-]+)\.dll$') {
             throw "Unexpected runtime dependency: $line"
         }
     }
@@ -56,6 +56,8 @@ Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $another
 try { python -u tests/windows_search.py "$another/$name" }
 catch { $failed+="search"; Write-Warning $_ }
 if ($Flavor -eq "cef"){
+    try { python -u tests/windows_startup.py "$another/$name" }
+    catch { $failed+="startup"; Write-Warning $_ }
     try { python -u tests/windows_extensions.py "$another/$name" }
     catch { $failed+="extensions"; Write-Warning $_ }
 }
