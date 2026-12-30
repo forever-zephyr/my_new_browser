@@ -113,6 +113,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 35
     env:
+      MB_CEF_TEST_LOG: "1"
       ENGINE_INPUT: engine-output
       ENGINE_MODE: ${{ inputs.mode }}
       MB_TEST_VERSION: engine-${{ github.run_id }}
@@ -132,10 +133,11 @@ jobs:
       - name: Report application errors from the disposable test VM
         if: failure()
         run: |
-          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-10)} |
+          Get-WinEvent -ErrorAction SilentlyContinue -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-10)} |
             Where-Object { $_.Message -match 'mybrowser|libcef' } |
             Select-Object -First 3 -ExpandProperty Message
           Get-Content cef/args.gn
+          Get-ChildItem stage | Select-Object Name,Length
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: source-browser

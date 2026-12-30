@@ -556,6 +556,10 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     CefString(&settings.root_cache_path)=(root/L"chromium").wstring();
     CefString(&settings.cache_path)=(root/L"chromium"/L"default").wstring();
     settings.command_line_args_disabled=true;
+    if(GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0){
+        CefString(&settings.log_file)=(root.parent_path()/L"cef-test.log").wstring();
+        settings.log_severity=LOGSEVERITY_VERBOSE;
+    }
     if(!CefInitialize(args,settings,nullptr,sandbox))return CefGetExitCode();
     int statusCode=run(h);
     CefShutdown();

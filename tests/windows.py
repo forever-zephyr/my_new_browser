@@ -38,14 +38,34 @@ if cef:
         assert origin["sha256"] == json.loads(Path("ci/engine.json").read_text())["upstream_sha256"]
     print("Packaged engine:",origin["origin"],origin["sha256"],flush=True)
 
+def startup_dialogs():
+    callback = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    @callback
+    def report(hwnd, child):
+        pid = wt.DWORD()
+        ui.GetWindowThreadProcessId(wt.HWND(hwnd), ctypes.byref(pid))
+        if pid.value == proc.pid:
+            caption = ctypes.create_unicode_buffer(2048)
+            kind = ctypes.create_unicode_buffer(100)
+            ui.GetClassNameW(wt.HWND(hwnd), kind, len(kind))
+            ui.GetWindowTextW(wt.HWND(hwnd), caption, len(caption))
+            if child or kind.value == "#32770" or ui.IsWindowVisible(wt.HWND(hwnd)):
+                print("Browser window", kind.value, ascii(caption.value), flush=True)
+            if kind.value == "#32770":
+                ui.EnumChildWindows(wt.HWND(hwnd), report, 1)
+        return True
+    ui.EnumWindows(report, 0)
+
+
 def wait_for(predicate,label,timeout=35):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline and proc.poll() is None:
         if predicate():return
         time.sleep(.2)
+    startup_dialogs()
     for log in folder.rglob("*.log"):
-        if log.name.lower() in ("debug.log", "chrome_debug.log"):
-            print("CEF diagnostic", log.name, log.read_bytes()[-5000:].decode("utf-8","replace"), flush=True)
+        if log.name.lower() in ("debug.log", "chrome_debug.log", "cef-test.log"):
+            print("CEF diagnostic", log.name, log.read_bytes()[-8000:].decode("ascii","replace"), flush=True)
     raise AssertionError((label,proc.poll(),requests))
 
 def sample():
