@@ -64,3 +64,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 14:58 UTC · 两个 ARM64 归档
 
 [Full 链接](https://github.com/forever-zephyr/my_new_browser/actions/runs/52757492077/job/163289538674)和[首个签名](https://github.com/forever-zephyr/my_new_browser/actions/runs/52757492077/job/163347976604)成功，APK 489167285 字节，ZIP 198941516 字节。相同源码的 [Compact 首个签名](https://github.com/forever-zephyr/my_new_browser/actions/runs/52757508097/job/163339970554) APK 407465917 字节，ZIP 174658788 字节。APK 约少 16.7%，ZIP 约少 12.2%，不同临时签名会引入微小差异。两份 lib/arm64-v8a/libchrome.so 同为 352128904 字节，SHA-256 均为 5860bee9f498a22c92e18189e8fc3267e380db7c90568d8f441dc0880b4d1079。差异主要来自语言资源，没有证据表明网页执行更快或占用更低。
+
+## 2026-12-30 15:01 UTC · 提供程序回退
+
+[API 35](https://github.com/forever-zephyr/my_new_browser/actions/runs/52775087412/job/163349935118) 报告停用成功，随后 WebView 服务又报告 com.google.android.webview 已启用，设备前置检查退出，未把该次列为通过。改用 API 34 确认提供程序状态和 ARM64 转译。

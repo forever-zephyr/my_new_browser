@@ -15,7 +15,7 @@ runs:
       env:
         EMULATOR_CHECK: ${{ inputs.mode }}
       with:
-        api-level: 35
+        api-level: 34
         arch: x86_64
         target: google_apis
         disk-size: 6144M
