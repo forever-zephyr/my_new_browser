@@ -40,3 +40,16 @@
 - 05:00–05:15 · [cf73b2f](https://github.com/forever-zephyr/my_new_browser/actions/runs/52682811765) 的两次 V8 请求均成功。中键关闭已加载的 Alloy 子窗口时应用退出，改用[页面就绪判断](https://github.com/forever-zephyr/my_new_browser/actions/runs/52683650322)仍超时。[转发已接受的关闭请求](https://github.com/forever-zephyr/my_new_browser/actions/runs/52684639222)仍触发 Chromium 的生命周期检查。保留内核检查，改用 CEF Chrome 运行模式管理子窗口。未对 Alloy 问题做更深层的根因归属。
 - 05:20 · [26c1f88 独立验收](https://github.com/forever-zephyr/my_new_browser/actions/runs/52685488002/job/163049665142)通过。Windows 2022 机器使用原始 SDK 编译应用，解压启动，两次收到 /v8-ready，新建 8 个空标签未新增首页请求，切换、中键关闭、书签、退出及权限隔离验证通过。启动时沙箱参数非空，测试不等同于对每个 Chromium 服务的隔离性审计。
 - 05:20 · [SDK 预发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)包含 240,016,848 字节的 SDK、237,463,900 字节的浏览器 ZIP、校验表和来源文件。SDK 的 GitHub 附件摘要与链接任务记录相同。为修复宿主曾临时使用仅允许原始提交、运行和摘要的 recheck 模式。正式发布前已移除临时入口，转为保存[来源文件](../../ci/source-sdk.json)。之后应用发布不依赖短期 Actions 产物。
+- 05:29 · [v0.2.1-cef.2](https://github.com/forever-zephyr/my_new_browser/actions/runs/52686418449/job/163052505797) 从公开 SDK 发行页下载并通过预检。查看该任务的 loaded-page.png 和 new-tab.png，实际网页位于原生控件下，只有一套地址栏。当前版本的[内核预检](https://github.com/forever-zephyr/my_new_browser/actions/runs/52687053468)也通过。
+- 05:33 · [v0.2.1](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.2.1) 已发布，提交 `a1272a7fa26e6f752ad743f3f5ba56ee583fa78d`。[7 个任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/52687044225)全部通过。[Windows 任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/52687044225/job/163054589701)报告 source-build 和上文相同的 SDK 摘要，完成两次 V8 请求、标签、书签、权限隔离与退出测试。没有用到 MB_CEF_TEST_LOG。[发布任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/52687044225/job/163056409872)核对 4 个归档的版本、文件清单与内容摘要，校验表中 10 项全部 OK。通过 GitHub Releases API 读取附件的 size 和 digest，逐项与发布页的 SHA256SUMS 对照一致。两份数据来自同一发布渠道，未独立复现全部构建。
+
+| 归档 | 文件数 | 字节数 | SHA-256 |
+|---|---:|---:|---|
+| Windows 完整版 | 259 | 237464387 | `425031e688d084044cae1efd25db12aa3a0f42cf43be131d7ea6765f0ba83d5d` |
+| Windows 阅读版 | 15 | 290090 | `69e65081fe989e33bfac015c31140084f1ba512f644765094f59c42017191d3c` |
+| Linux CLI | 16 | 2953229 | `7bb3434c6dd01b7579e87413b8dc6d92fb8ccddc953490bd631b987ae2bc581d` |
+| Android WebView | 15 | 558368 | `14609f1a7db66f8d1152339d4bb794d019d6bd4579cc81f7c9fe4c3f36aa6c38` |
+
+### 范围和后续
+
+本次独立内核仅覆盖 Windows x64。Android 使用设备维护的 WebView，APK 使用临时证书，无法保证覆盖安装。Linux 仍为文本 CLI。Windows 完整版需要 NTFS 文件权限及随包 DLL，未测试 FAT/exFAT、只读目录或企业限制环境。未进行独立安全审计，也没有测定相对 Chrome 的提速比例。后续更换内核要重新核对兼容性和图规模，执行编译、链接和真实应用验收，再更新来源清单。

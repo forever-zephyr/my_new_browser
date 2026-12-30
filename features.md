@@ -66,3 +66,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 2026-12-29 [Release](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.2.0) · [GitHub Actions](https://github.com/forever-zephyr/my_new_browser/actions/runs/52466317077) · 提交 0264d34。7 个任务均通过，GitHub 上 10 个附件的摘要与 SHA256SUMS 一致。归档检查覆盖 BUILDINFO.json 的来源提交、运行编号和内部文件摘要。Windows 两种模式均通过无配置启动、关闭、已有配置导航、横向切换、中键关闭和书签回归。Android 模拟器检查本地页、WebView 导航与菜单。预览 APK 使用临时证书签名，禁止应用调试，仅声明 INTERNET。
 
 正式版新建 8 个空标签，CEF 从 6 个进程保持在 6 个，私有提交内存增加约 0.29 MiB。阅读版保持在 1 个进程，增加约 0.01 MiB。两者新增首页请求均为 0。单次运行存在波动，对照方法与限制见 [架构文档](BROWSER_ARCHITECTURE.md)。本次验证未包含独立安全审计、源码到二进制的可复现性或 Android 真机。
+
+### v0.2.1 发布记录
+
+2026-12-30 [Release](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.2.1) · [GitHub Actions](https://github.com/forever-zephyr/my_new_browser/actions/runs/52687044225) · 提交 a1272a7。7 个任务均通过。Windows 完整版使用本项目编译的 Chromium 150.0.7871.323 和 CEF 150.0.26，独立打包后验证 V8、标签关闭、书签和 AppContainer 文件权限。4 个平台包的大小和 SHA-256 见[内核与发布记录](docs/analysis/engine.md)。Android 预览 APK 的签名、非调试标志、三个 ABI、INTERNET 单权限、模拟器启动和 WebView 交互均通过检查。模拟器的 com.google.android.webview 83.0.4103.106 仅代表测试机。
