@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [graph, emulator]
+        options: [graph, emulator, build]
         default: graph
       profile:
         type: choice
@@ -35,3 +35,100 @@ jobs:
       - uses: ./.github/actions/android-check
         with:
           mode: probe
+  base:
+    if: inputs.mode == 'build' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [a0, a1, a2]
+    steps:
+      - *checkout
+      - uses: ./.github/actions/android-engine
+        with:
+          profile: ${{ inputs.profile }}
+          part: ${{ matrix.part }}
+  generators:
+    needs: base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - uses: ./.github/actions/android-engine
+        with:
+          profile: ${{ inputs.profile }}
+          part: b0
+          objects: obj-a*
+  libraries:
+    needs: generators
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [c0, c1, c2]
+    steps:
+      - *checkout
+      - uses: ./.github/actions/android-engine
+        with:
+          profile: ${{ inputs.profile }}
+          part: ${{ matrix.part }}
+          objects: obj-[ab]*
+  browser:
+    needs: libraries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        part: [d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11]
+    steps:
+      - *checkout
+      - uses: ./.github/actions/android-engine
+        with:
+          profile: ${{ inputs.profile }}
+          part: ${{ matrix.part }}
+          objects: obj-[abc]*
+  remaining:
+    needs: browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - uses: ./.github/actions/android-engine
+        with:
+          profile: ${{ inputs.profile }}
+          part: e0
+          objects: obj-[abcd]*
+  link:
+    needs: remaining
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - uses: ./.github/actions/android-engine
+        with:
+          profile: ${{ inputs.profile }}
+          part: link
+          objects: obj-*
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: android-engine
+          path: engine-output/
+          if-no-files-found: error
+          compression-level: 0
+  deliver:
+    needs: link
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-deliver.yml
+    with:
+      profile: ${{ inputs.profile }}
+      publish: true
+    secrets:
+      KEY_JKS: ${{ secrets.KEY_JKS }}
+      ALIAS: ${{ secrets.ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}

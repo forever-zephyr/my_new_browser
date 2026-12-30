@@ -23,3 +23,10 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 06:07 UTC · 无 WebView 状态
 
 [模拟器重试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52691726850/job/163069852430) 通过，两个实际包 com.android.chrome 和 com.google.android.webview 停用后，服务明确报告 Current WebView package is null。这只验证测试前提，未安装 Full。按固定源码的[打印开关](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/printing/buildflags/buildflags.gni)和 [WebXR 开关](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/device/vr/buildflags/buildflags.gni) 修正 compact 配置，移除未声明的 enable_basic_printing。
+
+## 2026-12-30 06:18 UTC · 依赖图与公开镜像
+
+[Full 依赖图及实际编译](https://github.com/forever-zephyr/my_new_browser/actions/runs/52691551944/job/163069289471) 核验 44908 个编译对象和命令，九层分别为 7401、3206、165、78、180、9、6526、27339、4。完成 zlib 实际编译、错误拒绝与还原。compact 退出 1，chrome/test 依赖 device/vr/orientation，要求 enable_vr。收窄为关闭打印、ARCore 和 OpenXR，保留 Cardboard。按 3、1、3、12、1 分组执行，20 个编译任务后单独链接。
+
+[Docker Hub 发布](https://github.com/forever-zephyr/my_new_browser/actions/runs/52692716470) 3 个任务成功，4 分 30 秒。新机器于 06:13:09 匿名拉取，06:13:20 核验 SDK 成功，Windows 独立编译及启动通过。设置 WINDOWS_ENGINE_IMAGE 变量为下文公开清单摘要。未公开任何认证配置。
+公开镜像引用 `foreverzephyr/my-new-browser-engine@sha256:344cf3a5fe8ba09bcc969289f1229a8bea9a17e0378b5658281cf9070dec11bc`。
