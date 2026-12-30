@@ -37,6 +37,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 [v0.3.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.3.0) 八项发布任务全部通过，Windows 两档 ZIP 已上传，含[实际窗口截图](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.3.0/windows-home.png)。
 - 2026-12-31 新版 Windows 完整包通过连续启动、首页中文搜索、V8 页面、MV3 内容脚本与停用回归。阅读版通过首页、标签和真实联网检查。
 - 2026-12-31 复测 Windows 首页点击与搜索，开始改版和扩展实现。
 - 2026-12-30 新增固定 Chromium 150.0.7871.323 的 Windows CEF、Android Full 与 Compact 数据镜像。独立的 Android 预发布与 Lite 共存。

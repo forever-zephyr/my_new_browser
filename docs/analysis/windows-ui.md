@@ -50,3 +50,17 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 - tests/windows_search.py 在第二份解压目录对中央 EDIT 发送三次鼠标按下和抬起，逐次核对焦点。逐字输入中文、Esc、空提交、UTF-8 查询还原、标签草稿隔离、箭头提交 URL 和退出均通过。使用公开合成词，未检查搜索引擎返回内容。测试使用控件消息，未覆盖用户设备的输入法、鼠标驱动或真实崩溃转储。
 - tests/windows_extensions.py 在路径含空格的临时目录准备测试清单和脚本，写入本地审批记录，依次收到 /extension-ready、/plain、/plain、/plain，分别对应启用、停用、清单变化、Manifest V2。未自动操作文件选择对话框，未验证商店、弹窗或其他第三方扩展。tests/cef_files.ps1 权限分离检查通过。
 - [静态版](https://github.com/forever-zephyr/my_new_browser/actions/runs/52795393196/job/163419233409) 也通过搜索与标签验证。最终正式标签将重新运行所有平台测试并逐项验证发布归档。
+
+## 2026-12-30 17:08 UTC · v0.3.0 已发布
+
+[正式工作流](https://github.com/forever-zephyr/my_new_browser/actions/runs/52797842536) 由 ac0a2d7 的 v0.3.0 标签触发。八项全部成功。[完整包测试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52797842536/job/163427619458) 再次通过三次点击、中文搜索、箭头跳转、十次进程启停（0.30 至 0.33 秒可见）、四项扩展检查和 AppContainer 权限检查。新增八个本地标签未触发额外首页请求。上节限制仍适用。
+
+[发布检查](https://github.com/forever-zephyr/my_new_browser/actions/runs/52797842536/job/163429892256) 校验 CEF 261 个文件、阅读版 15 个文件、Linux 16 个文件、Android 15 个文件。用 gh release view v0.3.0 --json assets 和 gh release download v0.3.0 --pattern SHA256SUMS --output - 复核[正式附件](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.3.0)，校验表中 11 项与 GitHub API 摘要均一致，同渠道核对不等于独立构建复现。
+
+| 附件 | 字节 | SHA-256 |
+|---|---:|---|
+| mybrowser-windows-cef-x64.zip | 237504155 | d988159f4470f3c66a801921609dbab21f9cea5f640da40e3525543ca32b446f |
+| mybrowser-windows-static-x64.zip | 301751 | e5a79defae46f711bd7bd18e9941c52372ce76f4c64b3d55c8d5ba1dcba5d60c |
+| windows-home.png | 53608 | 3fcb070731c7aa106ec40a6fe642d7c693bdc98476a719423d7bb662c99b95d4 |
+
+若仍出现点击退出，下一步应按实际 Windows 版本、输入法和应用错误事件中的故障模块定位。不要公开个人配置和转储。
