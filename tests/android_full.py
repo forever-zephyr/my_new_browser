@@ -15,7 +15,7 @@ seen = threading.Event()
 
 
 def adb(*args):
-    return subprocess.check_output(["adb", *args], timeout=60, text=True).strip()
+    return subprocess.check_output(["adb", *args], timeout=135, text=True).strip()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -57,13 +57,20 @@ def exercise():
         adb("reverse", f"tcp:{port}", f"tcp:{port}")
         url = f"http://127.0.0.1:{port}/"
         def navigate():
-            print(adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url, "-p", APP))
+            print(adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", url, "-p", APP))
+        adb("logcat", "-c")
         navigate()
-        for attempt in range(24):
+        for attempt in range(34):
             if seen.wait(4):
                 print("Verified JavaScript with WebView disabled")
                 return
-            adb("shell", "uiautomator", "dump", "/sdcard/full.xml")
+            if attempt % 4 == 0:
+                print("Foreground", [line.strip() for line in adb("shell", "dumpsys", "activity", "activities").splitlines()
+                                      if "mResumedActivity" in line][:2], "PID", adb("shell", "ps", "-A").count(APP))
+            result = adb("shell", "uiautomator", "dump", "/sdcard/full.xml")
+            if "dumped" not in result.lower():
+                print(result[:160])
+                continue
             tree = adb("exec-out", "cat", "/sdcard/full.xml")
             (TEMP/"full.xml").write_text(tree)
             labels = []
@@ -85,8 +92,8 @@ def exercise():
 try:
     exercise()
 except Exception:
-    for line in adb("logcat", "-d", "-t", "400").splitlines():
-        if any(item in line for item in ("FATAL", "chromium", APP, "UnsatisfiedLink")):
+    for line in adb("logcat", "-d", "-s", "AndroidRuntime:E", "libc:F", "DEBUG:F", "chromium:W", "ActivityManager:W", "ActivityTaskManager:I", "NativeBridge:W").splitlines()[-160:]:
+        if any(item in line for item in ("FATAL", "chromium", APP, "UnsatisfiedLink", "DEBUG", "AndroidRuntime", "NativeBridge")):
             print(line[:350])
     raise
 finally:

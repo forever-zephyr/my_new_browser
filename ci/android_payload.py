@@ -125,7 +125,7 @@ if __name__ == "__main__":
     pin = f"android-{profile}.json"
     meta = json.loads((directory/pin).read_text())
     verify_pin(meta, profile)
-    if os.environ.get("IMAGE_REF"):
+    if os.environ.get("IMAGE_REF") or os.environ.get("RETEST") == "true":
         if meta != json.loads((Path("ci")/pin).read_text()):
             raise ValueError("Unexpected Docker image")
     elif (meta["build"].split("-")[0] != os.environ["GITHUB_RUN_ID"]

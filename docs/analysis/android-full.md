@@ -52,3 +52,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 13:13 UTC · 安装包调试标志
 
 [3f7cd59 Compact 链接](https://github.com/forever-zephyr/my_new_browser/actions/runs/52743443000/job/163242167377) 成功，libchrome.so 为 352128904 字节，三种语言核验通过。签名后 aapt 报告了 org.mybrowser.full 和 150.0.7871.323，但 [非调试验收](https://github.com/forever-zephyr/my_new_browser/actions/runs/52743443000/job/163287106825) 退出 1，没有发布。上游 [config.gni](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/build/config/android/config.gni#L273) 将 debuggable_apks 默认设为 !is_official_build，独立于 is_java_debug。显式关闭该开关，将这项清单设置排除在原始对象 GN 摘要比较之外，保留实际编译命令比较和签名后 aapt 检查。
+
+## 2026-12-30 14:47 UTC · Compact 设备回归
+
+[52757508097 构建](https://github.com/forever-zephyr/my_new_browser/actions/runs/52757508097) 已通过重链、签名、APK 非调试和三语言检查。内核锁见 ci/android-compact.json。模拟器确认没有 WebView，adb install 返回 Success，但 am start -W 等待 60 秒超时，未收到页面请求。保留原始内核摘要重测，使用异步启动、前台 Activity 检查和 JavaScript 回调作为判定依据。
