@@ -136,6 +136,7 @@ jobs:
     needs: link
     if: "!cancelled() && needs.link.result == 'success'"
     permissions:
+      actions: read
       contents: write
     uses: ./.github/workflows/android-deliver.yml
     with:

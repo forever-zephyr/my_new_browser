@@ -90,10 +90,13 @@ def prepare(platform, repo):
         raise ValueError("Expected a Docker Hub namespace/repository")
     pin, archive, meta, release = metadata(platform)
     directory = Path("payload")
-    directory.mkdir()
-    shutil.copyfile(pin, directory/pin.name)
-    url = f"https://github.com/{meta['repository']}/releases/download/{release}/{archive}"
-    subprocess.run(["curl", "-fsSL", "--retry", "3", "--max-time", "300", "-o", directory/archive, url], check=True)
+    if platform.startswith("android-") and Path("linked").is_dir():
+        Path("linked").rename(directory)
+    else:
+        directory.mkdir()
+        shutil.copyfile(pin, directory/pin.name)
+        url = f"https://github.com/{meta['repository']}/releases/download/{release}/{archive}"
+        subprocess.run(["curl", "-fsSL", "--retry", "3", "--max-time", "300", "-o", directory/archive, url], check=True)
     verify(directory, platform)
     tag = f"{repo}:{platform}-{LOCK['chromium_version']}-{meta['build']}"
     subprocess.run(["docker", "build", "--network=none", "-t", tag,

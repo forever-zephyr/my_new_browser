@@ -16,6 +16,7 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 env:
   PLATFORM: ${{ inputs.platform }}
   DOCKER_REPO: ${{ inputs.repository || 'local/engine' }}
@@ -31,6 +32,25 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - if: startsWith(inputs.platform, 'android-')
+        id: android
+        name: Locate the pinned Android source job before an installer release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          profile=${PLATFORM#android-arm64-}
+          build=$(jq -er .build "ci/android-$profile.json")
+          [[ "$build" =~ ^[0-9]+-[0-9]+$ ]]
+          if ! gh release view "android-$build" >/dev/null 2>&1; then
+            echo "run=${build%-*}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        if: steps.android.outputs.run != ''
+        with:
+          name: android-engine
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.android.outputs.run }}
+          path: linked
       - id: build
         name: Verify release bytes and inspect the scratch image
         env:

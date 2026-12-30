@@ -46,3 +46,5 @@ docker pull "$IMAGE"
 
 
 如需调整语言包，在 ci/android-engine.json 的 locales.compact 内选择上游支持的语言。资源裁剪同时改变界面语言菜单、Android 资源和随包 PAK。调整后用 build 重建，或在同版本临时对象仍可用时以 relink 重链。relink 只读取 ci/android-objects.json 指定的本仓库任务，核对源码输入、提交、GN 参数、编译器、每条命令与对象摘要。此路径仅适合不改变原生输入的资源调整，禁止用于不同的原生源码补丁。短期对象保留 3 天，到期后改用 build。已完成的 APK 归档可以长期通过 Docker Hub 重签，不依赖临时对象。
+
+Android 内核归档可先于安装包分发。未发布时，Docker 工作流只下载 ci/android-对应配置.json 指定的本仓库链接任务的 android-engine，核验原始清单、ZIP、GN、ABI、实际 so 摘要和语言文件。发布后可从对应的预发布取回同一归档。镜像存在只代表构建输入可用，安装和运行验收以 Release 记录为准。
