@@ -47,4 +47,5 @@ $name="mybrowser-windows-$Flavor-x64"
 $dest=Join-Path $env:RUNNER_TEMP "Portable Browser"
 Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $dest
 python tests/windows.py $version "$dest/$name" $Flavor
+if ($Flavor -eq "cef"){ ./tests/cef_files.ps1 "$dest/$name" }
 }

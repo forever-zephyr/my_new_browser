@@ -7,6 +7,7 @@
 #include <memory>
 #include <thread>
 #ifdef MB_CEF
+#include "cef_files.hpp"
 #include "include/cef_app.h"
 #include "include/cef_client.h"
 #include "include/cef_sandbox_win.h"
@@ -552,6 +553,7 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     if(code>=0)return code;
     if(!sandbox)return 2;
     paths();
+    mb::cef_files::prepare(root.parent_path());
     CefSettings settings;
     CefString(&settings.root_cache_path)=(root/L"chromium").wstring();
     CefString(&settings.cache_path)=(root/L"chromium"/L"default").wstring();
