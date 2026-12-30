@@ -10,6 +10,7 @@ import sys
 from zipfile import ZipFile
 
 from engine_sdk import digest
+from engine_objects import EDGE, OUTPUT
 
 TARGETS = ("cefclient", "bootstrap", "bootstrapc")
 NINJA_SHA = "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65"
@@ -87,6 +88,13 @@ def partition(levels, schedule):
 
 
 class Graph:
+    targets = TARGETS
+    compiler = "clang-cl.exe"
+    marker = b" /Fo"
+
+    output_pattern = OUTPUT
+    edge = EDGE
+
     def __init__(self, root):
         self.build = root/"chromium/src/out/Release_GN_x64"
         self.ninja = get_ninja(root)
@@ -140,6 +148,6 @@ class Graph:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tests"))
         from engine_objects_live import test_roundtrip
         hashes = command_hashes(self, self.units)
-        use_precompiled(self.build, self.units, verify_only=True)
+        use_precompiled(self.build, self.units, verify_only=True, edge=self.edge)
         print("Verified GN commands and definitions", len(hashes))
         test_roundtrip(self, hashes)

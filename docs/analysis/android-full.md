@@ -11,3 +11,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 05:57 UTC · Windows 镜像往返
 
 在根目录触发 gh workflow run engine-image.yml --ref main -f platform=windows-x64 -f publish=false。[68fc5f1 的真实镜像验证](https://github.com/forever-zephyr/my_new_browser/actions/runs/52690231702) 耗时 4 分 9 秒，两个执行任务均成功，匿名下载按开关跳过。ubuntu-24.04 从 cef-52562253571-2 取回 240016848 字节，镜像解出文件与 Git 记录一致。tests/engine_image.py 验证拒绝损坏数据和可变标签。windows-2022 通过 MB_IMAGE_DIR 使用这个归档，内核摘要与前文一致，核心测试 1/1 通过，05:57:25 和 05:57:39 两次 /v8-ready，标签、书签、AppContainer 文件隔离均通过。本次没有公开上传，没有测量 Docker Hub 速度。旧流程也复用 SDK，不能把整个首次源码构建耗时算作切换仓库带来的提速。
+
+## 2026-12-30 06:03 UTC · Linux 主机实测与初始化修正
+
+[8515494](https://github.com/forever-zephyr/my_new_browser/actions/runs/52689859418/job/163063788278) 同步成功，ubuntu-24.04 整理后可用 112 GiB，同步后剩 74 GiB。gn 包装器报 python3_bin_reldir.txt not found，退出 1。改为显式运行固定工具的 [ensure_bootstrap](https://chromium.googlesource.com/chromium/tools/depot_tools/+/f4fadaf6a5ba1bced9d3d9021060667b563bf583/ensure_bootstrap) 并调用由 DEPS 安装的 GN。另一个 [Windows 预览标签](https://github.com/forever-zephyr/my_new_browser/actions/runs/52690910786) 未设置镜像变量，原始 Release 路径回归通过。

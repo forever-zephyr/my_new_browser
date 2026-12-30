@@ -1,6 +1,5 @@
 """Prepare the pinned public Android browser on an ephemeral Actions host."""
 from collections import Counter
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,7 +10,9 @@ import time
 from zipfile import ZipFile
 
 from engine_build import CHROMIUM, LOCK, checkout, output, require_head, run
-from engine_graph import layers
+from engine_graph import Graph, layers
+from engine_objects import LINUX_EDGE, LINUX_OUTPUT
+from android_payload import gn_text
 from engine_sdk import digest
 
 CONFIG = json.loads(Path(__file__).with_name("android-engine.json").read_text())
@@ -34,6 +35,7 @@ def sync():
     ROOT.mkdir()
     report("Disk available before sync (GiB)", shutil.disk_usage(ROOT).free >> 30)
     checkout(DEPOT, "depot_tools", CHROMIUM+"tools/depot_tools.git")
+    run(DEPOT/"ensure_bootstrap", cwd=DEPOT)
     checkout(SRC, "chromium", CHROMIUM+"src.git")
     solutions = [dict(name="src", url=CHROMIUM+"src.git", managed=False,
                       custom_vars=dict(checkout_configuration="small"))]
@@ -56,11 +58,27 @@ def sync():
     NINJA.chmod(0o755)
 
 
+class AndroidGraph(Graph):
+    targets = (TARGET,)
+    compiler = "clang"
+    marker = b" -o "
+    output_pattern = LINUX_OUTPUT
+    edge = LINUX_EDGE
+
+    def __init__(self, levels, units):
+        self.ninja = NINJA
+        self.build = OUT
+        self.layers = levels
+        self.units = units
+        self.file = OUT/"partition.ninja"
+        self.file.write_text("include build.ninja\n")
+        self.parts = {}
+
+
 def generate(profile):
-    args = CONFIG["common"] | CONFIG["profiles"][profile]
     OUT.mkdir(exist_ok=True, parents=True)
-    (OUT/"args.gn").write_text("".join(f"{k} = {json.dumps(v)}\n" for k,v in sorted(args.items())))
-    run("gn", "gen", "out/Full", "--fail-on-unused-args", cwd=SRC)
+    (OUT/"args.gn").write_text(gn_text(profile))
+    run(SRC/"buildtools/linux64/gn", "gen", "out/Full", "--fail-on-unused-args", cwd=SRC)
     report(profile, "GN config SHA-256", digest(OUT/"args.gn"))
     inputs = set(output(NINJA, "-t", "inputs", "-E", TARGET, cwd=OUT).splitlines())
     rules = Counter()
@@ -80,10 +98,17 @@ def generate(profile):
             raise ValueError("Ninja graph query failed")
     report(profile, "Layer sizes", list(map(len, levels)))
     report("Native libraries", sorted(p for p in inputs if "libchrome.so" in p)[:10])
+    return AndroidGraph(levels, units)
 
 
 if __name__ == "__main__":
     os.environ.update(DEPOT_TOOLS_UPDATE="0", PATH=f"{ROOT}:{DEPOT}:"+os.environ["PATH"])
     sync()
-    for profile in CONFIG["profiles"]:
-        generate(profile)
+    manifest = SRC/"chrome/android/java/AndroidManifest.xml"
+    old = "{% block application_label %}@string/app_name{% endblock %}"
+    if manifest.read_text().count(old) != 1:
+        raise ValueError("Unexpected upstream application label")
+    manifest.write_text(manifest.read_text().replace(old, "My Browser Full"))
+    full = generate("full")
+    full.probe()
+    generate("compact")

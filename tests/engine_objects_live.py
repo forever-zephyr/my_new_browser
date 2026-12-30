@@ -26,7 +26,7 @@ def test_roundtrip(graph, hashes):
         graph.parts["test"] = {name}
         restore(graph, "test", hashes, folder)
         check.assertEqual(digest(graph.build/name), original)
-        use_precompiled(graph.build, {name})
+        use_precompiled(graph.build, {name}, edge=graph.edge)
         graph.group("restored", {name})
         check.assertFalse(graph.output("-f", graph.file, "-t", "commands", "mb_restored").strip())
         graph.compile("mb_restored")

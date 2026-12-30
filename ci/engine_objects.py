@@ -1,4 +1,4 @@
-"""Exchange only verified .obj files between jobs of one pinned source build."""
+"""Exchange only verified compiler outputs between jobs of one pinned source build."""
 import hashlib
 import json
 import os
@@ -7,7 +7,6 @@ import re
 import subprocess
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from engine_graph import TARGETS
 from engine_sdk import LOCK, digest
 
 # GN emits a single output for each cc/cxx edge. Never remove other rules
@@ -16,15 +15,19 @@ EDGE = re.compile(rb"^build ([a-zA-Z0-9_./+\\-]+\.obj): (?:cc|cxx) [^\n]*\n(?:[ 
 OUTPUT = re.compile(rb' /Fo"?([^ "]+\.obj)"?(?: |$)')
 
 
+LINUX_EDGE = re.compile(rb"^build ([a-zA-Z0-9_./+-]+\.o): (?:\w+_)?(?:cc|cxx) [^\n]*\n(?:[ \t]+[^\n]*\n)*", re.M)
+LINUX_OUTPUT = re.compile(rb' -o "?([a-zA-Z0-9_./+-]+\.o)"?(?: |$)')
+
+
 def command_hashes(graph, needed):
     """Hash expanded compiler invocations before restoring any remote objects."""
     found = {}
-    with subprocess.Popen([graph.ninja, "-t", "commands", *TARGETS], cwd=graph.build,
+    with subprocess.Popen([graph.ninja, "-t", "commands", *graph.targets], cwd=graph.build,
                           stdout=subprocess.PIPE) as process:
         for line in process.stdout:
-            if b" /Fo" not in line:
+            if graph.marker not in line:
                 continue
-            match = OUTPUT.search(line)
+            match = graph.output_pattern.search(line)
             if not match:
                 continue
             name = match[1].decode("utf-8").replace("\\", "/")
@@ -43,7 +46,7 @@ def identity(graph):
     return {"repository": os.environ["GITHUB_REPOSITORY"], "run": os.environ["GITHUB_RUN_ID"],
             "revision": os.environ["GITHUB_SHA"], "inputs": LOCK,
             "gn_args": digest(graph.build/"args.gn"),
-            "clang": digest(src/"third_party/llvm-build/Release+Asserts/bin/clang-cl.exe")}
+            "clang": digest(src/"third_party/llvm-build/Release+Asserts/bin"/graph.compiler)}
 
 
 def package(graph, part, hashes, folder):
@@ -85,8 +88,8 @@ def restore(graph, part, hashes, folder):
     print("Restored",len(expected),"verified objects for",part)
 
 
-def use_precompiled(build, cached, *, verify_only=False):
-    """Make the restored .obj files ordinary inputs in the generated build graph.
+def use_precompiled(build, cached, *, verify_only=False, edge=EDGE):
+    """Make the restored object files ordinary inputs in the generated build graph.
 
     GN is re-run on every fresh VM. Only drop compiler edges already executed by
     this workflow, after matching the exact compiler, command, and object hash.
@@ -101,7 +104,7 @@ def use_precompiled(build, cached, *, verify_only=False):
         return b""
     for file in build.rglob("*.ninja"):
         data = file.read_bytes()
-        updated = EDGE.sub(replace, data)
+        updated = edge.sub(replace, data)
         if not verify_only and updated != data:
             file.write_bytes(updated)
     if pending:
@@ -131,9 +134,9 @@ def build_part(graph, part):
     for name in previous:
         restore(graph, name, hashes, folder)
     if cached:
-        use_precompiled(graph.build, cached)
+        use_precompiled(graph.build, cached, edge=graph.edge)
     if part == "link":
-        graph.compile(*TARGETS)
+        graph.compile(*graph.targets)
     else:
         graph.compile(graph.tasks[part])
         package(graph, part, hashes, folder)
