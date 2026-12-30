@@ -9,7 +9,7 @@ on:
       repository:
         description: Docker Hub namespace/repository (required for publishing)
         type: string
-        default: ''
+        default: foreverzephyr/my-new-browser-engine
       publish:
         description: Push the verified image to a public repository
         type: boolean
@@ -41,7 +41,7 @@ jobs:
       - name: Authenticate only after local validation
         if: inputs.publish
         env:
-          USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'foreverzephyr' }}
           TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           REPOSITORY_INPUT: ${{ inputs.repository }}
         run: |

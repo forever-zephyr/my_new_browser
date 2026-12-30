@@ -12,7 +12,7 @@ Android 条目只有在相应源码构建通过验证、发布并将清单固定
 
 ## 发布
 
-1. 在 Docker Hub 建立公开仓库。GitHub 仓库 Settings → Secrets and variables → Actions 中分别设置 DOCKERHUB_USERNAME 和 DOCKERHUB_TOKEN，令牌只需读取和写入权限。不要把令牌放进输入框、源码、日志或 Docker 构建参数。
+1. 在 Docker Hub 建立公开仓库 foreverzephyr/my-new-browser-engine。用 [Docker 个人令牌](https://app.docker.com/settings/personal-access-tokens) 的 Read & Write 权限，在 [GitHub Actions Secrets](https://github.com/forever-zephyr/my_new_browser/settings/secrets/actions) 设置 DOCKERHUB_TOKEN。默认使用 foreverzephyr，其他账号可通过 DOCKERHUB_USERNAME 覆盖。不要把令牌放进输入框、源码、日志或 Docker 构建参数。
 2. 在 main 上手动运行 [Docker Hub engine](../.github/workflows/engine-image.yml)，选择平台。默认 publish 关闭，读取已锁定的 Release 文件，核实 SHA-256，构建并解出镜像，测试破损清单和归档；Windows 再编译、启动浏览器。开启 publish 需填写 namespace/repository。只给登录步骤提供凭据。发布后由新的虚拟机匿名按摘要拉取，再核对文件。镜像只包含两个文件，容器永不启动。
 3. 使用验证输出中的 namespace/repository@sha256:… 引用。Windows 通过 Actions 仓库变量 WINDOWS_ENGINE_IMAGE 启用。留空沿用固定 Release，启用后拉取失败直接停止。这个变量即使被改动也不能改变 Git 锁定的 SDK 摘要。切换前可先执行一次针对 CEF 的预览标签验证。镜像仓库和 GitHub Release 均需保留旧版，直至不再需要回滚。
 4. 标签由平台、Chromium 版本、构建编号组成，供检索。Docker Hub 对清单的摘要与 ZIP 文件摘要是两种不同的值，均需校验。浏览器安全更新仍需定期升级源码、重建、验证并切换摘要。
