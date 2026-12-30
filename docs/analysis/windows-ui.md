@@ -76,3 +76,11 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 ### 18:36 UTC · 首次完整交互
 
 [desktop.1](https://github.com/forever-zephyr/my_new_browser/actions/runs/52813782744) 两端均通过组合消息、20 轮双击和开关标签、中文编码、实际 GET /test。CEF 十次启动通过。新扩展用中文和空格目录，经系统选择器取消、确认、保存相对路径成功，screen-cef/extensions.png 显示来源、权限及重启说明。重复登记触发正确的提示框，但测试等待 ID 1 超时，实际单按钮 ID 2。改为检查提示文字和唯一可见按钮，仍严格校验明确的同意与取消按钮。补测四种无效版本和确认中途清单变化。
+
+### 18:43 UTC · 交互验收
+
+[cef.2](https://github.com/forever-zephyr/my_new_browser/actions/runs/52814872936/job/163485772926) 提交 e9d9a48 的 Windows 2022 任务成功。仓库根目录执行 ./ci/windows.ps1 cef prepare、compile、link、package、launch。脚本对第二份解压副本依次运行 tests/windows_search.py、tests/windows_startup.py 和 tests/windows_extensions.py，使用 tests/windows_extension_ui.py 通过应用进程的 Win32 消息操作真实界面。已查看 screen-cef/extensions.png 中的来源、匹配网站和重启说明。
+
+- 搜索组合消息、20 轮双击与切换空标签、GET /test、十次启停正常。
+- 初始本地页面回报 /plain。用系统选择器选取中文带空格目录，依次拒绝 0.0、1.02、65536、1.2.3.4.5 和审批中途改变的清单。取消后无登记文件，同意后记录使用相对路径，重复选择没有产生第二条记录。
+- 重启观察 /extension-ready。停用后为 /plain。再次启用后加入 storage 权限，重启仍为 /plain，确认新增权限后变为 /extension-ready。取消移除仍有一条记录，确认后原文件保留，再次启动为 /plain。旧版 V2 记录对应 /plain。AppContainer 文件权限回归正常。本轮测试未使用商店或用户安装的扩展，测试只证明所用 API 的行为。

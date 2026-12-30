@@ -1,8 +1,10 @@
 ## 本版变化
 
-Windows 的两个版本都更新了原生工具栏和新标签页。搜索框可直接输入，按回车或点击箭头提交，切换空标签时保留各自的草稿。
+Windows 完整版新增原生扩展管理窗口。按 Ctrl+Shift+E 或点击拼图按钮，选择已解压的 Manifest V3 扩展目录内的 manifest.json。可以查看来源和权限、停用和移除记录。列表显示下次启动的配置，完全退出后重启生效。
 
-Windows 完整版可从拼图菜单加载已解压的本地 Manifest V3 扩展。选择 manifest.json，核对权限并确认，完全退出后重启。随包的 examples/reading 示例默认关闭，只对 https://example.org/ 设置阅读样式。只使用可信扩展。尚未接入商店和扩展弹窗。
+确认页默认取消。清单变更后需重新确认，移除记录会保留原目录。随包的 examples/reading 示例默认关闭，只对 https://example.org/ 设置阅读样式。只使用可信扩展。尚未接入商店和扩展弹窗。
+
+两种 Windows 版本都增加了搜索框的输入法组合消息、连续双击、切换标签和真实 HTTP 导航检查。
 
 Windows 完整版继续使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
 

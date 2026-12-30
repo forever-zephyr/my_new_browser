@@ -7,7 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
-- in progress · Win32 扩展管理窗口、权限复核、文件选择和审批交互测试，增加输入法组合消息与标签切换回归。
+- implemented · Win32 扩展管理窗口支持快捷键、来源及权限复核、下次启动状态和移除确认。tests/windows_extension_ui.py 驱动系统文件选择器与权限对话框，验证结果见 [Windows 回归](docs/analysis/windows-ui.md)。
 - implemented · Windows 首页和地址栏独立输入，支持键盘与箭头提交、分标签草稿和原生 GDI 工具栏。见 [Windows 回归](docs/analysis/windows-ui.md)。
 - implemented · Windows 完整版加载本地 Manifest V3 扩展，检查清单并提示权限，停用与移除在重启后生效。已验证内容脚本，具体 API 兼容性随 CEF 而异。
 - implemented · Windows SDK 镜像打包、提取、损坏拒绝和 [Win32 回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52690231702) 已通过。
@@ -38,6 +38,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 新增 Windows 扩展管理窗口，已通过本地清单变更、无效版本、重新审批和移除回归。两档均通过输入法组合消息、连续双击和实际 HTTP 导航检查。
 - 2026-12-31 [v0.3.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.3.0) 八项发布任务全部通过，Windows 两档 ZIP 已上传，含[实际窗口截图](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.3.0/windows-home.png)。
 - 2026-12-31 新版 Windows 完整包通过连续启动、首页中文搜索、V8 页面、MV3 内容脚本与停用回归。阅读版通过首页、标签和真实联网检查。
 - 2026-12-31 复测 Windows 首页点击与搜索，开始改版和扩展实现。

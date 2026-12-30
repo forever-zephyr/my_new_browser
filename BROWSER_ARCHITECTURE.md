@@ -18,7 +18,9 @@ Windows 在主窗口内用系统 GDI 局部超采样绘制矢量图标、山景�
 
 完整网页模式使用 src/win32/extensions.cpp 管理本地解包目录。审批时保存路径、启用状态和标准化的 JSON 清单，最多 16 项，文件总长上限 512 KiB。启动时重新读取清单、检查版本和一致性，将通过的路径交给 CefApp 的浏览器进程回调。使用 disable-field-trial-config 退出上游测试实验组合。外部命令行选项仍禁用，使用 CEF 原有沙箱。目录丢失或清单变化时跳过加载。用户需要保护本地文件，因为这不是扩展签名机制。扩展目录和登记文件不进入共享配置。
 
-验证入口为 tests/windows_search.py 和 tests/windows_extensions.py。后一项在临时配置中登记只匹配本地 HTTP 服务的内容脚本。网页读取 DOM 标记，分别回报修改后和未修改的结果。详细验证范围见[Windows 记录](docs/analysis/windows-ui.md)。
+扩展管理与权限确认采用 src/win32/extensions.rc 中的原生对话框，资源编入浏览器 DLL。确认页展示来源与可滚动的权限列表。确认后重新读取清单，比对通过才原子保存。移除记录不删除源文件。
+
+验证入口为 tests/windows_search.py、tests/windows_extension_ui.py 和 tests/windows_extensions.py。测试通过系统文件选择器登记只匹配本地 HTTP 服务的内容脚本。网页读取 DOM 标记，分别回报修改后和未修改的结果。详细验证范围见[Windows 记录](docs/analysis/windows-ui.md)。
 
 ### Windows 新标签对照
 

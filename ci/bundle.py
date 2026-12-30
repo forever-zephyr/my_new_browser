@@ -48,7 +48,7 @@ mybrowser-glibc 是可选常规版，适用于带 libcurl 的 Ubuntu 24.04 兼�
         if engine["origin"] != "source-build":
             raise ValueError("Expected the verified source SDK")
         mode += " 内核由本项目从源码构建。请解压至自己可写的 NTFS 目录。启动时为 Chromium 沙箱设置程序文件访问权限，配置目录不参与授权。"
-        mode += "\n点击拼图按钮 → 加载本地扩展，选择 examples/reading/manifest.json，确认后重启，打开 https://example.org/ 查看蓝色标题。"
+        mode += "\n按 Ctrl+Shift+E → 加载本地扩展，选择 examples/reading/manifest.json，确认后重启，打开 https://example.org/ 查看蓝色标题。"
     return f"""Windows x64
 完整解压到可写目录，双击 mybrowser.exe。无需安装。
 {mode}
