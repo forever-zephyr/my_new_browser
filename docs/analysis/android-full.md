@@ -40,3 +40,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 08:36 UTC · Compact 编译中断与修正
 
 [原 compact 的 d5](https://github.com/forever-zephyr/my_new_browser/actions/runs/52696694288/job/163121146029) 在 chrome/browser/about_flags.cc:11139 引用 printing::features::kAlignPdfDefaultPrintSettingsWithHTML 失败，退出 1。已停止该次剩余编译。依赖图验证不足以证明可完整构建。恢复打印，保留关闭 ARCore、OpenXR。按固定源码 [Android 资源规则](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/android/BUILD.gn#L1914) 和 chrome_public_apk_tmpl.gni 同时限制界面语言列表、PAK 与 Android 资源，要求归档中的实际语言文件匹配。
+
+## 2026-12-30 10:27 UTC · JNI 约束
+
+[3060d30 裁剪实验](https://github.com/forever-zephyr/my_new_browser/actions/runs/52713336716/job/163183799047) 在 JNI 生成时失败，原生侧依赖 CardboardUtils、XrActivityListener、XrSessionCoordinator，但 Java 侧未编入。停止本次剩余任务，恢复上游 XR 配置并保留 JNI 校验。改用 Full 的同版原生对象做独立语言资源裁剪，临时来源见 ci/android-objects.json，重链须匹配 GN、源码、编译器、命令和每个对象摘要。

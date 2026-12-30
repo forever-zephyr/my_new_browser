@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [graph, emulator, build]
+        options: [graph, emulator, build, relink]
         default: graph
       profile:
         type: choice
@@ -104,6 +104,14 @@ jobs:
           objects: obj-[abcd]*
   link:
     needs: remaining
+    if: >-
+      !cancelled() && github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      (needs.remaining.result == 'success' || inputs.mode == 'relink')
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -112,6 +120,7 @@ jobs:
         with:
           profile: ${{ inputs.profile }}
           part: link
+          relink: ${{ inputs.mode == 'relink' && 'true' || 'false' }}
           objects: obj-*
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -121,6 +130,7 @@ jobs:
           compression-level: 0
   deliver:
     needs: link
+    if: "!cancelled() && needs.link.result == 'success'"
     permissions:
       contents: write
     uses: ./.github/workflows/android-deliver.yml

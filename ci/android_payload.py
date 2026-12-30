@@ -112,6 +112,8 @@ def export(src, out, profile):
                 depot_tools=LOCK["depot_tools"], repository=os.environ["GITHUB_REPOSITORY"],
                 commit=os.environ["GITHUB_SHA"], sha256=digest(path), native_sha256=sha,
                 build=os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"])
+    if os.getenv("RELINK") == "true":
+        meta["object_source"] = json.loads(Path("ci/android-objects.json").read_text())
     check_archive(path, meta)
     (out/f"android-{profile}.json").write_text(json.dumps(meta, indent=2)+"\n")
     print("Exported", path, meta)

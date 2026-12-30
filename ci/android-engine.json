@@ -18,9 +18,6 @@
   "locales": {"full": [], "compact": ["en-US", "zh-CN", "zh-TW"]},
   "profiles": {
     "full": {},
-    "compact": {
-      "enable_arcore": false,
-      "enable_openxr": false
-    }
+    "compact": {}
   }
 }

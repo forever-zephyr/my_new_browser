@@ -144,6 +144,13 @@ if __name__ == "__main__":
         graph.parts, graph.previous = partition(graph.layers, CONFIG["schedule"])
         graph.tasks = {k:graph.group("unit"+k, v) for k,v in graph.parts.items()}
         report("Partitions", {k:len(v) for k,v in graph.parts.items()})
+        if part == "link" and os.getenv("RELINK") == "true":
+            pin = json.loads(Path("ci/android-objects.json").read_text())
+            if (os.environ["GITHUB_REPOSITORY"] != pin["repository"] or
+                    digest(OUT/"args.gn") != pin["gn_args"]):
+                raise ValueError("Wrong repository or changed native configuration")
+            graph.object_source = {"run":pin["run"], "revision":pin["revision"]}
+            report("Reusing checked native objects from", graph.object_source)
         build_part(graph, part)
         if part == "link":
             export(SRC, Path("engine-output"), profile)

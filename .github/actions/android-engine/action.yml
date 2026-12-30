@@ -7,6 +7,10 @@ inputs:
   profile:
     required: true
     description: Android GN profile
+  relink:
+    required: false
+    description: Use the reviewed run pinned in ci/android-objects.json
+    default: 'false'
   objects:
     required: false
     description: Prerequisite files from this run
@@ -28,15 +32,29 @@ runs:
         PART: sync
       run: python3 -u ci/android_engine.py
     - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
-      if: inputs.objects != ''
+      if: inputs.objects != '' && inputs.relink != 'true'
       with:
         pattern: ${{ inputs.objects }}
+        merge-multiple: true
+        path: objects
+    - name: Select the reviewed native build
+      if: inputs.relink == 'true'
+      id: pin
+      shell: bash
+      run: echo "run=$(jq -er '.run | select(test("^[0-9]+$"))' ci/android-objects.json)" >> "$GITHUB_OUTPUT"
+    - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+      if: inputs.relink == 'true'
+      with:
+        github-token: ${{ github.token }}
+        run-id: ${{ steps.pin.outputs.run }}
+        pattern: obj-*
         merge-multiple: true
         path: objects
     - name: Verify inputs and build Android target
       shell: bash
       env:
         PART: ${{ inputs.part }}
+        RELINK: ${{ inputs.relink }}
         PROFILE: ${{ inputs.profile }}
       run: python3 -u ci/android_engine.py
     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

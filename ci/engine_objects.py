@@ -69,6 +69,8 @@ def restore(graph, part, hashes, folder):
     with ZipFile(folder/f"{part}.zip") as archive:
         meta = json.loads(archive.read("objects.json"))
         expected_build = identity(graph)
+        if getattr(graph, "object_source", None):
+            expected_build.update(graph.object_source)
         if meta["build"] != expected_build or meta["part"] != part:
             changed = [k for k in expected_build if meta["build"].get(k) != expected_build[k]]
             raise ValueError(f"Unexpected partition or different build for {part}: {changed}")
