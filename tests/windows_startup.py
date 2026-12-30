@@ -18,7 +18,7 @@ def diagnostics(proc, folder):
         $p.Threads | Select-Object Id,ThreadState,WaitReason,TotalProcessorTime | Format-Table
         $cdb="C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe"
         if (Test-Path $cdb) {
-            & $cdb -pv -p $p.Id -c '~*k 12;q' | Select-Object -Last 200
+            & $cdb -pv -p $p.Id -c '~0k 30;~*k 8;q'
         }
     """],env=dict(os.environ,BROWSER_TEST_PID=str(proc.pid)),timeout=30)
     for name in ('startup.log','cef-test.log'):
@@ -29,7 +29,7 @@ def diagnostics(proc, folder):
                 print(ascii(line[:250]),flush=True)
 
 def cycle(folder):
-    app=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder,env=dict(os.environ,MB_CEF_TEST_LOG='1'))
+    app=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder)
     try:
         start=time.monotonic()
         while time.monotonic()-start<15 and app.poll() is None:

@@ -35,3 +35,9 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 ## 2026-12-30 16:48 UTC · 系统绘图依赖对照
 
 [旧版连续启动](https://github.com/forever-zephyr/my_new_browser/actions/runs/52795005121/job/163417740186) 十次均通过，测试配置下窗口在 0.31 至 0.42 秒可见。对照候选版撤除 GDI+ 和相关系统头，保留传统 GDI 图形栈，仅对图标、圆角和山景局部超采样，在新版执行相同十次启动，仍使用原沙箱及固定 SDK。
+
+## 2026-12-30 16:55 UTC · Chromium 默认实验
+
+[desktop.5](https://github.com/forever-zephyr/my_new_browser/actions/runs/52795393196/job/163419233387) 的 CEF 首页首次与连续点击、中文输入、提交、标签草稿与箭头导航均通过，搜索词正确还原。重复启动第二次、扩展停用时仍未成功初始化。绘图依赖不能解释所有失败。cdb 看到多个线程等待，CPU 时间 0.078 秒。SDK 未生成完整符号，栈中的最近导出符号不能用于判断具体函数。日志显示 Chromium 载入大量默认实验。
+
+官方[开关定义](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/variations/variations_switches.cc)和[应用条件](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/variations/service/variations_field_trial_creator.cc#L147)说明未使用 Chrome 品牌的构建默认启用测试配置。下次以 disable-field-trial-config 选择产品默认值，并用普通发布环境运行，保留十次独立进程测试及全部扩展检查。不停用沙箱或更改安装目录权限。

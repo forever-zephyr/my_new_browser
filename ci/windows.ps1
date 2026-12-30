@@ -47,7 +47,6 @@ python ci/bundle.py $Flavor
 $name="mybrowser-windows-$Flavor-x64"
 $dest=Join-Path $env:RUNNER_TEMP "Portable Browser"
 Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $dest
-if ($Flavor -eq "cef"){ $env:MB_CEF_TEST_LOG="1" }
 $failed=@()
 try { python -u tests/windows.py $version "$dest/$name" $Flavor }
 catch { $failed+="tabs"; Write-Warning $_ }

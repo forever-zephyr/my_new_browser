@@ -80,7 +80,10 @@ class BrowserApp final : public CefApp {
 public:
     explicit BrowserApp(wstring paths):folders(std::move(paths)){}
     void OnBeforeCommandLineProcessing(const CefString& type,CefRefPtr<CefCommandLine> cmd) override{
-        if(type.empty()&&!folders.empty())cmd->AppendSwitchWithValue("load-extension",CefString(folders));
+        if(!type.empty())return;
+        // Unbranded Chromium otherwise enables the upstream field trial test suite.
+        cmd->AppendSwitch("disable-field-trial-config");
+        if(!folders.empty())cmd->AppendSwitchWithValue("load-extension",CefString(folders));
     }
     IMPLEMENT_REFCOUNTING(BrowserApp);
 };
@@ -676,9 +679,8 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
         settings.log_severity=LOGSEVERITY_VERBOSE;
     }
     auto folders=extensionManager.startup(root);
-    CefRefPtr<CefApp> app;
-    if(!folders.empty())app=new BrowserApp(std::move(folders));
-    checkpoint(app?"init with extensions":"init");
+    checkpoint(folders.empty()?"init":"init with extensions");
+    CefRefPtr<CefApp> app=new BrowserApp(std::move(folders));
     if(!CefInitialize(args,settings,app,sandbox))return CefGetExitCode();
     checkpoint("initialized");
     int statusCode=run(h);

@@ -1,6 +1,5 @@
 """Prove MV3 execution and removal across real CEF restarts with a local page."""
 import json
-import os
 import subprocess
 import sys
 import time
@@ -52,7 +51,7 @@ def check(enabled,expected,version=3,changed=False):
         doc["permissions"]=["storage"]
     (directory/"manifest.json").write_text(json.dumps(doc))
     registry.write_text(json.dumps([dict(path=directory.name,enabled=enabled,manifest=approval)]))
-    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_CEF_TEST_LOG="1"))
+    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
     try:
         assert finished.wait(30),("No browser response",app.poll())
         assert ready.is_set()==expected,("Unexpected extension state",ready.is_set(),app.poll())
