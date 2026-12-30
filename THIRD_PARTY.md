@@ -16,7 +16,7 @@
 ## 平台边界
 
 - C++ 代码使用标准库。静态 Linux 版本包含 musl、GCC 运行库及 libstdc++，参阅 [musl 许可](https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT) 和 [GCC 运行库例外](https://www.gnu.org/licenses/gcc-exception-3.1.html)。
-- Win32 版本依赖 Windows 自身 API，包括窗口、WinHTTP、系统证书和密码编码接口。编译器为 MSVC，使用 /MT。阅读版按系统 DLL 白名单审计导入表。完整版本带 CEF bootstrap、运行时及资源，不附带 d3dcompiler_47.dll、dxil.dll、dxcompiler.dll。
+- Win32 版本依赖 Windows 自身 API，包括窗口、系统 GDI 矢量绘图、WinHTTP、系统证书和密码编码接口。编译器为 MSVC，使用 /MT。阅读版按系统 DLL 白名单审计导入表。完整版本带 CEF bootstrap、运行时及资源，不附带 d3dcompiler_47.dll、dxil.dll、dxcompiler.dll。
 - Android UI 使用平台 Java API、NDK libc++ 和系统 WebView。APK 不打包第三方 Java 依赖，不要求专有浏览器 SDK。手机实际安装的系统 WebView 由设备提供商维护。
 - 构建工具链、操作系统、系统 WebView 发行物及驱动不在应用第三方开源库清单内。Windows 和 Android 平台服务不能宣称全部开源。v0.2.0 的 CEF 使用上游预编译发行包，未逐行审计 Chromium 全部间接依赖，也未从源码复现二进制文件。
 - 发行时同时保存随附的许可证文件。更新依赖需复核来源、许可、哈希及 CI 回归，尤其需及时升级 CEF 和静态链接的 TLS 组件。

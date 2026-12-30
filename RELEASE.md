@@ -1,6 +1,10 @@
 ## 本版变化
 
-Windows 完整版首次使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
+Windows 的两个版本都更新了原生工具栏和新标签页。搜索框可直接输入，按回车或点击箭头提交，切换空标签时保留各自的草稿。
+
+Windows 完整版可从拼图菜单加载已解压的本地 Manifest V3 扩展。选择 manifest.json，核对权限并确认，完全退出后重启。随包的 examples/reading 示例默认关闭，只对 https://example.org/ 设置阅读样式。只使用可信扩展。尚未接入商店和扩展弹窗。
+
+Windows 完整版继续使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
 
 原生 Win32 工具栏和本地新标签页保留，网页子窗口交由 CEF Chrome 运行模式管理。请解压到自己可写的 NTFS 目录。程序为 Chromium 沙箱设置指定运行文件的读取或执行权限，不向配置目录授予该权限。
 

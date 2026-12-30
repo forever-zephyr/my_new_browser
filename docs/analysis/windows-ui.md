@@ -41,3 +41,12 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 [desktop.5](https://github.com/forever-zephyr/my_new_browser/actions/runs/52795393196/job/163419233387) 的 CEF 首页首次与连续点击、中文输入、提交、标签草稿与箭头导航均通过，搜索词正确还原。重复启动第二次、扩展停用时仍未成功初始化。绘图依赖不能解释所有失败。cdb 看到多个线程等待，CPU 时间 0.078 秒。SDK 未生成完整符号，栈中的最近导出符号不能用于判断具体函数。日志显示 Chromium 载入大量默认实验。
 
 官方[开关定义](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/variations/variations_switches.cc)和[应用条件](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/variations/service/variations_field_trial_creator.cc#L147)说明未使用 Chrome 品牌的构建默认启用测试配置。下次以 disable-field-trial-config 选择产品默认值，并用普通发布环境运行，保留十次独立进程测试及全部扩展检查。不停用沙箱或更改安装目录权限。
+
+## 2026-12-30 17:01 UTC · 候选包验收
+
+[cef.6](https://github.com/forever-zephyr/my_new_browser/actions/runs/52796830749/job/163424129299) 使用 fecd3e8、Windows 2022 和 ci/source-sdk.json 对应的 SDK。GitHub Actions 在仓库根目录执行 ./ci/windows.ps1 cef prepare、compile、link、package、launch。各阶段成功。标准发布模式下连续十次启动与退出成功，已存在配置的测试副本中首次可见用时 0.31 至 0.33 秒，并非冷启动保证。没有单独隔离日志级别与测试实验配置的影响，不能确认某个实验就是卡住的根因。
+
+- tests/windows.py 两次访问 /index.html 并收到 /v8-ready。添加 8 个空标签未请求首页，切换、关闭和书签通过。检查 screen-cef 中的 new-tab.png，三枚快捷入口和中文输入提示都可见。
+- tests/windows_search.py 在第二份解压目录对中央 EDIT 发送三次鼠标按下和抬起，逐次核对焦点。逐字输入中文、Esc、空提交、UTF-8 查询还原、标签草稿隔离、箭头提交 URL 和退出均通过。使用公开合成词，未检查搜索引擎返回内容。测试使用控件消息，未覆盖用户设备的输入法、鼠标驱动或真实崩溃转储。
+- tests/windows_extensions.py 在路径含空格的临时目录准备测试清单和脚本，写入本地审批记录，依次收到 /extension-ready、/plain、/plain、/plain，分别对应启用、停用、清单变化、Manifest V2。未自动操作文件选择对话框，未验证商店、弹窗或其他第三方扩展。tests/cef_files.ps1 权限分离检查通过。
+- [静态版](https://github.com/forever-zephyr/my_new_browser/actions/runs/52795393196/job/163419233409) 也通过搜索与标签验证。最终正式标签将重新运行所有平台测试并逐项验证发布归档。

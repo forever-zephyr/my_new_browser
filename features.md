@@ -7,7 +7,8 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
-- in progress · Windows 首页搜索、标签与工具栏改版，CEF 本地扩展和实际页面回归。
+- implemented · Windows 首页和地址栏独立输入，支持键盘与箭头提交、分标签草稿和原生 GDI 工具栏。见 [Windows 回归](docs/analysis/windows-ui.md)。
+- implemented · Windows 完整版加载本地 Manifest V3 扩展，检查清单并提示权限，停用与移除在重启后生效。已验证内容脚本，具体 API 兼容性随 CEF 而异。
 - implemented · Windows SDK 镜像打包、提取、损坏拒绝和 [Win32 回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52690231702) 已通过。
 - implemented · Windows 镜像已公开推送、匿名下载、编译并启动。
 - implemented · Android Full 独立内核、按摘要从 Docker Hub 重打包和[无 WebView 的脚本回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52782812394)。[验收边界](docs/analysis/android-full.md)。
@@ -36,6 +37,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 新版 Windows 完整包通过连续启动、首页中文搜索、V8 页面、MV3 内容脚本与停用回归。阅读版通过首页、标签和真实联网检查。
 - 2026-12-31 复测 Windows 首页点击与搜索，开始改版和扩展实现。
 - 2026-12-30 新增固定 Chromium 150.0.7871.323 的 Windows CEF、Android Full 与 Compact 数据镜像。独立的 Android 预发布与 Lite 共存。
 - 2026-12-30 完成 Chromium 和 CEF 源码构建，修正沙箱运行文件权限、子进程界面依赖和标签关闭，记录[验收依据](docs/analysis/engine.md)。

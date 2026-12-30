@@ -185,9 +185,15 @@ jobs:
           pattern: '{linux,windows-static,windows-cef,android,notices}'
           merge-multiple: true
           path: out
+      - name: Retrieve the packaged Windows start page screenshot
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: screen-cef
+          path: windows-preview
       - name: Verify UPX threshold and release inventory
         run: |
           cp THIRD_PARTY.md out/
+          cp windows-preview/new-tab.png out/windows-home.png
           test -s out/licenses.zip
           python3 tests/bundles.py
           python3 ci/package.py
