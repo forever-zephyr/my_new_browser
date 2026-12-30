@@ -28,6 +28,9 @@ def check_browser(folder, legacy):
             if result:
                 return result
             time.sleep(.12)
+        if stage.startswith("Submit"):
+            print("Address at timeout", ascii(text(address)), "edit", ascii(text(edit)), "focused", focused(edit), flush=True)
+            subprocess.run(["powershell.exe","-NoProfile","-Command", "Get-Process mybrowser | Select-Object Id,MainWindowTitle,Responding"])
         raise RuntimeError("Timeout at "+stage)
 
     def text(h):
@@ -38,8 +41,8 @@ def check_browser(folder, legacy):
     def click(h):
         assert h and ui.IsWindowVisible(wt.HWND(h))
         point = (10 << 16) | 25
-        ui.PostMessageW(h, 0x201, 1, point)
-        ui.PostMessageW(h, 0x202, 0, point)
+        ui.SendMessageW(h, 0x201, 1, point)
+        ui.SendMessageW(h, 0x202, 0, point)
 
     def window():
         h = ui.FindWindowW("MyNewBrowser", None)
