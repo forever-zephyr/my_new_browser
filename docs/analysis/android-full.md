@@ -60,3 +60,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 14:56 UTC · 模拟器差异
 
 [同一归档重测](https://github.com/forever-zephyr/my_new_browser/actions/runs/52773766207/job/163345255584) 发现 API 30 的 x86_64 libndk_translation.so 在解码 SIMD 指令时触发 SIGILL。进程在显示首屏前退出，未收到页面请求。改用较新 API 的 Google APIs 系统镜像，保持 ARM64 APK 和无 WebView 条件不变。此处无法据模拟器结果推断真机兼容性。
+
+## 2026-12-30 14:58 UTC · 两个 ARM64 归档
+
+[Full 链接](https://github.com/forever-zephyr/my_new_browser/actions/runs/52757492077/job/163289538674)和[首个签名](https://github.com/forever-zephyr/my_new_browser/actions/runs/52757492077/job/163347976604)成功，APK 489167285 字节，ZIP 198941516 字节。相同源码的 [Compact 首个签名](https://github.com/forever-zephyr/my_new_browser/actions/runs/52757508097/job/163339970554) APK 407465917 字节，ZIP 174658788 字节。APK 约少 16.7%，ZIP 约少 12.2%，不同临时签名会引入微小差异。两份 lib/arm64-v8a/libchrome.so 同为 352128904 字节，SHA-256 均为 5860bee9f498a22c92e18189e8fc3267e380db7c90568d8f441dc0880b4d1079。差异主要来自语言资源，没有证据表明网页执行更快或占用更低。

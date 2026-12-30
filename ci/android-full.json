@@ -1,0 +1,34 @@
+{
+  "profile": "full",
+  "locales": [],
+  "target": "chrome_public_apk",
+  "gn": {
+    "target_os": "android",
+    "target_cpu": "arm64",
+    "chrome_public_manifest_package": "org.mybrowser.full",
+    "is_debug": false,
+    "is_java_debug": false,
+    "debuggable_apks": false,
+    "android_static_analysis": "on",
+    "is_component_build": false,
+    "symbol_level": 0,
+    "blink_symbol_level": 0,
+    "v8_symbol_level": 0,
+    "chrome_pgo_phase": 0,
+    "enable_pseudolocales": false
+  },
+  "chromium": "f9bafaff6cd140ac12949071a417ed464f9808c5",
+  "version": "150.0.7871.323",
+  "depot_tools": "f4fadaf6a5ba1bced9d3d9021060667b563bf583",
+  "repository": "forever-zephyr/my_new_browser",
+  "commit": "e7f8eec5323f935f436f76d4fc4134e9667b67a8",
+  "sha256": "17d4e7ef9e675ce8a421a42efe3f0e5e3002e6cc87dc0dc2dd01f6a073916bb8",
+  "native_sha256": "5860bee9f498a22c92e18189e8fc3267e380db7c90568d8f441dc0880b4d1079",
+  "build": "52757492077-1",
+  "object_source": {
+    "repository": "forever-zephyr/my_new_browser",
+    "run": "52693721039",
+    "revision": "3bf0818b1a1127e91fe5a636418f652ec40d6f01",
+    "gn_args": "826ab646ea8e92e250c64b45ee5fdeae111c1bf895a949f86e141efcbe63e54e"
+  }
+}
