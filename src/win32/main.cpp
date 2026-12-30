@@ -144,12 +144,6 @@ public:
             note("HTTP "+std::to_string(code)+"   ·   Chromium");
         }
     }
-    bool DoClose(CefRefPtr<CefBrowser> b) override{
-        // Destroy only this child after CEF has run beforeunload. The normal
-        // default posts WM_CLOSE to the top-level window, including on tab close.
-        auto child=b->GetHost()->GetWindowHandle();
-        return child && PostMessageW(win,WM_APP+5,id,(LPARAM)child);
-    }
     void OnBeforeClose(CefRefPtr<CefBrowser> b) override{
         auto* p=findTab(id);
         if(!p||!p->web||!p->web->IsSame(b))return;
@@ -470,15 +464,26 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         std::unique_ptr<string> target((string*)l);
         if(!quitting)createTab(*target);
         return 0;}
-#ifdef MB_CEF
-    case WM_APP+5:{
-        auto* p=findTab(int(w));
-        HWND child=(HWND)l;
-        if(p&&p->web&&p->web->GetHost()->GetWindowHandle()==child&&IsChild(win,child))
-            DestroyWindow(child);
-        return 0;}
-#endif
     case WM_CLOSE:
+#ifdef MB_CEF
+        // CEF posts WM_CLOSE to GA_ROOT after beforeunload completes. Forward
+        // one such notification to its ready child, preserving the other tabs.
+        for(auto& p:pages){
+            if(!p.web)continue;
+            auto host=p.web->GetHost();
+            if(!host->IsReadyToBeClosed())continue;
+            HWND child=host->GetWindowHandle();
+            if(!IsChild(win,child))continue;
+            if(child==visibleWeb){
+                visibleWeb=nullptr;
+                host->SetFocus(false);
+                SetFocus(bar);
+                ShowWindow(child,SW_HIDE);
+            }
+            SendMessageW(child,WM_CLOSE,0,0);
+            return 0;
+        }
+#endif
         if(quitting)return 0;
         quitting=true;
 #ifdef MB_CEF
