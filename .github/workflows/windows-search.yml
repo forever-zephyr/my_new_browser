@@ -27,3 +27,6 @@ jobs:
           if ((Get-FileHash browser.zip).Hash -ne '${{ matrix.hash }}') { throw 'Unexpected release bytes' }
           Expand-Archive browser.zip "$env:RUNNER_TEMP\Unpacked Browser"
           python -u tests/windows_search.py "$env:RUNNER_TEMP\Unpacked Browser\$name" --legacy
+          if ($name -match '-cef-') {
+            python -u tests/windows_startup.py "$env:RUNNER_TEMP\Unpacked Browser\$name"
+          }

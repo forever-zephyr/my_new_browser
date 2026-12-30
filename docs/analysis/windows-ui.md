@@ -27,3 +27,7 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 ## 2026-12-30 16:38 UTC · 重启
 
 [desktop.3](https://github.com/forever-zephyr/my_new_browser/actions/runs/52792585645) 静态版全部通过，实际截图已显示两个中文输入提示。CEF 首次启动和退出成功，第二次启动在访问本地首页前超时，未看到主窗口或网络请求，CEF 日志停在初始化，未见 fatal。空扩展清单并未消除问题。下次在主进程初始化 CEF 前启动系统绘图库并延后释放，记录初始化阶段。在独立的目录继续运行搜索和扩展检查，任何一项失败仍阻止发布。
+
+## 2026-12-30 16:44 UTC · 初始化与扩展分离取证
+
+[desktop.4](https://github.com/forever-zephyr/my_new_browser/actions/runs/52793609388/job/163413173757) 的阅读版、CEF 的两次 V8 页面、标签切换和书签均通过。screen-cef 的 new-tab.png 中可见中文提示、拼图按钮与三个入口。临时扩展首次启用后收到 /extension-ready，停用后收到 /plain。搜索测试启动和更改清单后启动均停在 init 与 initialized 之间，尚未创建 Win32 首页。调整图形会话时序未完全解决启动问题。新增 tests/windows_startup.py，对旧 ZIP 重复十次启动进程，验证是否为这次界面引入的问题。计时包括读取已存在的测试配置，失败时输出本地合成测试的进程阶段和线程等待状态。
