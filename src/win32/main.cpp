@@ -27,7 +27,7 @@ struct Tab {
     string url,title;
 #ifdef MB_CEF
     CefRefPtr<CefBrowser> web;
-    bool pending=false;
+    bool pending=false,accepted=false;
 #else
     std::vector<string> history,future;
     Page page;
@@ -143,6 +143,11 @@ public:
             b->GetHost()->SetZoomLevel(std::log(config.zoom/100.0)/std::log(1.2));
             note("HTTP "+std::to_string(code)+"   ·   Chromium");
         }
+    }
+    bool DoClose(CefRefPtr<CefBrowser>) override{
+        // Returning false lets Alloy commit the close and post WM_CLOSE.
+        if(auto* p=findTab(id))p->accepted=true;
+        return false;
     }
     void OnBeforeClose(CefRefPtr<CefBrowser> b) override{
         auto* p=findTab(id);
@@ -469,9 +474,9 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         // CEF posts WM_CLOSE to GA_ROOT after beforeunload completes. Forward
         // one such notification to its ready child, preserving the other tabs.
         for(auto& p:pages){
-            if(!p.web)continue;
+            if(!p.web||!p.accepted)continue;
+            p.accepted=false;
             auto host=p.web->GetHost();
-            if(!host->IsReadyToBeClosed())continue;
             HWND child=host->GetWindowHandle();
             if(!IsChild(win,child))continue;
             if(child==visibleWeb){
