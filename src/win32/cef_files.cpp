@@ -58,7 +58,9 @@ inline void allowRuntimeFile(const fs::path& path,PSID capability,DWORD access){
 
 void prepare(const fs::path& folder){
     SidList groups,caps;
-    if(!DeriveCapabilitySidsFromName(L"lpacChromeInstallFiles",&groups.values,&groups.size,
+    auto derive=reinterpret_cast<decltype(&DeriveCapabilitySidsFromName)>(
+        GetProcAddress(GetModuleHandleW(L"kernelbase.dll"),"DeriveCapabilitySidsFromName"));
+    if(!derive || !derive(L"lpacChromeInstallFiles",&groups.values,&groups.size,
                                      &caps.values,&caps.size) || caps.size!=1)
         throw Error("Windows could not resolve the Chromium installation capability");
     for(auto name:{L"mybrowser.exe",L"mybrowser.dll",L"libcef.dll",L"chrome_elf.dll",

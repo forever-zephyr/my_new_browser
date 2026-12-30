@@ -41,7 +41,7 @@ struct Result {
 };
 HWND win{},bar{},view{},status{},links{},tabs{},panel{},endpoint{},login{},password{};
 HFONT font{};
-HBRUSH paper=CreateSolidBrush(RGB(255,255,255));
+HBRUSH paper{};
 std::vector<Tab> pages;
 int selected=0,lastId=0,workers=0,davMode=Sync;
 bool quitting=false,syncing=false;
@@ -500,6 +500,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
 }catch(const std::exception& e){error(e.what());return 0;}
 int run(HINSTANCE instance){
     config=load(file);
+    paper=CreateSolidBrush(RGB(255,255,255));
     HDC screen=GetDC(nullptr);dpi=GetDeviceCaps(screen,LOGPIXELSX);ReleaseDC(nullptr,screen);
     auto face=[](int size,const wchar_t* family,int weight=FW_NORMAL){
         return CreateFontW(-px(size),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,family);
