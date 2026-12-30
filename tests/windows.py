@@ -69,10 +69,10 @@ def wait_for(predicate,label,timeout=35):
           ForEach-Object { $_.Value } }
     """],timeout=15)
     for log in folder.rglob("*.log"):
-        if log.name.lower() in ("debug.log", "chrome_debug.log", "cef-test.log"):
+        if log.name.lower() in ("debug.log", "chrome_debug.log", "cef-test.log", "renderer.log"):
             lines = log.read_bytes().splitlines()
             events = [line for line in lines if any(term in line.lower() for term in
-                      (b":fatal:", b":error:", b":warning:", b"crash", b"denied", b"exit_code", b"cannot access"))]
+                      (b":fatal:", b":error:", b":warning:", b"crash", b"denied", b"exit_code", b"cannot access", b"renderer error", b"launch failed"))]
             print("CEF diagnostic", log.name, len(events), "events", flush=True)
             for line in events[:45]+lines[-3:]:
                 print(ascii(line[:480]), flush=True)

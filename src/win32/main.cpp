@@ -8,6 +8,7 @@
 #include <thread>
 #ifdef MB_CEF
 #include "cef_files.hpp"
+#include <fstream>
 #include "include/cef_app.h"
 #include "include/cef_client.h"
 #include "include/cef_sandbox_win.h"
@@ -128,6 +129,14 @@ public:
     }
     bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> f,CefRefPtr<CefRequest> r,bool,bool) override{
         return f->IsMain()&&!is_url(r->GetURL().ToString());
+    }
+    void OnRenderProcessTerminated(CefRefPtr<CefBrowser>,TerminationStatus status,int code,
+                                   const CefString& message) override{
+        if(GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0){
+            std::ofstream log(root.parent_path()/L"renderer.log",std::ios::app);
+            log<<"Renderer error: "<<status<<" "<<code<<" "<<message.ToString()<<"\n";
+        }
+        if(findTab(id)==&current())note("Renderer stopped: "+message.ToString());
     }
     void OnLoadEnd(CefRefPtr<CefBrowser> b,CefRefPtr<CefFrame> f,int code) override{
         if(f->IsMain() && findTab(id)==&current()){
