@@ -27,7 +27,7 @@ struct Tab {
     string url,title;
 #ifdef MB_CEF
     CefRefPtr<CefBrowser> web;
-    bool pending=false,accepted=false;
+    bool pending=false;
 #else
     std::vector<string> history,future;
     Page page;
@@ -144,11 +144,6 @@ public:
             note("HTTP "+std::to_string(code)+"   ·   Chromium");
         }
     }
-    bool DoClose(CefRefPtr<CefBrowser>) override{
-        // Returning false lets Alloy commit the close and post WM_CLOSE.
-        if(auto* p=findTab(id))p->accepted=true;
-        return false;
-    }
     void OnBeforeClose(CefRefPtr<CefBrowser> b) override{
         auto* p=findTab(id);
         if(!p||!p->web||!p->web->IsSame(b))return;
@@ -207,7 +202,8 @@ void navigate(string url,bool remember){
     p.url=url;
     CefWindowInfo info;
     info.SetAsChild(win,CefRect(0,96,900,500));
-    info.runtime_style=CEF_RUNTIME_STYLE_ALLOY;
+    // Let the CEF Chrome runtime own and close its child windows.
+    info.runtime_style=CEF_RUNTIME_STYLE_CHROME;
     CefBrowserSettings opts;
     opts.javascript=config.javascript?STATE_ENABLED:STATE_DISABLED;
     p.pending=CefBrowserHost::CreateBrowser(info,new Client(p.id),url,opts,nullptr,nullptr);
@@ -470,25 +466,6 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(!quitting)createTab(*target);
         return 0;}
     case WM_CLOSE:
-#ifdef MB_CEF
-        // CEF posts WM_CLOSE to GA_ROOT after beforeunload completes. Forward
-        // one such notification to its ready child, preserving the other tabs.
-        for(auto& p:pages){
-            if(!p.web||!p.accepted)continue;
-            p.accepted=false;
-            auto host=p.web->GetHost();
-            HWND child=host->GetWindowHandle();
-            if(!IsChild(win,child))continue;
-            if(child==visibleWeb){
-                visibleWeb=nullptr;
-                host->SetFocus(false);
-                SetFocus(bar);
-                ShowWindow(child,SW_HIDE);
-            }
-            SendMessageW(child,WM_CLOSE,0,0);
-            return 0;
-        }
-#endif
         if(quitting)return 0;
         quitting=true;
 #ifdef MB_CEF
