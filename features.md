@@ -9,7 +9,8 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 ## Current Capabilities
 - implemented · Windows SDK 镜像打包、提取、损坏拒绝和 [Win32 回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52690231702) 已通过。
 - implemented · Windows 镜像已公开推送、匿名下载、编译并启动。
-- in progress · Android Full 独立内核与可裁剪配置，Android 固定版本通过 Docker Hub 分发。详情见 [验证记录](docs/analysis/android-full.md)。
+- implemented · Android Full 独立内核、按摘要从 Docker Hub 重打包和[无 WebView 的脚本回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52782812394)。[验收边界](docs/analysis/android-full.md)。
+- implemented · [Compact](https://github.com/forever-zephyr/my_new_browser/releases/tag/android-52757508097-1) 保留英语、简体及繁体中文界面，APK 缩小 16.7%，已通过 ARM64 容器内的设备回归。
 - implemented · src/core 与 src/linux 支持共享配置、书签、文本阅读、交互跳转、导入导出、HTTPS WebDAV。tests/integration.py 通过真实 Apache 检查不同本地目录之间的同步与冲突。
 - implemented · src/win32 的静态阅读版采用 Win32 控件、WinHTTP 和静态 CRT，测试检查依赖、标题版本号和真实页面加载。
 - implemented · Win32 CEF 版本使用独立沙箱进程及原生 C++ 窗口，已验证两次脚本请求、书签、关闭单个标签和正常退出。
@@ -34,6 +35,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-30 新增固定 Chromium 150.0.7871.323 的 Windows CEF、Android Full 与 Compact 数据镜像。独立的 Android 预发布与 Lite 共存。
 - 2026-12-30 完成 Chromium 和 CEF 源码构建，修正沙箱运行文件权限、子进程界面依赖和标签关闭，记录[验收依据](docs/analysis/engine.md)。
 - 2026-12-29 单机内核构建达到 6 小时上限。新增 Ninja 依赖图探测和按层编译流程，验收状态见[构建记录](docs/analysis/engine.md)。
 - 2026-12-29 分离源码 SDK 与应用构建，增加来源清单、SDK 往返测试和独立预发布步骤。

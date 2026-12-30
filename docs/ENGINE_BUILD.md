@@ -6,7 +6,7 @@
 
 [首份源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2) 已通过 Windows 浏览器验收。首次分层运行从启动到 SDK 上传约 11 小时 44 分钟，包含一次网络失败重跑。首次浏览器验收未通过，修复宿主后复用同一 SDK [再次验证并发布](https://github.com/forever-zephyr/my_new_browser/actions/runs/52685488002)。详细时间及失败实验见[实测记录](analysis/engine.md)。
 
-Windows 完整版包含 CEF minimal SDK 所需的运行库。Chromium 源码包含 Blink 和 V8。CEF 按上游脚本集成补丁并构建 libcef.dll、沙箱启动器和运行资源。Android 仍使用设备提供的 WebView，Linux 及 Windows 文本阅读版无 Chromium 依赖。
+Windows 完整版包含 CEF minimal SDK 所需的运行库。Chromium 源码包含 Blink 和 V8。CEF 按上游脚本集成补丁并构建 libcef.dll、沙箱启动器和运行资源。Android Lite 使用设备提供的 WebView，独立 Full 另见 [镜像与重建说明](ENGINE_IMAGES.md)，Linux 及 Windows 文本阅读版无 Chromium 依赖。
 
 应用代码、构建脚本和配置可公开查阅。自研部分目前未指定开源许可证。Chromium 与 CEF 使用上游公开源码及各自的第三方许可证。构建环境仍依赖 Windows、Visual Studio 头文件和 Windows SDK，也会获取上游工具及依赖包。不能将整套工具链视为从源码构建或完全开源。
 

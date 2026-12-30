@@ -90,3 +90,9 @@ Ubuntu x86_64 的官方 emulator 明确拒绝启动 arm64-v8a 整机镜像。标
 ## 2026-12-30 15:52 UTC · Full 已验收
 
 [Full 的 Docker 重打包和设备测试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52782812394/job/163376290897) 在原生 ARM64 Android 13 容器模拟 vendor API 202604，WebView 服务为 null，安装成功，欢迎页确认后先后收到 / 和 /v8-ready，15:41 UTC [发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/android-52757492077-1)，整个任务耗时 3 分钟。APK 489167285 字节，ZIP 198941784 字节。Compact 在同批和一次重试中均未连上独立机器的 ADB，没有运行到 APK。将 probe 与正式验证统一为 ARM64 主机，只允许对未启动的测试系统重试一次。
+
+## 2026-12-30 16:01 UTC · 两档交付复核
+
+[97ac6b4 设备预检](https://github.com/forever-zephyr/my_new_browser/actions/runs/52785451995) 和 [Compact 设备回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52785436035/job/163385126027) 通过。后者从 Docker Hub 取件，签名后由原生 ARM64 容器确认当前 WebView 为 null，处理上游 Welcome to Chrome 欢迎页，15:55:32 收到首页与 /v8-ready，两个请求均为 HTTP 200。[Compact 预发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/android-52757508097-1) APK 407465917 字节，ZIP 174659044 字节。与 Full 使用同一应用 ID、不同的临时预览证书，不能当作同签名升级。
+
+用 gh release view 对两个预发布读取 assets 的 size 和 digest，再用 gh release download 对各自 SHA256SUMS 只读核对。两个版本共八个非校验表附件的摘要全部一致。稳定版仍是 v0.2.1。以上验证没有覆盖实体手机、所有厂商内存接口、浏览速度、安全审计或独立二进制复现。Full 和 Compact 保留上游浏览器界面，均未移植 Lite 的共享业务与 WebDAV。

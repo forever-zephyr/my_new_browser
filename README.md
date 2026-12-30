@@ -1,6 +1,6 @@
 # My New Browser
 
-一个共享 C++20 配置与同步逻辑的个人浏览器。Windows 有两种原生 Win32 窗口，Android 使用系统 WebView，Linux 提供文本浏览 CLI。当前版本优先解决多端浏览、便携数据和配置迁移。
+一个共享 C++20 配置与同步逻辑的个人浏览器。Windows 有两种原生 Win32 窗口，Android 提供系统 WebView 版和独立 Chromium 预览版，Linux 提供文本浏览 CLI。当前版本优先解决多端浏览、便携数据和配置迁移。
 
 ## 源码与内核
 
@@ -29,11 +29,21 @@ Windows 完整版启动时为 Chromium 的 `lpacChromeInstallFiles` 能力设置
 
 本项目公开了自研源码，尚未为自研部分指定开源许可证。依赖原文见 licenses/，核验范围和未覆盖部分见 [第三方清单](THIRD_PARTY.md)。CEF 和静态 TLS 组件需要随版本更新。浏览敏感站点前请确认浏览器、系统和实际使用的网页内核都在维护期内。
 
-### Android 为什么只有几 MB
+### Android Lite 为什么只有几 MB
 
 APK 内含应用界面和三个架构的 C++ 共享核心，调用 Android 系统提供的 WebView。常见的 Android WebView 基于 Chromium，包含 Blink 和 V8。APK 没有重复分发独立 Chromium。实际引擎来源和版本由设备决定，可从 **菜单 → 浏览器内核** 查看当前 WebView 提供程序的包名与版本。请在系统中启用并更新 WebView。
 
 Android 需要安装 APK。文件名含 preview 表示使用本次 CI 的临时调试证书签署 Release 构建，应用调试已关闭，升级前先导出配置。若系统报告签名冲突，先确认已备份，再卸载旧版、安装新版并导入配置。正式签名包使用仓库 Actions 签名配置。
+
+### Android 自带内核预览版
+
+ARM64 设备可选择独立的 Chromium 150.0.7871.323 构建。安装包名为 org.mybrowser.full，能与 Lite 共存。Full 与 Compact 共用包名，每次 CI 预览签名可能不同，切换或升级前备份数据。请下载 mybrowser 开头的 ZIP，解压后安装里面的 APK。android-full.zip、android-compact.zip 供构建使用，不要安装其中的未签名文件。
+
+- [Full 安装包](https://github.com/forever-zephyr/my_new_browser/releases/download/android-52757492077-1/mybrowser-android-arm64-full-preview.zip) 保留完整语言资源，约 199 MB。
+- [Compact 安装包](https://github.com/forever-zephyr/my_new_browser/releases/download/android-52757508097-1/mybrowser-android-arm64-compact-preview.zip) 只保留英语、简体中文和繁体中文界面，约 175 MB。与 Full 使用相同的 libchrome.so。
+- 通过 [Docker Hub](https://hub.docker.com/r/foreverzephyr/my-new-browser-engine) 复用的内核和不同的语言配置见 [构建指南](docs/ENGINE_IMAGES.md)。同一内核支持不同语言的网页。自带内核的安全更新需要更新整个应用。
+
+独立版使用 Chromium 自带的 Android 界面与欢迎页，启动器显示 My Browser Full。它不包含 Lite 的 JNI 配置、WebDAV 和同款工具栏。下文自研 Android 界面说明只适用于 Lite。运行验证使用 ARM64 容器，模拟了厂商共享内存接口，未在实体手机上验证。
 
 ### Linux 解压示例
 
@@ -120,4 +130,4 @@ unset MB_DAV_PASSWORD
 
 ### 内核复用与 Android Full
 
-Windows 应用构建已经复用固定 SDK。可通过 [Docker Hub 内核分发](docs/ENGINE_IMAGES.md)改用按摘要拉取的同一份 SDK。Android Lite 继续使用系统 WebView。独立的 Android Full 面向 arm64-v8a，采用 Chromium 的原生 Android 界面，与 Lite 的设置和 WebDAV 分开。构建及验证进度见[专门记录](docs/analysis/android-full.md)。
+Windows 应用构建已经复用固定 SDK。已启用 [Docker Hub 内核分发](docs/ENGINE_IMAGES.md)，按摘要取回同一份 SDK。Android Lite 继续使用系统 WebView。独立的 Android Full 面向 arm64-v8a，采用 Chromium 的原生 Android 界面，与 Lite 的设置和 WebDAV 分开。构建及验证进度见[专门记录](docs/analysis/android-full.md)。

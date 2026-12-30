@@ -1,6 +1,6 @@
 # 个人轻量浏览器设计指南
 
-> **实施更新**　当前 Windows 版本改用原生 Win32，Linux 为 CLI，Android 复用系统 WebView。本文保留早期选型和性能实验设计，实际交付范围见 [README](README.md) 和 [功能清单](features.md)。
+> **实施更新**　当前 Windows 版本改用原生 Win32，Linux 为 CLI，Android Lite 复用系统 WebView，Full 和 Compact 独立携带 Chromium。本文保留早期选型和性能实验设计，实际交付范围见 [README](README.md) 和 [功能清单](features.md)。
 
 ## 当前实现和实测
 
@@ -8,7 +8,7 @@ Windows 完整版由原生宿主和独立 CEF SDK 组成。[内核构建说明](
 
 内核任务从 GN 生成的 Ninja 依赖图提取 C/C++ 编译单元。每台构建机重新同步固定源码和工具，只复用同一次运行中通过编译命令与 SHA-256 校验的对象文件。最终任务执行链接与 SDK 打包。应用任务从独立环境解压 SDK，构建并启动浏览器，核对 ENGINE.json 和实际脚本请求。
 
-Windows 在主窗口内用 GDI 绘制标签和工具栏，保留系统编辑控件用于地址输入。原生标签记录只保存标识、标题等状态。第一次导航由 CEF 异步创建网页，或由阅读版启动 WinHTTP 请求。切换已加载页面只处理前后两个网页窗口，关闭沿用 CEF 的未保存提示。Android 用同一份原生起始页展示空标签，第一次导航时才构造 WebView，切换只暂停和移除视图，关闭时才销毁。配置在更新时解析并建立书签索引。两端都没有添加新闻流、账号、预加载服务或自动丢弃后台网页的策略。
+Windows 在主窗口内用 GDI 绘制标签和工具栏，保留系统编辑控件用于地址输入。原生标签记录只保存标识、标题等状态。第一次导航由 CEF 异步创建网页，或由阅读版启动 WinHTTP 请求。切换已加载页面只处理前后两个网页窗口，关闭沿用 CEF 的未保存提示。Android Lite 用同一份原生起始页展示空标签，第一次导航时才构造 WebView，切换只暂停和移除视图，关闭时才销毁。配置在更新时解析并建立书签索引。两端都没有添加新闻流、账号、预加载服务或自动丢弃后台网页的策略。
 
 当前完整包将网页作为 Win32 子窗口嵌入，选用 CEF 的 Chrome 运行模式。由 CEF 管理页面关闭生命周期，宿主在 OnBeforeClose 释放引用。启动器将相同 DLL 加载到多个进程。界面库按 SDK 配置延迟加载，画刷在主进程创建。主进程只对预先列明的运行文件设置 Chromium 安装文件能力，不向程序目录和 data/ 递归授权。
 
@@ -486,3 +486,7 @@ my_new_browser/
 ## 内核版本与应用构建的边界
 
 Windows 的复用单位是带头文件、导入库、运行时与资源的 CEF SDK。应用仓库重新编译 Win32 宿主和共享核心。Android Lite 的 WebView 由系统提供。Android Full 采用 Chromium chrome_public_apk 目标，与本版 JNI、Java、快照和资源一起构建。完整包支持独立签名和分发，修改原生功能和编译参数时按配置重新构建。两端版本锁、Docker 传输和回滚方式见[内核镜像说明](docs/ENGINE_IMAGES.md)。
+
+同一 ARM64 原生内核共 352128904 字节。Compact 在 Chromium 的 GN 资源规则中缩减界面可选语言、AAPT 资源和语言 PAK，保留 en-US、zh-CN、zh-TW。两份安装包的原生库摘要相同。发布 APK 从 489167285 字节降至 407465917 字节，缩减约 16.7%。下载 ZIP 从 198941784 字节降至 174659044 字节，缩减约 12.2%。这组数据只能说明包体变化，网页速度和常驻内存未做对照测试。
+
+独立版本由 GitHub 托管的 ARM64 Android 容器验收，测试系统使用 memfd，并显式模拟 vendor API 202604。关闭 WebView、安装从 ZIP 取出的 APK、确认欢迎页，验证本机页面 DOM 和 JavaScript 回调。容器不代表普通手机，未验证商用服务、系统升级、跨签名升级或所有 Android 版本。详见[过程记录](docs/analysis/android-full.md)。
