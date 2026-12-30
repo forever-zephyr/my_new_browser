@@ -38,6 +38,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 [v0.3.1](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.3.1) 八项任务通过。发布附件已包含扩展管理窗口截图，12 项摘要一致。
 - 2026-12-31 新增 Windows 扩展管理窗口，已通过本地清单变更、无效版本、重新审批和移除回归。两档均通过输入法组合消息、连续双击和实际 HTTP 导航检查。
 - 2026-12-31 [v0.3.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.3.0) 八项发布任务全部通过，Windows 两档 ZIP 已上传，含[实际窗口截图](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.3.0/windows-home.png)。
 - 2026-12-31 新版 Windows 完整包通过连续启动、首页中文搜索、V8 页面、MV3 内容脚本与停用回归。阅读版通过首页、标签和真实联网检查。

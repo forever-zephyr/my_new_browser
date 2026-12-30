@@ -84,3 +84,15 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 - 搜索组合消息、20 轮双击与切换空标签、GET /test、十次启停正常。
 - 初始本地页面回报 /plain。用系统选择器选取中文带空格目录，依次拒绝 0.0、1.02、65536、1.2.3.4.5 和审批中途改变的清单。取消后无登记文件，同意后记录使用相对路径，重复选择没有产生第二条记录。
 - 重启观察 /extension-ready。停用后为 /plain。再次启用后加入 storage 权限，重启仍为 /plain，确认新增权限后变为 /extension-ready。取消移除仍有一条记录，确认后原文件保留，再次启动为 /plain。旧版 V2 记录对应 /plain。AppContainer 文件权限回归正常。本轮测试未使用商店或用户安装的扩展，测试只证明所用 API 的行为。
+
+### 18:49 UTC · v0.3.1 正式验收
+
+[八项正式任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/52815777766)以 86604d1 发布，均成功。[Windows 完整包](https://github.com/forever-zephyr/my_new_browser/actions/runs/52815777766/job/163488868385)复验上述七次扩展页面加载及十次进程启动，窗口可见时间 0.31 至 0.42 秒，已存在测试配置。两档 Windows 的搜索交互通过，Android 系统 WebView 版模拟器通过。本轮没有更换内核，也未重新发布 Android Full 和 Compact。
+
+[发布任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/52815777766/job/163491357111)逐项核对 4 个归档、12 项附件摘要。使用 gh release view v0.3.1 --json assets,isDraft,isPrerelease 和 gh release download v0.3.1 --pattern SHA256SUMS --output - 核对[正式版](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.3.1)已公开，12 项与 GitHub 元数据相符。这是同渠道一致性验证。
+
+| 附件 | 字节 | SHA-256 |
+|---|---:|---|
+| mybrowser-windows-cef-x64.zip | 237509925 | 3bac25406c5e3a5de02fd4d016091f83f6cbdae5877221d144e9fce3c1042c79 |
+| mybrowser-windows-static-x64.zip | 301934 | c4e35befefa19e1fabbbfa92a84cf03862146d69fcc256fd18d94ade72e797b7 |
+| windows-extensions.png | 16552 | ff7654a6e2dd36c93f1e9bd0e12f854f6cf835ee811c8c6db9b455a8f3da4ba9 |
