@@ -10,9 +10,9 @@ import time
 from zipfile import ZipFile
 
 from engine_build import CHROMIUM, LOCK, checkout, output, require_head, run
-from engine_graph import Graph, layers
-from engine_objects import LINUX_EDGE, LINUX_OUTPUT
-from android_payload import gn_text
+from engine_graph import Graph, layers, partition
+from engine_objects import LINUX_EDGE, LINUX_OUTPUT, build_part
+from android_payload import gn_text, export
 from engine_sdk import digest
 
 CONFIG = json.loads(Path(__file__).with_name("android-engine.json").read_text())
@@ -103,12 +103,26 @@ def generate(profile):
 
 if __name__ == "__main__":
     os.environ.update(DEPOT_TOOLS_UPDATE="0", PATH=f"{ROOT}:{DEPOT}:"+os.environ["PATH"])
-    sync()
+    part = os.environ["PART"]
+    if part == "sync":
+        sync()
+        raise SystemExit(0)
+    require_head(DEPOT, "depot_tools")
+    require_head(SRC, "chromium")
     manifest = SRC/"chrome/android/java/AndroidManifest.xml"
     old = "{% block application_label %}@string/app_name{% endblock %}"
     if manifest.read_text().count(old) != 1:
         raise ValueError("Unexpected upstream application label")
     manifest.write_text(manifest.read_text().replace(old, "My Browser Full"))
-    full = generate("full")
-    full.probe()
-    generate("compact")
+    profile = os.environ["PROFILE"]
+    if part == "graph":
+        graphs = [generate(name) for name in CONFIG["profiles"]]
+        graphs[-1].probe()
+    else:
+        graph = generate(profile)
+        graph.parts, graph.previous = partition(graph.layers, CONFIG["schedule"])
+        graph.tasks = {k:graph.group("unit"+k, v) for k,v in graph.parts.items()}
+        report("Partitions", {k:len(v) for k,v in graph.parts.items()})
+        build_part(graph, part)
+        if part == "link":
+            export(SRC, Path("engine-output"), profile)

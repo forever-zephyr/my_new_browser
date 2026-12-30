@@ -1,0 +1,110 @@
+name: Package Android Full
+on:
+  workflow_call:
+    inputs:
+      profile:
+        required: true
+        type: string
+      image:
+        type: string
+        default: ''
+      publish:
+        type: boolean
+        default: false
+    secrets:
+      KEY_JKS:
+        required: false
+      ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+      ANDROID_STORE_PASSWORD:
+        required: false
+  workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        options: [full, compact]
+        default: full
+      image:
+        description: Public Docker Hub namespace/repository@sha256:… matching the committed Android pin
+        type: string
+        required: true
+permissions:
+  contents: read
+env:
+  PROFILE: ${{ inputs.profile }}
+  IMAGE_REF: ${{ inputs.image }}
+jobs:
+  package:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - if: inputs.image == ''
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: android-engine
+          path: extracted
+      - if: inputs.image != ''
+        name: Verify Docker Hub engine against the repository pin
+        env:
+          PLATFORM: android-arm64-${{ inputs.profile }}
+          IMAGE_ACTION: pull
+        run: python3 -u ci/engine_image.py
+      - name: Align and sign the verified browser
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+          SIGNING_KEY_ALIAS: ${{ vars.ALIAS || secrets.ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash ci/android_full.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: android-browser
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+  device:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: android-browser
+          path: out
+      - uses: ./.github/actions/android-check
+        with:
+          mode: test
+  publish:
+    needs: device
+    if: inputs.publish == true && inputs.image == ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: 'android-{engine,browser}'
+          merge-multiple: true
+          path: publish
+      - name: Publish independent Android engine and tested installer
+        working-directory: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build=$(jq -er .build "android-$PROFILE.json")
+          [[ "$build" =~ ^${GITHUB_RUN_ID}-[0-9]+$ ]]
+          tag="android-$build"
+          version=$(jq -er .version "android-$PROFILE.json")
+          sha256sum android-*.json android-*.zip mybrowser-*.zip mybrowser-*.apk > SHA256SUMS
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "My Browser · Android arm64 $PROFILE · Chromium $version" \
+            --notes "Install the mybrowser APK. The android-$PROFILE.zip file is an unsigned build input. Preview certificates change per build. Upstream Chromium UI. Separate from WebView Lite and its settings. https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            android-*.json android-*.zip mybrowser-*.zip mybrowser-*.apk SHA256SUMS

@@ -19,3 +19,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 06:05 UTC · 模拟器预检
 
 [API 30 预检](https://github.com/forever-zephyr/my_new_browser/actions/runs/52691275783/job/163068424339) 的 x86_64 Google APIs 系统报告支持 arm64-v8a 转译。dumpsys webviewupdate 列出候选提供程序，包含未安装的 com.android.webview，导致 pm disable-user 返回 255。改为从已启用包列表选择，再核对实际提供程序为空。只修改一次性模拟器。
+
+## 2026-12-30 06:07 UTC · 无 WebView 状态
+
+[模拟器重试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52691726850/job/163069852430) 通过，两个实际包 com.android.chrome 和 com.google.android.webview 停用后，服务明确报告 Current WebView package is null。这只验证测试前提，未安装 Full。按固定源码的[打印开关](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/printing/buildflags/buildflags.gni)和 [WebXR 开关](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/device/vr/buildflags/buildflags.gni) 修正 compact 配置，移除未声明的 enable_basic_printing。
