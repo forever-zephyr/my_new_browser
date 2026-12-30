@@ -35,7 +35,7 @@ def exercise():
     print("Emulator ABIs", abi)
     if "arm64-v8a" not in abi:
         raise RuntimeError("Requires ARM64 support or translation")
-    providers = adb("shell", "dumpsys", "webviewupdate")
+    providers = adb("shell", "pm", "list", "packages", "-e")
     for pkg in set(re.findall(r"(?:com\.google\.android\.webview|com\.android\.(?:chrome|webview))\b", providers)):
         print(adb("shell", "pm", "disable-user", "--user", "0", pkg))
     time.sleep(3)

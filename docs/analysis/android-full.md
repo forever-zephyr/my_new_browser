@@ -15,3 +15,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 06:03 UTC · Linux 主机实测与初始化修正
 
 [8515494](https://github.com/forever-zephyr/my_new_browser/actions/runs/52689859418/job/163063788278) 同步成功，ubuntu-24.04 整理后可用 112 GiB，同步后剩 74 GiB。gn 包装器报 python3_bin_reldir.txt not found，退出 1。改为显式运行固定工具的 [ensure_bootstrap](https://chromium.googlesource.com/chromium/tools/depot_tools/+/f4fadaf6a5ba1bced9d3d9021060667b563bf583/ensure_bootstrap) 并调用由 DEPS 安装的 GN。另一个 [Windows 预览标签](https://github.com/forever-zephyr/my_new_browser/actions/runs/52690910786) 未设置镜像变量，原始 Release 路径回归通过。
+
+## 2026-12-30 06:05 UTC · 模拟器预检
+
+[API 30 预检](https://github.com/forever-zephyr/my_new_browser/actions/runs/52691275783/job/163068424339) 的 x86_64 Google APIs 系统报告支持 arm64-v8a 转译。dumpsys webviewupdate 列出候选提供程序，包含未安装的 com.android.webview，导致 pm disable-user 返回 255。改为从已启用包列表选择，再核对实际提供程序为空。只修改一次性模拟器。
