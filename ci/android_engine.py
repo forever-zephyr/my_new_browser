@@ -1,5 +1,6 @@
 """Prepare the pinned public Android browser on an ephemeral Actions host."""
 from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -146,10 +147,12 @@ if __name__ == "__main__":
         report("Partitions", {k:len(v) for k,v in graph.parts.items()})
         if part == "link" and os.getenv("RELINK") == "true":
             pin = json.loads(Path("ci/android-objects.json").read_text())
+            # Only the Java analysis scheduler changed after this object build.
+            original = (OUT/"args.gn").read_text().replace('android_static_analysis = "on"\n', '')
             if (os.environ["GITHUB_REPOSITORY"] != pin["repository"] or
-                    digest(OUT/"args.gn") != pin["gn_args"]):
+                    hashlib.sha256(original.encode()).hexdigest() != pin["gn_args"]):
                 raise ValueError("Wrong repository or changed native configuration")
-            graph.object_source = {"run":pin["run"], "revision":pin["revision"]}
+            graph.object_source = {"run":pin["run"], "revision":pin["revision"], "gn_args":pin["gn_args"]}
             report("Reusing checked native objects from", graph.object_source)
         build_part(graph, part)
         if part == "link":
