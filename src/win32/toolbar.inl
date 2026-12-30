@@ -3,11 +3,11 @@ constexpr COLORREF ink=RGB(22,44,77),accent=RGB(34,96,220),strip=RGB(222,233,249
     field=RGB(241,245,251),white=RGB(255,255,255),muted=RGB(75,96,124);
 int dpi=96,firstTab=0;
 int px(int v){return MulDiv(v,dpi,96);}
-HFONT brand{},small{},searchFont{};
+HFONT brand{},smallFont{},searchFont{};
 HWND composing{};
+bool marked=false;
 #include "art.inl"
 HWND visibleWeb{};
-bool marked=false;
 int tabWidth(int w){return std::clamp(w/std::max(1,int(pages.size())),px(120),px(232));}
 int tabSlots(int w){return std::max(1,w/tabWidth(w));}
 void box(HDC dc,RECT rc,COLORREF color,int radius=0){
@@ -53,7 +53,7 @@ void paintTabs(HWND h,HDC dc){
         else box(mem,{cell.right-px(1),px(13),cell.right,px(32)},RGB(185,198,217));
         art::icon(mem,Tabs,x+px(21),px(24),px(18),accent);
         auto title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
-        label(mem,{x+px(37),cell.top,cell.right-px(29),r.bottom},title,small,ink,DT_LEFT);
+        label(mem,{x+px(37),cell.top,cell.right-px(29),r.bottom},title,smallFont,ink,DT_LEFT);
         label(mem,{cell.right-px(29),cell.top,cell.right-px(3),r.bottom},L"×",font,ink);
     }
     BitBlt(dc,0,0,r.right,r.bottom,mem,0,0,SRCCOPY);
@@ -105,7 +105,7 @@ void paintButton(const DRAWITEMSTRUCT& d){
     if(chip){
         auto tint=id==StartHome?accent:id==Saved?RGB(166,92,13):RGB(5,126,117);
         art::icon(dc,id,px(24),cy,px(19),tint);
-        r.left=px(41);label(dc,r,value(d.hwndItem),small,ink,DT_LEFT);
+        r.left=px(41);label(dc,r,value(d.hwndItem),smallFont,ink,DT_LEFT);
     }else art::icon(dc,id,d.rcItem.right/2,cy,px(id==SearchSubmit?23:19),
                      id==SearchSubmit?white:id==Star&&marked?accent:ink);
 }

@@ -15,3 +15,7 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 [0d08267 回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52789070739) 的两档 Windows ZIP 均通过三次同步点击，提交时仍超时。进程保持响应，跨进程读取的文本仍为测试词，焦点已移出。该结果不能证明点击崩溃的直接原因。新版将中央按钮改为独立 EDIT，移除失焦改写与跨控件转焦，以 WM_GETTEXT 核验导航。
 
 上游 [CEF 应用回调](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_app.h)与 [Chromium ExtensionService](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/browser/extensions/extension_service.cc#L380) 表明可在浏览器进程初始化时指定本地解包扩展。实际运行依赖品牌、策略、CEF 构建和扩展 API，以真实页面验证为准。
+
+## 2026-12-30 16:25 UTC · 首次构建
+
+[desktop.1](https://github.com/forever-zephyr/my_new_browser/actions/runs/52790841294) 的 MSVC 报告 C2062、C2065。引入 GDI+ 所需的系统头后 small 与 RPC 宏冲突，星标状态在绘图函数之后声明。改用 smallFont 并调整定义顺序。[旧包复测](https://github.com/forever-zephyr/my_new_browser/actions/runs/52790915398) 用 WM_GETTEXT 发现跨进程 SetWindowTextW 设置的内容并没有送到 EDIT，输入改用 WM_SETTEXT。此前超时不能作为搜索提交缺陷的证据。

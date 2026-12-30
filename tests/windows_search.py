@@ -14,7 +14,6 @@ ui.GetDlgItem.restype = wt.HWND
 ui.GetDlgItem.argtypes = [wt.HWND, ctypes.c_int]
 ui.SendMessageW.argtypes = ui.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
 ui.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
-ui.SetWindowTextW.argtypes = [wt.HWND, wt.LPCWSTR]
 ui.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
 
 
@@ -52,6 +51,10 @@ def check_browser(folder, legacy):
         ui.SendMessageW(h, 0xD, len(buf), ctypes.addressof(buf))
         return buf.value
 
+    def write(h, value):
+        buf = ctypes.create_unicode_buffer(value)
+        return ui.SendMessageW(h, 0xC, 0, ctypes.addressof(buf))
+
     def click(h):
         assert h and ui.IsWindowVisible(wt.HWND(h))
         point = (10 << 16) | 25
@@ -88,8 +91,8 @@ def check_browser(folder, legacy):
             ui.SendMessageW(ui.GetDlgItem(main,129),0xf5,0,0)
             assert window() and focused(search)
         query = "浏览器 test"
-        assert ui.SetWindowTextW(edit,query)
-        assert text(edit) == query
+        assert write(edit,query)
+        assert text(edit) == query,ascii(text(edit))
         ui.PostMessageW(edit,0x100,13,1)
         ui.PostMessageW(edit,0x101,13,1)
         wait_for(lambda: text(address).startswith("https://duckduckgo.com/?q="), "Submit a UTF-8 search")
@@ -103,12 +106,12 @@ def check_browser(folder, legacy):
         wait_for(lambda: focused(edit), "Refocus search on a new tab", 5)
         if not legacy:
             assert text(search) == ""
-            assert ui.SetWindowTextW(search,"saved draft")
+            assert write(search,"saved draft")
             ui.SendMessageW(main,0x111,105,0)
             assert text(search) == ""
             ui.SendMessageW(main,0x111,106,0)
             assert text(search) == "saved draft"
-            assert ui.SetWindowTextW(search,"  http://127.0.0.1:18123/test  ")
+            assert write(search,"  http://127.0.0.1:18123/test  ")
             click(ui.GetDlgItem(main,129))
             wait_for(lambda: text(address).startswith("http://127.0.0.1:18123/test"),"Submit URL with arrow")
         ui.PostMessageW(main,0x10,0,0)

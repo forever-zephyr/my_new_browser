@@ -585,7 +585,7 @@ int run(HINSTANCE instance){
     auto face=[](int size,const wchar_t* family,int weight=FW_NORMAL){
         return CreateFontW(-px(size),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,family);
     };
-    font=face(16,L"Segoe UI");small=face(14,L"Segoe UI");
+    font=face(16,L"Segoe UI");smallFont=face(14,L"Segoe UI");
     searchFont=face(19,L"Segoe UI");brand=face(42,L"Segoe UI",FW_SEMIBOLD);
     WNDCLASSW cls{};
     cls.hInstance=instance;cls.lpfnWndProc=windowProc;cls.hbrBackground=paper;
@@ -626,7 +626,7 @@ int run(HINSTANCE instance){
     button(Manage,L"本地扩展");
 #endif
     status=widget(win,L"STATIC",0,L"",SS_LEFT,0,0,0,0);
-    SendMessageW(status,WM_SETFONT,(WPARAM)small,TRUE);
+    SendMessageW(status,WM_SETFONT,(WPARAM)smallFont,TRUE);
 #ifndef MB_CEF
     view=widget(win,L"EDIT",0,L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL|ES_AUTOVSCROLL,0,0,0,0);
     links=widget(win,L"COMBOBOX",Link,L"",CBS_DROPDOWNLIST|WS_VSCROLL,0,0,0,0);
@@ -641,7 +641,7 @@ int run(HINSTANCE instance){
     MSG msg;
     while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
 #endif
-    for(auto f:{font,searchFont,small,brand})DeleteObject(f);
+    for(auto f:{font,searchFont,smallFont,brand})DeleteObject(f);
     DeleteObject(paper);
     return 0;
 }
