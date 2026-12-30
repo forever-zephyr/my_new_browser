@@ -15,7 +15,10 @@ foreach ($file in @('mybrowser.exe','mybrowser.dll','libcef.dll','chrome_elf.dll
     $expected = if ($file -match '\.(dll|exe)$') { 0x1200a9 } else { 0x120089 }
     if ([int]$rules[0].FileSystemRights -ne $expected) { throw "Unexpected rights on $file" }
 }
-foreach ($file in @('.','data','data/settings.json','data/chromium','ENGINE.json')) {
+$directory = @(Get-InstallRights '.')
+if ($directory.Count -ne 1 -or $directory[0].InheritanceFlags -ne 'None' -or
+    [int]$directory[0].FileSystemRights -ne 0x1200a9) { throw "Unexpected directory ACL" }
+foreach ($file in @('data','data/settings.json','data/chromium','ENGINE.json')) {
     if (Get-InstallRights $file) { throw "Unexpected install permission on $file" }
 }
 Write-Host 'Verified AppContainer program access and separation from portable profile'

@@ -63,6 +63,11 @@ def wait_for(predicate,label,timeout=35):
         if predicate():return
         time.sleep(.2)
     startup_dialogs()
+    subprocess.run(["powershell.exe","-NoProfile","-Command",r"""
+      Get-CimInstance Win32_Process -Filter "Name='mybrowser.exe'" |
+        ForEach-Object { [regex]::Matches($_.CommandLine,'--(type|utility-sub-type|service-sandbox-type)=[^ ]+') |
+          ForEach-Object { $_.Value } }
+    """],timeout=15)
     for log in folder.rglob("*.log"):
         if log.name.lower() in ("debug.log", "chrome_debug.log", "cef-test.log"):
             lines = log.read_bytes().splitlines()

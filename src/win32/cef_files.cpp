@@ -18,15 +18,16 @@ struct SidList {
     }
 };
 
-inline void allowRuntimeFile(const fs::path& path,PSID capability,DWORD access){
+inline void allowRuntimeFile(const fs::path& path,PSID capability,DWORD access,bool directory=false){
     HANDLE raw=CreateFileW(path.c_str(),READ_CONTROL|WRITE_DAC|FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,
-        FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+        FILE_FLAG_OPEN_REPARSE_POINT|(directory?FILE_FLAG_BACKUP_SEMANTICS:0),nullptr);
     if(raw==INVALID_HANDLE_VALUE)throw Error("Cannot set sandbox permissions on "+path.filename().string());
     std::unique_ptr<void,decltype(&CloseHandle)> file(raw,CloseHandle);
     BY_HANDLE_FILE_INFORMATION info{};
-    if(!GetFileInformationByHandle(raw,&info) || info.nNumberOfLinks!=1 ||
-       (info.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY)))
+    if(!GetFileInformationByHandle(raw,&info) || (!directory && info.nNumberOfLinks!=1) ||
+       (info.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT) ||
+       bool(info.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)!=directory)
         throw Error("Expected an ordinary unpacked browser file");
     PACL current=nullptr;
     PSECURITY_DESCRIPTOR descriptor=nullptr;
@@ -61,6 +62,8 @@ void prepare(const fs::path& folder){
     if(!DeriveCapabilitySidsFromName(L"lpacChromeInstallFiles",&groups.values,&groups.size,
                                      &caps.values,&caps.size) || caps.size!=1)
         throw Error("Windows could not resolve the Chromium installation capability");
+    // Permit the loader to resolve its own directory without inheritance.
+    allowRuntimeFile(folder,caps.values[0],FILE_GENERIC_READ|FILE_GENERIC_EXECUTE,true);
     for(auto name:{L"mybrowser.exe",L"mybrowser.dll",L"libcef.dll",L"chrome_elf.dll",
                    L"libEGL.dll",L"libGLESv2.dll",L"vk_swiftshader.dll",L"vulkan-1.dll"})
         allowRuntimeFile(folder/name,caps.values[0],FILE_GENERIC_READ|FILE_GENERIC_EXECUTE);
