@@ -30,3 +30,13 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 
 [Docker Hub 发布](https://github.com/forever-zephyr/my_new_browser/actions/runs/52692716470) 3 个任务成功，4 分 30 秒。新机器于 06:13:09 匿名拉取，06:13:20 核验 SDK 成功，Windows 独立编译及启动通过。设置 WINDOWS_ENGINE_IMAGE 变量为下文公开清单摘要。未公开任何认证配置。
 公开镜像引用 `foreverzephyr/my-new-browser-engine@sha256:344cf3a5fe8ba09bcc969289f1229a8bea9a17e0378b5658281cf9070dec11bc`。
+
+## 2026-12-30 07:43 UTC · 正式运行记录
+
+- [Windows 常规通道](https://github.com/forever-zephyr/my_new_browser/actions/runs/52693696564) 使用 Docker Hub 摘要。第一次独立标签验收在首次导航 35 秒后仍没有请求，进程未退出，调试日志未出现错误，原因未确定。同一标签仅重跑失败任务，06:39:24、06:39:39 两次收到 /v8-ready，随后确认书签、标签和权限隔离。未改动测试阈值。
+- [两档依赖图](https://github.com/forever-zephyr/my_new_browser/actions/runs/52693733510/job/163076439479) 通过。full 的 args.gn SHA-256 为 826ab646ea8e92e250c64b45ee5fdeae111c1bf895a949f86e141efcbe63e54e，compact 为 77e499063739ea43973191360b3b6ceae67d213c51ed47809a535e8ab86a48fd。compact 44647 个对象，比 full 少 261。此前 [同时关闭 Cardboard 等运行时的实验](https://github.com/forever-zephyr/my_new_browser/actions/runs/52692350703/job/163071877756) 也通过图检查，44529 个对象，未链接或验证运行。不从对象数推算体积。
+- 3bf0818，gh workflow run android-full.yml --ref main -f mode=build -f profile=full 于 06:19 启动 [Full](https://github.com/forever-zephyr/my_new_browser/actions/runs/52693721039)，06:41 用 profile=compact 启动 [Compact](https://github.com/forever-zephyr/my_new_browser/actions/runs/52696694288)。07:14 [Full 第二阶段](https://github.com/forever-zephyr/my_new_browser/actions/runs/52693721039/job/163086150582) 核验三份各 2467 个对象，再导出 3638 个。07:43 前七组均通过，进入最大层。
+
+## 2026-12-30 08:36 UTC · Compact 编译中断与修正
+
+[原 compact 的 d5](https://github.com/forever-zephyr/my_new_browser/actions/runs/52696694288/job/163121146029) 在 chrome/browser/about_flags.cc:11139 引用 printing::features::kAlignPdfDefaultPrintSettingsWithHTML 失败，退出 1。已停止该次剩余编译。依赖图验证不足以证明可完整构建。恢复打印，保留关闭 ARCore、OpenXR。按固定源码 [Android 资源规则](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/android/BUILD.gn#L1914) 和 chrome_public_apk_tmpl.gni 同时限制界面语言列表、PAK 与 Android 资源，要求归档中的实际语言文件匹配。

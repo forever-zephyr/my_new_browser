@@ -31,7 +31,7 @@ sha256sum ./engine/*.zip
 
 ## Android Full 从源码到签名
 
-[Android Chromium Full](../.github/workflows/android-full.yml) 中的 graph 在免费标准 Ubuntu 机器生成两种 GN 图，emulator 只验证一次性测试环境，build 按 profile 选择一档执行 20 个编译分组、链接和独立验收。固定参数位于 [android-engine.json](../ci/android-engine.json)，full 保留上游模块，compact 关闭打印、ARCore 和 OpenXR，保留 Cardboard 和 VR 基础模块。改变配置时先验证 GN 识别参数，再重建和测量体积。精简不关闭多进程、证书检查或沙箱。
+[Android Chromium Full](../.github/workflows/android-full.yml) 中的 graph 在免费标准 Ubuntu 机器生成两种 GN 图，emulator 只验证一次性测试环境，build 按 profile 选择一档执行 20 个编译分组、链接和独立验收。固定参数位于 [android-engine.json](../ci/android-engine.json)，full 保留上游模块，compact 关闭 ARCore 和 OpenXR，保留打印、Cardboard 和 VR 基础模块。locales.compact 限定界面资源为 en-US、zh-CN 和 zh-TW，对浏览网站的语言不作限制。改变配置时先验证 GN 识别参数，再重建和测量体积。精简不关闭多进程、证书检查或沙箱。
 
 [Package Android Full](../.github/workflows/android-deliver.yml) 在独立机器核对源码运行编号或 Docker 镜像摘要、归档清单和 native 库，再进行 16 KiB 对齐、签名、安装和脚本验证。Docker 模式需指定已有公开镜像的摘要和匹配的 profile。签名凭据只用于签名步骤，未配置正式凭据时使用一次性预览证书。构建产物区分供 CI 复用的 android-*.zip 和供用户安装的 mybrowser-*.apk、mybrowser-*.zip。仅源码构建通过模拟器后，才由具备发布权限的独立任务创建预发布。
 

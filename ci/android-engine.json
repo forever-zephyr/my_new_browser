@@ -15,10 +15,10 @@
     "chrome_pgo_phase": 0,
     "enable_pseudolocales": false
   },
+  "locales": {"full": [], "compact": ["en-US", "zh-CN", "zh-TW"]},
   "profiles": {
     "full": {},
     "compact": {
-      "enable_printing": false,
       "enable_arcore": false,
       "enable_openxr": false
     }

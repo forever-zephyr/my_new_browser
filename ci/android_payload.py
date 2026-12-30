@@ -23,6 +23,7 @@ def gn_text(profile):
 
 def verify_pin(meta, profile):
     if (meta["repository"] != os.environ["GITHUB_REPOSITORY"] or
+            meta.get("locales", []) != SETTINGS["locales"][profile] or
             meta["profile"] != profile or meta["target"] != SETTINGS["target"] or
             meta["chromium"] != LOCK["chromium"] or meta["depot_tools"] != LOCK["depot_tools"] or
             meta["version"] != LOCK["chromium_version"] or meta["gn"] != parameters(profile)):
@@ -70,6 +71,14 @@ def check_archive(archive, meta, dest=None):
         if not z.read("LICENSE") or z.read("args.gn").decode() != gn_text(meta["profile"]):
             raise ValueError("Missing license or changed GN settings")
         apk = Path(z.extract("unsigned.apk", tmp))
+        if meta.get("locales"):
+            with ZipFile(apk) as browser:
+                packs = [Path(p).name for p in browser.namelist()
+                         if "/locales/" in p or "/stored-locales/" in p]
+                locales = {p.split(".")[0].split("_")[0] for p in packs if p.endswith(".pak")}
+                if locales != set(meta["locales"]):
+                    raise ValueError(f"Incorrect locale assets: {sorted(locales)} {packs[:5]}")
+                print("Verified locale assets", sorted(locales))
         if native_hash(apk) != meta["native_sha256"]:
             raise ValueError("Native engine mismatch")
         if dest:
@@ -98,7 +107,7 @@ def export(src, out, profile):
             z.write(apk, "unsigned.apk")
             z.write(src/"LICENSE", "LICENSE")
             z.write(src/"out/Full/args.gn", "args.gn")
-    meta = dict(profile=profile, target=SETTINGS["target"], gn=parameters(profile),
+    meta = dict(profile=profile, locales=SETTINGS["locales"][profile], target=SETTINGS["target"], gn=parameters(profile),
                 chromium=LOCK["chromium"], version=LOCK["chromium_version"],
                 depot_tools=LOCK["depot_tools"], repository=os.environ["GITHUB_REPOSITORY"],
                 commit=os.environ["GITHUB_SHA"], sha256=digest(path), native_sha256=sha,

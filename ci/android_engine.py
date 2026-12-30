@@ -75,7 +75,28 @@ class AndroidGraph(Graph):
         self.parts = {}
 
 
+def select_locales(profile):
+    """Select packaged UI strings, Android resources and actual PAK files together."""
+    selected = CONFIG["locales"][profile]
+    if not selected:
+        return
+    encoded = json.dumps(selected)
+    for filename, expressions in {
+        "BUILD.gn": ["ui_locales = platform_pak_locales", "foreach(_locale, platform_pak_locales)"],
+        "chrome_public_apk_tmpl.gni": ["aapt_locale_allowlist = platform_pak_locales"]
+    }.items():
+        path = SRC/"chrome/android"/filename
+        text = path.read_text()
+        for expr in expressions:
+            if text.count(expr) != 1:
+                raise ValueError("Unexpected upstream locale rule: "+expr)
+            text = text.replace(expr, expr.replace("platform_pak_locales", encoded))
+        path.write_text(text)
+    report("Selected UI locales", selected)
+
+
 def generate(profile):
+    select_locales(profile)
     OUT.mkdir(exist_ok=True, parents=True)
     (OUT/"args.gn").write_text(gn_text(profile))
     run(SRC/"buildtools/linux64/gn", "gen", "out/Full", "--fail-on-unused-args", cwd=SRC)
