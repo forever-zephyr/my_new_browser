@@ -1,0 +1,2 @@
+# Preserve the release receipt byte for byte, including its Windows line endings.
+ci/source-sdk.json -text

@@ -6,7 +6,7 @@
 
 [共享 C++](src/core/) · [Windows](src/win32/) · [Android](android/) · [Linux](src/linux/) · [构建脚本](ci/) 均在本公开仓库。自研部分暂未指定开源许可证，第三方许可保持不变。
 
-[内核源码构建指南](docs/ENGINE_BUILD.md)列出固定的 Chromium、CEF 和 depot_tools 提交、免费 GitHub Actions 任务和验收条件。v0.2.0 的 Windows 完整版使用上游 CEF 发行包。后续 Windows 完整包通过 ENGINE.json 标识内核来源。源码构建的实测进度见[构建记录](docs/analysis/engine.md)，仅通过源码同步或单个对象测试的运行不会发布内核。
+Windows 完整版使用本项目从源码构建的 **Chromium 150.0.7871.323 和 CEF 150.0.26**。只需下载浏览器 ZIP，SDK 供开发者使用。v0.2.0 使用过上游预编译包。[内核构建指南](docs/ENGINE_BUILD.md) · [实测记录](docs/analysis/engine.md) · [SDK 及校验表](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)
 
 ## 下载与启动
 
@@ -14,16 +14,18 @@
 
 | 压缩包 | 解压后如何使用 | 网页能力 |
 |---|---|---|
-| [Windows x64 完整版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-cef-x64.zip) | 在可写目录双击 mybrowser.exe，保留同目录的 DLL、资源和 locales | 自带 Chromium、Blink、V8 和 CEF 沙箱 |
+| [Windows x64 完整版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-cef-x64.zip) | 解压到本人可写的 NTFS 目录，保留 DLL、资源和 locales，双击 mybrowser.exe | 自带 Chromium、Blink、V8 和 CEF 沙箱 |
 | [Windows x64 静态阅读版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-static-x64.zip) | 双击 mybrowser.exe，只依赖 Windows 系统 DLL | 文本和链接，不执行脚本 |
 | [Linux x64 CLI](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-linux-x64.tar.gz) | 用 tar 解压，进入目录后执行 ./mybrowser -i https://example.org/ | 文本和链接，含静态与常规两个构建 |
 | [Android 通用版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-android-webview-universal.zip) | 在 Android 8+ 设备上解压后点按 APK 安装，支持 arm64-v8a、armeabi-v7a、x86_64 | 系统 WebView 提供完整网页渲染 |
 
 Release 还保留单独的 EXE、Linux 可执行文件与 APK。SHA256SUMS 可用于校验下载文件。macOS 目前只预留接口。
 
+Windows 完整版启动时为 Chromium 的 `lpacChromeInstallFiles` 能力设置文件权限。仅对指定的 EXE 和 DLL 授予读取、执行权限，对指定的运行资源授予读取权限。权限随这些文件保留，程序不向目录、书签或配置授予该权限。请使用新目录完整解压，避免硬链接、符号链接或操作系统保护的目录。更新时只迁移自己的 `data/`。
+
 ### 如何核对下载包
 
-先比对 Release 上的 SHA256SUMS。Windows 可使用 PowerShell 的 `Get-FileHash .\mybrowser-windows-cef-x64.zip -Algorithm SHA256`，Linux 可使用 `sha256sum mybrowser-linux-x64.tar.gz`。每个归档的 BUILDINFO.json 记录来源仓库、提交、工作流运行编号和包内其余文件的 SHA-256。发布任务会逐项复核。摘要验证的是文件一致性，不能证明代码安全或独立证明作者身份。
+先比对 Release 上的 SHA256SUMS。Windows 可使用 PowerShell 的 `Get-FileHash .\mybrowser-windows-cef-x64.zip -Algorithm SHA256`，Linux 可使用 `sha256sum mybrowser-linux-x64.tar.gz`。每个归档的 BUILDINFO.json 记录来源仓库、提交、工作流运行编号和包内其余文件的 SHA-256。发布任务会逐项复核。Windows 完整版的 ENGINE.json 中应有 `origin: source-build`，其中的 sha256 对应[项目 SDK](ci/source-sdk.json)，浏览器 ZIP 的摘要见该版 SHA256SUMS。摘要验证的是文件一致性，不能证明代码安全或独立证明作者身份。
 
 本项目公开了自研源码，尚未为自研部分指定开源许可证。依赖原文见 licenses/，核验范围和未覆盖部分见 [第三方清单](THIRD_PARTY.md)。CEF 和静态 TLS 组件需要随版本更新。浏览敏感站点前请确认浏览器、系统和实际使用的网页内核都在维护期内。
 

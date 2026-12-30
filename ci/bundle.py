@@ -45,7 +45,9 @@ mybrowser-glibc 是可选常规版，适用于带 libcurl 的 Ubuntu 24.04 兼�
             if target == "cef" else "静态阅读版，适合阅读 HTML 文本和链接，不执行网页脚本。")
     if target == "cef":
         engine = json.loads((root/"ENGINE.json").read_text(encoding="utf-8"))
-        mode += " 本项目源码构建的内核。" if engine["origin"] == "source-build" else " 使用上游预编译内核。"
+        if engine["origin"] != "source-build":
+            raise ValueError("Expected the verified source SDK")
+        mode += " 内核由本项目从源码构建。请解压至自己可写的 NTFS 目录。启动时为 Chromium 沙箱设置程序文件访问权限，配置目录不参与授权。"
     return f"""Windows x64
 完整解压到可写目录，双击 mybrowser.exe。无需安装。
 {mode}

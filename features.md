@@ -18,7 +18,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · 无已有配置时使用本地起始页。各端 BUILDINFO.json 记录来源和文件摘要，由 tests/bundles.py 核对。v0.2.0 发布任务已验证四个归档。
 
 - implemented · [内核预检](docs/ENGINE_BUILD.md)核对 CEF 与 depot_tools 源码、Chromium 标签、GN 参数和 Windows 运行环境。仅使用标准 GitHub 托管机器。
-- in progress · engine.yml 负责 Windows x64 内核源码编译、SDK 校验、跨任务浏览器启动及独立预发布。完整验收要求实际编译和浏览器测试都通过。资源受单次任务时长、磁盘和内存限制。
+- implemented · Windows x64 自编译 [Chromium + CEF SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2) 已通过独立浏览器验收。22 个编译分组和独立链接任务使用标准公开 runner。普通应用发布只消费 ci/source-sdk.json 固定的 SDK。
 
 ## Planned Features
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
@@ -31,6 +31,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-30 完成 Chromium 和 CEF 源码构建，修正沙箱运行文件权限、子进程界面依赖和标签关闭，记录[验收依据](docs/analysis/engine.md)。
 - 2026-12-29 单机内核构建达到 6 小时上限。新增 Ninja 依赖图探测和按层编译流程，验收状态见[构建记录](docs/analysis/engine.md)。
 - 2026-12-29 分离源码 SDK 与应用构建，增加来源清单、SDK 往返测试和独立预发布步骤。
 - 2026-12-29 重做桌面与移动端标签，记录 Windows 受控对照数据，固定 CI 直接依赖并收紧 Android 预览构建。

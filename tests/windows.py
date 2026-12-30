@@ -31,11 +31,7 @@ if cef:
     pin = Path("ci/source-sdk.json")
     if os.environ.get("ENGINE_INPUT"):
         pin = Path(os.environ["ENGINE_INPUT"])/"source-sdk.json"
-    if pin.exists():
-        assert origin == {"origin": "source-build", **json.loads(pin.read_text())}
-    else:
-        assert origin["origin"] == "upstream-prebuilt"
-        assert origin["sha256"] == json.loads(Path("ci/engine.json").read_text())["upstream_sha256"]
+    assert origin == {"origin": "source-build", **json.loads(pin.read_text())}
     print("Packaged engine:",origin["origin"],origin["sha256"],flush=True)
 
 def startup_dialogs():
@@ -124,6 +120,9 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
         def count():return ui.SendMessageW(tabs,0x1304,0,0)
         assert count()==1
         time.sleep(2)
+        if cef:
+            subprocess.run(["powershell.exe","-NoProfile","-File","tests/window_capture.ps1",str(h)],check=True)
+            (Path(os.environ["RUNNER_TEMP"])/"new-tab.png").replace(Path(os.environ["RUNNER_TEMP"])/"loaded-page.png")
         start=sample()
         for n in range(2,10):
             ui.SendMessageW(ui.GetDlgItem(h,105),0xf5,0,0)

@@ -1,0 +1,15 @@
+{
+  "inputs": {
+    "cef": "34573699afcaa0ef039de4fcd52ae1eff62fdd75",
+    "cef_version": "150.0.26",
+    "chromium": "f9bafaff6cd140ac12949071a417ed464f9808c5",
+    "chromium_version": "150.0.7871.323",
+    "depot_tools": "f4fadaf6a5ba1bced9d3d9021060667b563bf583",
+    "gn": "is_component_build=false symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 chrome_pgo_phase=0",
+    "upstream_sha256": "c9a56b734303c9958177cb2d64a8cfca3995e19a28cbcfabe586a2d9e69e5ac9"
+  },
+  "repository": "forever-zephyr/my_new_browser",
+  "commit": "aca4480ebe6fdd0fdbf64e1ed44154aaf5f93cae",
+  "sha256": "e3e195a3becd797c22c78ce742641976648d8240857f99e4500b66f70a220a62",
+  "build": "52562253571-2"
+}

@@ -54,7 +54,9 @@ jobs:
         if: always()
         with:
           name: screen-${{ matrix.flavor }}
-          path: ${{ runner.temp }}/new-tab.png
+          path: |
+            ${{ runner.temp }}/new-tab.png
+            ${{ runner.temp }}/loaded-page.png
   android:
     if: "!contains(github.ref_name, '-desktop.') && !contains(github.ref_name, '-cef.')"
     runs-on: ubuntu-24.04

@@ -1,6 +1,6 @@
 # 第三方代码与部署清单
 
-复核日期 2026-12-29。范围为直接链接的运行库、公开源码和许可证、发布脚本选择的文件及依赖检查。GitHub 星数为查阅时的近似值，用于判断社区规模，不代表安全审计结果。没有引入 WebView2、收费控件、广告 SDK、分析 SDK 或闭源同步 SDK。
+复核日期 2026-12-30。范围为直接链接的运行库、公开源码和许可证、发布脚本选择的文件及依赖检查。GitHub 星数为查阅时的近似值，用于判断社区规模，不代表安全审计结果。没有引入 WebView2、收费控件、广告 SDK、分析 SDK 或闭源同步 SDK。
 
 | 依赖 | 约星数 | 来源及许可 | 使用边界 |
 |---|---:|---|---|
@@ -21,10 +21,12 @@
 - 构建工具链、操作系统、系统 WebView 发行物及驱动不在应用第三方开源库清单内。Windows 和 Android 平台服务不能宣称全部开源。v0.2.0 的 CEF 使用上游预编译发行包，未逐行审计 Chromium 全部间接依赖，也未从源码复现二进制文件。
 - 发行时同时保存随附的许可证文件。更新依赖需复核来源、许可、哈希及 CI 回归，尤其需及时升级 CEF 和静态链接的 TLS 组件。
 
+- 当前 Windows 完整版沿用 Chromium 与 CEF 各自许可。构建中使用上游工具、Windows SDK 和 Visual Studio。已验证自编译 SDK 可以启动并执行脚本，未证明与第三方发行物逐位相同。详情见[构建记录](docs/analysis/engine.md)。
+
 ## 发布核验范围
 
 - 自研源码公开可读，尚未指定开源许可证。第三方许可只涵盖各自的组件。Windows 的 MSVC 静态运行库、Windows 系统 DLL 与设备上的 WebView 发行物均不能据此认定为全开源。
-- CI 的直接 Actions 引用使用完整提交号。ci/deps.py 固定 JSON 头文件和许可文件的 SHA-256。ci/cef.py 通过 ci/engine.json 固定上游下载包的 SHA-256，项目内核则校验 source-sdk.json 指定的摘要。新增摘要取自[基线构建](https://github.com/forever-zephyr/my_new_browser/actions/runs/52464344918)，用于识别后续内容变化，并未独立验证预编译包的源码对应关系。
+- CI 的直接 Actions 引用使用完整提交号。ci/deps.py 固定 JSON 头文件和许可文件的 SHA-256。ci/cef.py 仅使用[本项目源码构建的 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)，校验 ci/source-sdk.json 的摘要和版本。上游预编译包的历史摘要取自[基线构建](https://github.com/forever-zephyr/my_new_browser/actions/runs/52464344918)，用于识别后续内容变化，并未独立验证预编译包的源码对应关系。
 - Android 校验 APK 签名、三个 ABI 的 libbrowser.so、仅声明 INTERNET 权限以及不可调试标志。preview 仍使用一次性调试证书，不能作为跨版本身份凭据。允许用户主动浏览普通 HTTP 地址，HTTP 内容可能被篡改，敏感访问应使用 HTTPS。配置同步只接受 HTTPS。
 - BUILDINFO.json 列出归档内除清单自身外的文件摘要，SHA256SUMS 覆盖发布附件（校验表自身除外）。清单没有独立签名，不能抵御发布渠道本身遭到篡改，也不是完整的传递依赖清单。
 - 尚未实现逐位可复现构建，未固定 CI 主机镜像的每一个包、Gradle 的所有传递依赖或设备系统版本。当前验证包含功能测试和发布校验，未进行全面的独立安全审计。

@@ -4,7 +4,9 @@
 
 ## 范围
 
-Windows 完整版的目标是生成 CEF minimal SDK 和使用该 SDK 构建的可解压浏览器。Chromium 源码包含 Blink 和 V8。CEF 按上游脚本集成补丁并构建 libcef.dll、沙箱启动器和运行资源。Android 仍使用设备提供的 WebView，Linux 及 Windows 文本阅读版无 Chromium 依赖。
+[首份源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2) 已通过 Windows 浏览器验收。首次分层运行从启动到 SDK 上传约 11 小时 44 分钟，包含一次网络失败重跑。首次浏览器验收未通过，修复宿主后复用同一 SDK [再次验证并发布](https://github.com/forever-zephyr/my_new_browser/actions/runs/52685488002)。详细时间及失败实验见[实测记录](analysis/engine.md)。
+
+Windows 完整版包含 CEF minimal SDK 所需的运行库。Chromium 源码包含 Blink 和 V8。CEF 按上游脚本集成补丁并构建 libcef.dll、沙箱启动器和运行资源。Android 仍使用设备提供的 WebView，Linux 及 Windows 文本阅读版无 Chromium 依赖。
 
 应用代码、构建脚本和配置可公开查阅。自研部分目前未指定开源许可证。Chromium 与 CEF 使用上游公开源码及各自的第三方许可证。构建环境仍依赖 Windows、Visual Studio 头文件和 Windows SDK，也会获取上游工具及依赖包。不能将整套工具链视为从源码构建或完全开源。
 
@@ -18,7 +20,7 @@ Windows 完整版的目标是生成 CEF minimal SDK 和使用该 SDK 构建的�
 | [Chromium](https://chromium.googlesource.com/chromium/src/+/f9bafaff6cd140ac12949071a417ed464f9808c5) | 150.0.7871.323 · f9bafaff6cd140ac12949071a417ed464f9808c5 |
 | [depot_tools](https://chromium.googlesource.com/chromium/tools/depot_tools/+/f4fadaf6a5ba1bced9d3d9021060667b563bf583) | f4fadaf6a5ba1bced9d3d9021060667b563bf583 |
 
-使用 CEF 自带的 automate-git.py 和 GN 配置，仅生成 Release_GN_x64。去掉调试构建和符号，使用非组件构建，关闭需要额外配置文件的 PGO 阶段。未关闭沙箱、V8 或 GPU。以上设置偏向控制构建成本，未测定相对上游发行包的网页性能。
+使用 CEF 自带的 automate-git.py 和 GN 配置，仅生成 Release_GN_x64。不构建 Debug 版本，不分发独立调试符号，使用非组件构建，关闭需要额外配置文件的 PGO 阶段。未关闭沙箱、V8 或 GPU。以上设置偏向控制构建成本，未测定相对上游发行包的网页性能。
 
 ## 触发与验收
 
@@ -46,6 +48,6 @@ Windows 完整版的目标是生成 CEF minimal SDK 和使用该 SDK 构建的�
 
 应用每次发布不需要重新编译 Chromium。对已验收的内核预发布，先核对 Actions 任务、输入提交、SDK 摘要及实测结果，再将同一发行页的 `source-sdk.json` 原样纳入 `ci/source-sdk.json`。该文件固定项目仓库、内核工作流提交、运行编号、源码输入和 SDK SHA-256。更换内核需要一次明确的版本变更。不要手工将上游文件改名为自编译包。
 
-- 内核工作流强制使用本次构建产物。普通应用构建存在上述固定文件时仅使用对应的内核预发布，下载或校验失败即停止。
-- 未指定项目 SDK 时，普通应用构建沿用固定 SHA-256 的上游 CEF SDK。v0.2.0 使用此方式。新构建的完整包附带 ENGINE.json，`origin` 为 `source-build` 或 `upstream-prebuilt`。
+- 内核工作流强制使用本次构建产物。普通应用构建必须提供上述固定文件且仅使用对应的内核预发布，下载或校验失败即停止。
+- v0.2.0 曾使用上游 CEF SDK。当前应用已移除上游二进制下载路径。engine.json 中的 upstream_sha256 只作为历史输入记录保留。完整包附带 ENGINE.json，`origin` 必须为 `source-build`。
 - [SDK 测试](../tests/engine.py)在临时目录检查打包往返和拒绝不匹配输入。用已有 SDK 测试运输环节不代表 Chromium 源码编译成功。

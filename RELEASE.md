@@ -1,8 +1,8 @@
 ## 本版变化
 
-Windows 增加横向标签栏、地址栏快捷键和中键关闭。Android 将地址栏、标签和菜单合到顶部。无配置时先显示本地起始页，已有配置仍按首页启动。新标签等首次导航才创建网页实例，保留已加载页面及其编辑状态。
+Windows 完整版首次使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
 
-[Windows 对照测试](https://github.com/forever-zephyr/my_new_browser/blob/main/BROWSER_ARCHITECTURE.md)中，新建 8 个空标签额外发出的首页请求从 8 次降到 0 次。收益取决于实际导航行为。
+原生 Win32 工具栏和本地新标签页保留，网页子窗口交由 CEF Chrome 运行模式管理。请解压到自己可写的 NTFS 目录。程序为 Chromium 沙箱设置指定运行文件的读取或执行权限，不向配置目录授予该权限。
 
 ## 选择一个压缩包
 
