@@ -133,14 +133,18 @@ jobs:
       - name: Report application errors from the disposable test VM
         if: failure()
         run: |
-          # Compare the failed package with Chromium's own test deployment
-          # in a new empty directory on the disposable VM. Never publish this copy.
+          # No ServerURL. Only search local reports for assertion messages.
           $diag = Join-Path $env:RUNNER_TEMP 'CEF-Diagnostic'
           if (Test-Path out/mybrowser-windows-cef-x64.zip) {
             Expand-Archive out/mybrowser-windows-cef-x64.zip $diag
             $app = Join-Path $diag 'mybrowser-windows-cef-x64'
-            icacls $app /grant '*S-1-15-2-2:(OI)(CI)(RX)'
-            python tests/windows.py $env:MB_TEST_VERSION $app cef
+            "[Config]`nAppName=MBRunnerTest`nMaxDatabaseSizeInMb=40" |
+              Set-Content -Encoding ascii "$app/crash_reporter.cfg"
+            try {
+              python tests/windows.py $env:MB_TEST_VERSION $app cef
+            } finally {
+              python tests/cef_crash.py
+            }
           }
           Get-WinEvent -ErrorAction SilentlyContinue -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-10)} |
             Where-Object { $_.Message -match 'mybrowser|libcef' } |
