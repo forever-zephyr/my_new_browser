@@ -78,3 +78,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 最初的 ARM64 模拟器探测在复用工作流权限检查时未能启动。补齐短期 Actions 归档读取权限后重新运行。随后将手动重打包的默认输入切换为 Docker Hub，移除该通道的跨任务读取权限。源码链接时仍可读取指定的对象任务。
 
 [Full](https://github.com/forever-zephyr/my_new_browser/actions/runs/52777821181/job/163359151424) 与 [Compact](https://github.com/forever-zephyr/my_new_browser/actions/runs/52777792623/job/163359003712) 均已公开上传，新 Ubuntu 主机匿名拉取并独立校验。Full 的归档 193790196 字节，从拉取至验证约 9 秒，Compact 的归档 171255957 字节，约 8 秒。完整引用见 ci/engine-images.json。Windows、Full 和 Compact 均按不可变摘要拉取。时间来自一次托管机实验，不能保证其他网络环境有相同速度。
+
+## 2026-12-30 15:29 UTC · 原生 ARM64 备选
+
+GitHub 的 macos-15 任务在多次排队后报告无法获得 runner。改在 ubuntu-24.04-arm 的独立无签名密钥任务尝试 [ReDroid](https://github.com/remote-android/redroid-doc) 的 Android 13 环境。通过 Docker Hub v2 的 redroid/redroid/tags/13.0.0-latest 查询 ARM64 摘要 2b9921f302a2bf37c2b379e84f36ce8a200e0ccda8045c75d7e6e9bf5d282906。此任务使用上游要求的容器特权，仅开放回环 ADB，检查主机类型和 CPU 架构，不挂载工作目录。

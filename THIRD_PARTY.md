@@ -34,3 +34,5 @@
 ## Android Full 与 Docker 镜像
 
 Android Full 以 ci/engine.json 锁定的 Chromium 公开源码和 depot_tools 为输入，依赖上游 DEPS 指定的 Android SDK、NDK、JDK 和第三方库。使用 [Ninja 1.13.2](https://github.com/ninja-build/ninja/releases/tag/v1.13.2) Linux 预编译工具，归档 SHA-256 见 ci/android-engine.json。工具链和传递依赖不承诺全部从源码构建。Android 发行时须保留 Chromium 许可及内置第三方说明。Docker scratch 数据镜像沿用同一份 SDK 或 Android 归档及其许可，不增加基础发行版。来源与验证范围见 [Android 构建记录](docs/analysis/android-full.md)。
+
+[ReDroid](https://github.com/remote-android/redroid-doc) 仅用于独立的 GitHub 托管 ARM64 设备测试，不随应用或内核镜像分发。tests/android_arm64.sh 固定公开 redroid/redroid 13.0.0-latest 的 ARM64 清单摘要，使用软件图形和 memfd，ADB 仅绑定回环。容器按上游要求具有测试虚拟机特权，禁止在个人机器和带有签名凭据的任务上执行，不映射主机目录。测试服务关闭后删除实例。

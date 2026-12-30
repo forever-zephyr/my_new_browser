@@ -87,17 +87,25 @@ jobs:
           compression-level: 0
   device:
     needs: package
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
     steps:
       - *checkout
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           name: android-browser
           path: out
-      - uses: ./.github/actions/android-check
+      - name: Run native ARM64 Android without a system WebView
+        env:
+          EMULATOR_CHECK: test
+        run: bash tests/android_arm64.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
         with:
-          mode: test
+          name: android-full-screen
+          path: |
+            ${{ runner.temp }}/full.png
+            ${{ runner.temp }}/full.xml
   publish:
     needs: device
     if: inputs.publish == true
