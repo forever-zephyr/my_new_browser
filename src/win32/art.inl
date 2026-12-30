@@ -94,19 +94,25 @@ void landscape(HDC dc,int width,int height){
     }
     auto shore=[&](Color color,int baseY,int depth,int reach,int seed){
         SolidBrush b(color);
-        for(int x=0;x<reach;++x){
+        std::vector<PointF> edge;
+        auto coast=[&](int x){
             float t=float(x)/reach;
-            float y=baseY+t*depth+float(5*sin(t*9)+3*sin(t*19));
-            g.FillRectangle(&b,float(x),y,1.6f,251.f-y);
-            if((x+seed)%7==0){
-                float h=(10+((x*seed)%43))*(1-t),p=float(x);
-                shape(g,color,{{p,y-h},{p-h*.18f,y-h*.35f},{p-h*.08f,y-h*.4f},
-                               {p-h*.24f,y+4},{p+h*.24f,y+4},{p+h*.08f,y-h*.4f},{p+h*.18f,y-h*.35f}});
-            }
+            return baseY+t*depth+float(6*sin(t*9)+3*sin(t*19));
+        };
+        for(int x=0;x<=reach;x+=3)edge.emplace_back(float(x),coast(x));
+        edge.emplace_back(float(reach),255.f);edge.emplace_back(0.f,255.f);
+        g.FillPolygon(&b,edge.data(),int(edge.size()));
+        for(int x=0;x<reach;x+=4+(x*seed)%9){
+            float t=float(x)/reach,p=float(x),y=coast(x)+5;
+            float h=(14+((x*x+seed*x+seed)%49))*(1-t);
+            shape(g,color,{{p,y-h},{p-h*.14f,y-h*.53f},{p-h*.07f,y-h*.57f},
+                           {p-h*.21f,y-h*.22f},{p-h*.1f,y-h*.29f},{p-h*.27f,y+2},
+                           {p+h*.27f,y+2},{p+h*.1f,y-h*.29f},{p+h*.21f,y-h*.22f},
+                           {p+h*.07f,y-h*.57f},{p+h*.14f,y-h*.53f}});
         }
     };
-    shore(Color(106,163,209),120,145,485,17);
-    shore(Color(55,117,171),161,105,307,31);
+    shore(Color(106,163,209),119,153,485,17);
+    shore(Color(55,117,171),161,112,307,31);
     g.TranslateTransform(1200.f,0.f);g.ScaleTransform(-1.f,1.f);
     shore(Color(107,169,210),117,138,378,29);
     shore(Color(47,108,160),153,115,278,11);

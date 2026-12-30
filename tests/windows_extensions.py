@@ -63,7 +63,7 @@ def check(enabled,expected,version=3,changed=False):
     except BaseException:
         log=folder/"cef-test.log"
         if log.exists():
-            lines=[line[:350] for line in log.read_bytes().splitlines() if b"extension" in line.lower()]
+            lines=[line[:350] for line in log.read_bytes().splitlines() if any(term in line.lower() for term in (b"extension", b":fatal:", b":error:"))]
             for line in lines[-25:]:
                 print(ascii(line),flush=True)
         raise

@@ -19,3 +19,7 @@ Tavily 的两组配额均返回 HTTP 432。改查固定上游公开源码。只�
 ## 2026-12-30 16:25 UTC · 首次构建
 
 [desktop.1](https://github.com/forever-zephyr/my_new_browser/actions/runs/52790841294) 的 MSVC 报告 C2062、C2065。引入 GDI+ 所需的系统头后 small 与 RPC 宏冲突，星标状态在绘图函数之后声明。改用 smallFont 并调整定义顺序。[旧包复测](https://github.com/forever-zephyr/my_new_browser/actions/runs/52790915398) 用 WM_GETTEXT 发现跨进程 SetWindowTextW 设置的内容并没有送到 EDIT，输入改用 WM_SETTEXT。此前超时不能作为搜索提交缺陷的证据。
+
+## 2026-12-30 16:31 UTC · Windows Server 2022 复测
+
+[旧版两档](https://github.com/forever-zephyr/my_new_browser/actions/runs/52791417402) 已通过点击、UTF-8 搜索与新标签焦点检查。更正前述超时结论，未在托管机复现用户点击时的退出。新版 [desktop.2](https://github.com/forever-zephyr/my_new_browser/actions/runs/52791361133) 的阅读版从 ZIP 解压后验证通过，截图 screen-static 中两个原生输入框均缺少提示，改为由输入控件绘制提示，并以多边形替换逐列绘制的山林。完整版编译成功，首次启动在 35 秒内没有观察到窗口，默认日志为空。下一轮仅在有启用项时注册 CefApp，测试环境启用本地诊断。

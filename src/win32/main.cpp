@@ -173,7 +173,8 @@ public:
 #endif
 void showPage(){
     updateBar();
-    SetWindowTextW(search,current().draft.c_str());
+    const auto draft=current().draft;
+    SetWindowTextW(search,draft.c_str());
     layout();
     auto& p=current();
 #ifdef MB_CEF
@@ -285,8 +286,13 @@ void layout(){
     int w=r.right,h=r.bottom;
     layoutTabs(w);
     for(int i=0;i<4;++i)MoveWindow(GetDlgItem(win,Back+i),px(6+i*38),px(50),px(36),px(36),TRUE);
-    MoveWindow(bar,px(177),px(58),w-px(328),px(22),TRUE);
-    MoveWindow(GetDlgItem(win,Star),w-px(145),px(53),px(30),px(30),TRUE);
+#ifdef MB_CEF
+    int inset=0;
+#else
+    int inset=px(42);
+#endif
+    MoveWindow(bar,px(177),px(58),w-px(328)+inset,px(22),TRUE);
+    MoveWindow(GetDlgItem(win,Star),w-px(145)+inset,px(53),px(30),px(30),TRUE);
     MoveWindow(GetDlgItem(win,Menu),w-px(44),px(50),px(36),px(36),TRUE);
 #ifdef MB_CEF
     MoveWindow(GetDlgItem(win,Extensions),w-px(86),px(50),px(36),px(36),TRUE);
@@ -331,8 +337,9 @@ void paintWindow(HWND h,HDC target,RECT dirty){
     bool start=!pages.empty()&&current().url.empty();
     box(dc,r,white);
     box(dc,{0,0,w,px(43)},strip);
-    if(GetFocus()==bar)box(dc,{px(158),px(47),w-px(96),px(90)},accent,18);
-    box(dc,{px(160),px(49),w-px(98),px(88)},field,16);
+    int right=w-px(GetDlgItem(h,Extensions)?98:56);
+    if(GetFocus()==bar)box(dc,{px(158),px(47),right+px(2),px(90)},accent,18);
+    box(dc,{px(160),px(49),right,px(88)},field,16);
     box(dc,{0,px(92),w,px(93)},strip);
     if(start && dirty.bottom>px(93)){
         box(dc,{0,px(93),w,height},art::sky);
@@ -447,6 +454,7 @@ void command(int id,int change){
     auto& p=current();
     if(id==Address||id==SearchBox){
         if(change==EN_SETFOCUS||change==EN_KILLFOCUS)focusBorder(id==Address?bar:search);
+        if(change==EN_CHANGE)InvalidateRect(id==Address?bar:search,nullptr,TRUE);
         if(id==SearchBox&&change==EN_CHANGE&&p.url.empty())p.draft=value(search);
         return;
     }
@@ -609,7 +617,6 @@ int run(HINSTANCE instance){
     auto input=[](int id){
         auto h=widget(win,L"EDIT",id,L"",ES_AUTOHSCROLL|WS_TABSTOP,0,0,0,0);
         SendMessageW(h,EM_SETLIMITTEXT,8192,0);
-        SendMessageW(h,EM_SETCUEBANNER,TRUE,(LPARAM)L"搜索或输入网址");
         if(!SetWindowSubclass(h,controlProc,1,0))throw Error("Cannot initialize input");
         return h;
     };
@@ -666,7 +673,10 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
         CefString(&settings.log_file)=(root.parent_path()/L"cef-test.log").wstring();
         settings.log_severity=LOGSEVERITY_VERBOSE;
     }
-    if(!CefInitialize(args,settings,new BrowserApp(extensionManager.startup(root)),sandbox))return CefGetExitCode();
+    auto folders=extensionManager.startup(root);
+    CefRefPtr<CefApp> app;
+    if(!folders.empty())app=new BrowserApp(std::move(folders));
+    if(!CefInitialize(args,settings,app,sandbox))return CefGetExitCode();
     int statusCode=run(h);
     CefShutdown();
     return statusCode;

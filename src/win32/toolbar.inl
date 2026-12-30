@@ -125,8 +125,22 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
 }
 LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
     bool input=h==bar||h==search;
-    if(input && m==WM_IME_STARTCOMPOSITION)composing=h;
-    if((m==WM_IME_ENDCOMPOSITION||m==WM_KILLFOCUS)&&composing==h)composing=nullptr;
+    // The portable launcher may not activate ComCtl32 v6 cue banners.
+    if(input && (m==WM_PAINT || m==WM_PRINTCLIENT)){
+        auto result=DefSubclassProc(h,m,w,l);
+        if(composing!=h && GetWindowTextLengthW(h)==0){
+            auto dc=w?(HDC)w:GetDC(h);
+            RECT r{};GetClientRect(h,&r);r.left+=px(4);
+            int state=SaveDC(dc);
+            label(dc,r,h==bar?L"搜索或输入网址":L"搜索网页或输入网址",h==bar?font:searchFont,
+                  RGB(93,111,138),DT_LEFT);
+            RestoreDC(dc,state);
+            if(!w)ReleaseDC(h,dc);
+        }
+        return result;
+    }
+    if(input && m==WM_IME_STARTCOMPOSITION){composing=h;InvalidateRect(h,nullptr,TRUE);}
+    if((m==WM_IME_ENDCOMPOSITION||m==WM_KILLFOCUS)&&composing==h){composing=nullptr;InvalidateRect(h,nullptr,TRUE);}
     if(m==WM_NCDESTROY)RemoveWindowSubclass(h,controlProc,1);
     if(input && composing==h)return DefSubclassProc(h,m,w,l);
     if(m==WM_KEYDOWN||m==WM_SYSKEYDOWN){
