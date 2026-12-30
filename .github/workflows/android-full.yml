@@ -1,11 +1,15 @@
 name: Android Chromium Full
 on:
   workflow_dispatch:
+    inputs:
+      emulator_only:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   graph:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: inputs.emulator_only == false && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -23,3 +27,14 @@ jobs:
         run: python3 -u ci/android_engine.py
       - if: always()
         run: df -h / /mnt
+  emulator:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android-check
+        with:
+          mode: probe

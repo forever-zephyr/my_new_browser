@@ -1,0 +1,31 @@
+name: Test Android Full on an isolated emulator
+description: Validate ARM64 translation and WebView independence
+inputs:
+  mode:
+    required: true
+    description: probe or test
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        sudo chown "$USER" /dev/kvm
+    - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+      env:
+        EMULATOR_CHECK: ${{ inputs.mode }}
+      with:
+        api-level: 30
+        arch: x86_64
+        target: google_apis
+        disk-size: 4096M
+        emulator-boot-timeout: 240
+        disable-animations: true
+        script: python3 -u tests/android_full.py
+    - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      if: always()
+      with:
+        name: android-full-screen
+        path: |
+          ${{ runner.temp }}/full.png
+          ${{ runner.temp }}/full.xml
