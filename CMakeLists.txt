@@ -31,7 +31,7 @@ if(WIN32)
     target_precompile_headers(libcef_dll_wrapper PRIVATE
         "${CEF_ROOT}/include/cef_app.h" "${CEF_ROOT}/include/cef_client.h")
     ADD_LOGICAL_TARGET("libcef_lib" "${CEF_LIB_DEBUG}" "${CEF_LIB_RELEASE}")
-    add_library(win_host OBJECT src/win32/main.cpp)
+    add_library(win_host OBJECT src/win32/main.cpp src/win32/cef_files.cpp)
     target_link_libraries(win_host PRIVATE core)
     add_library(mybrowser SHARED $<TARGET_OBJECTS:win_host>)
     target_compile_definitions(win_host PRIVATE MB_CEF)
