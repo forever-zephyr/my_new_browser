@@ -15,11 +15,12 @@ runs:
       env:
         EMULATOR_CHECK: ${{ inputs.mode }}
       with:
-        api-level: 30
+        api-level: 35
         arch: x86_64
         target: google_apis
-        disk-size: 4096M
-        emulator-boot-timeout: 240
+        disk-size: 6144M
+        ram-size: 4096M
+        emulator-boot-timeout: 360
         disable-animations: true
         script: python3 -u tests/android_full.py
     - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

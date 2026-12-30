@@ -1,4 +1,4 @@
-"""Exercise the signed APK without a WebView provider on a disposable API 30 VM."""
+"""Exercise the signed APK without a WebView provider on a disposable Android VM."""
 import http.server
 import os
 from pathlib import Path
@@ -84,6 +84,8 @@ def exercise():
                     adb("shell", "input", "tap", str((x+r)//2), str((y+b)//2))
                     break
             print("UI", labels[:10])
+            if any("keeps stopping" in label for label in labels):
+                raise RuntimeError("Browser process stopped during first launch")
             if attempt in (6, 16):
                 navigate()
         raise RuntimeError("No JavaScript callback")

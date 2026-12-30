@@ -56,3 +56,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 14:47 UTC · Compact 设备回归
 
 [52757508097 构建](https://github.com/forever-zephyr/my_new_browser/actions/runs/52757508097) 已通过重链、签名、APK 非调试和三语言检查。内核锁见 ci/android-compact.json。模拟器确认没有 WebView，adb install 返回 Success，但 am start -W 等待 60 秒超时，未收到页面请求。保留原始内核摘要重测，使用异步启动、前台 Activity 检查和 JavaScript 回调作为判定依据。
+
+## 2026-12-30 14:56 UTC · 模拟器差异
+
+[同一归档重测](https://github.com/forever-zephyr/my_new_browser/actions/runs/52773766207/job/163345255584) 发现 API 30 的 x86_64 libndk_translation.so 在解码 SIMD 指令时触发 SIGILL。进程在显示首屏前退出，未收到页面请求。改用较新 API 的 Google APIs 系统镜像，保持 ARM64 APK 和无 WebView 条件不变。此处无法据模拟器结果推断真机兼容性。
