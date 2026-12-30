@@ -6,12 +6,12 @@ on:
         description: Verify dependencies or build the Windows x64 SDK
         type: choice
         default: inspect
-        options: [inspect, graph, hosted]
+        options: [inspect, graph, hosted, recheck]
 permissions:
   contents: read
 jobs:
   first:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: inputs.mode != 'recheck' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     strategy:
       fail-fast: false
       matrix:
@@ -78,16 +78,30 @@ jobs:
           artifacts: 'objects-[abcd]*'
   source:
     needs: remaining
+    if: >-
+      !cancelled() && github.event.repository.private == false && github.ref == 'refs/heads/main'
+      && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+      && (inputs.mode == 'recheck' || (inputs.mode == 'hosted' && needs.remaining.result == 'success'))
+    permissions:
+      actions: read
+      contents: read
     runs-on: windows-2025
     timeout-minutes: 360
     steps:
       - *checkout
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        if: inputs.mode == 'recheck'
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52562253571'
+          name: source-sdk
+          path: engine-output
       - uses: ./.github/actions/engine
+        if: inputs.mode == 'hosted'
         with:
           part: link
           artifacts: 'objects-*'
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: inputs.mode == 'hosted'
         with:
           name: source-sdk
           path: engine-output/
@@ -95,11 +109,12 @@ jobs:
           compression-level: 0
   browser:
     needs: source
-    if: inputs.mode == 'hosted'
+    if: "!cancelled() && needs.source.result == 'success'"
     runs-on: windows-2022
     timeout-minutes: 35
     env:
       ENGINE_INPUT: engine-output
+      ENGINE_MODE: ${{ inputs.mode }}
       MB_TEST_VERSION: engine-${{ github.run_id }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -114,6 +129,13 @@ jobs:
           foreach ($phase in "prepare","compile","link","package","launch") {
             ./ci/windows.ps1 cef $phase
           }
+      - name: Report application errors from the disposable test VM
+        if: failure()
+        run: |
+          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-10)} |
+            Where-Object { $_.Message -match 'mybrowser|libcef' } |
+            Select-Object -First 3 -ExpandProperty Message
+          Get-Content cef/args.gn
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: source-browser
@@ -122,6 +144,7 @@ jobs:
           compression-level: 0
   publish:
     needs: browser
+    if: "!cancelled() && needs.browser.result == 'success'"
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -137,10 +160,14 @@ jobs:
         working-directory: publish
         run: |
           build=$(jq -er '.build' source-sdk.json)
-          [[ "$build" =~ ^${GITHUB_RUN_ID}-[0-9]+$ ]]
+          if [[ "${{ inputs.mode }}" == recheck ]]; then
+            [[ "$build" == 52562253571-2 ]]
+          else
+            [[ "$build" =~ ^${GITHUB_RUN_ID}-[0-9]+$ ]]
+          fi
           tag="cef-$build"
           sha256sum cef-windows-x64.zip mybrowser-windows-cef-x64.zip source-sdk.json > SHA256SUMS
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Chromium + CEF x64 · $tag" \
-            --notes "Windows x64 SDK and tested browser built from pinned sources. See source-sdk.json and https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --notes "Windows x64 SDK and tested browser built from pinned sources. SDK build https://github.com/$GITHUB_REPOSITORY/actions/runs/${build%-*} · Browser validation https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             cef-windows-x64.zip mybrowser-windows-cef-x64.zip source-sdk.json SHA256SUMS

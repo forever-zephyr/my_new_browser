@@ -42,7 +42,12 @@ def acquire(dest):
         # A failed browser job can be re-run with a successful SDK from the
         # previous attempt of this same workflow run and revision.
         run, attempt = meta["build"].split("-")
-        if (run != os.environ["GITHUB_RUN_ID"] or meta["commit"] != os.environ["GITHUB_SHA"]
+        if os.environ.get("ENGINE_MODE") == "recheck":
+            if (meta["build"] != "52562253571-2"
+                    or meta["commit"] != "aca4480ebe6fdd0fdbf64e1ed44154aaf5f93cae"
+                    or meta["sha256"] != "e3e195a3becd797c22c78ce742641976648d8240857f99e4500b66f70a220a62"):
+                raise ValueError("Unexpected SDK candidate")
+        elif (run != os.environ["GITHUB_RUN_ID"] or meta["commit"] != os.environ["GITHUB_SHA"]
                 or not 1 <= int(attempt) <= int(os.environ["GITHUB_RUN_ATTEMPT"])):
             raise ValueError("Unexpected SDK workflow run")
         archive = Path(local)/ARCHIVE

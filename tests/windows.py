@@ -43,6 +43,9 @@ def wait_for(predicate,label,timeout=35):
     while time.monotonic()<deadline and proc.poll() is None:
         if predicate():return
         time.sleep(.2)
+    for log in folder.rglob("*.log"):
+        if log.name.lower() in ("debug.log", "chrome_debug.log"):
+            print("CEF diagnostic", log.name, log.read_bytes()[-5000:].decode("utf-8","replace"), flush=True)
     raise AssertionError((label,proc.poll(),requests))
 
 def sample():
@@ -66,6 +69,9 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
         wait_for(fresh,'fresh profile start page')
         ui.PostMessageW(fresh(),0x10,0,0)
         assert proc.wait(25)==0
+    except BaseException:
+        server.shutdown()
+        raise
     finally:
         if proc.poll() is None:proc.terminate()
     root.mkdir(exist_ok=True)
