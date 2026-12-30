@@ -28,12 +28,8 @@ jobs:
           profile: ${{ inputs.profile }}
   emulator:
     if: inputs.mode == 'emulator' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
-    strategy:
-      fail-fast: false
-      matrix:
-        host: [macos-15, ubuntu-24.04]
-    runs-on: ${{ matrix.host }}
-    timeout-minutes: 28
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
     steps:
       - *checkout
       - uses: ./.github/actions/android-check

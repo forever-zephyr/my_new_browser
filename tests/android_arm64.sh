@@ -18,21 +18,35 @@ cleanup_android_vm() {
   docker rm -fv android-device || true
 }
 trap cleanup_android_vm EXIT
-docker run --name android-device --privileged --detach -p 127.0.0.1:5555:5555 "$image" \
-  androidboot.use_memfd=true ro.vendor.api_level=202604 androidboot.redroid_gpu_mode=guest androidboot.redroid_fps=15
 export ANDROID_SERIAL=127.0.0.1:5555
-for n in {1..60}; do
-  adb connect "$ANDROID_SERIAL" >/dev/null 2>&1 || true
-  if [[ "$(timeout 5s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
-    adb shell getprop ro.build.version.release
-    echo "Synthetic vendor API for Chromium sealed memfd support"
-    adb shell getprop ro.vendor.api_level
-    adb shell input keyevent KEYCODE_WAKEUP
-    adb shell wm dismiss-keyguard
-    python3 -u tests/android_full.py
-    exit 0
-  fi
-  sleep 4
+# Retry only a failed boot. Never mask an application failure.
+for attempt in 1 2; do
+  echo "$(date -u '+%Y-%m-%d %H:%M:%S') Boot attempt $attempt"
+  docker run --name android-device --privileged --detach -p 127.0.0.1:5555:5555 "$image" \
+  androidboot.use_memfd=true ro.vendor.api_level=202604 androidboot.redroid_gpu_mode=guest androidboot.redroid_fps=15
+  for n in {1..32}; do
+    if ((n % 5 == 0)); then
+      docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' android-device
+      timeout 5s docker exec android-device /system/bin/getprop sys.boot_completed || true
+      adb devices
+      if [[ "$(adb get-state 2>/dev/null)" != device ]]; then
+        adb disconnect "$ANDROID_SERIAL" || true
+      fi
+    fi
+    timeout 5s adb connect "$ANDROID_SERIAL" || true
+    if [[ "$(timeout 5s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+      adb shell getprop ro.build.version.release
+      echo "Synthetic vendor API for Chromium sealed memfd support"
+      adb shell getprop ro.vendor.api_level
+      adb shell input keyevent KEYCODE_WAKEUP
+      adb shell wm dismiss-keyguard
+      python3 -u tests/android_full.py
+      exit 0
+    fi
+    sleep 4
+  done
+  docker logs --tail 20 android-device
+  cleanup_android_vm
+  adb kill-server || true
 done
-docker logs --tail 20 android-device
 exit 1

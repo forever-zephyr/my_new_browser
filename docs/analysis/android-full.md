@@ -86,3 +86,7 @@ GitHub 的 macos-15 任务在多次排队后报告无法获得 runner。改在 u
 ## 2026-12-30 15:37 UTC · 共享内存
 
 Ubuntu x86_64 的官方 emulator 明确拒绝启动 arm64-v8a 整机镜像。标准 ARM64 主机成功运行 ReDroid 13，关闭系统 WebView 并安装应用。[首测](https://github.com/forever-zephyr/my_new_browser/actions/runs/52781132524/job/163370511599) 报 SharedMemoryRegionGetProtectionFlags failed 和字体表映射失败。该容器只有 memfd，没有传统 Android 的 ashmem。固定版本的 [ashmem.cc](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/base/android/linker/ashmem.cc#L221) 对 vendor API 202604 采用带大小封印的 memfd。下一次仅在一次性容器中声明该模拟的 vendor API，保留 Chromium 的封印检查和沙箱。该组合不代表原厂 Android 13 或 Android 17 真机。
+
+## 2026-12-30 15:52 UTC · Full 已验收
+
+[Full 的 Docker 重打包和设备测试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52782812394/job/163376290897) 在原生 ARM64 Android 13 容器模拟 vendor API 202604，WebView 服务为 null，安装成功，欢迎页确认后先后收到 / 和 /v8-ready，15:41 UTC [发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/android-52757492077-1)，整个任务耗时 3 分钟。APK 489167285 字节，ZIP 198941784 字节。Compact 在同批和一次重试中均未连上独立机器的 ADB，没有运行到 APK。将 probe 与正式验证统一为 ARM64 主机，只允许对未启动的测试系统重试一次。

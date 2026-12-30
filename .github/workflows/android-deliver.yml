@@ -95,17 +95,9 @@ jobs:
         with:
           name: android-browser
           path: out
-      - name: Run native ARM64 Android without a system WebView
-        env:
-          EMULATOR_CHECK: test
-        run: bash tests/android_arm64.sh
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
+      - uses: ./.github/actions/android-check
         with:
-          name: android-full-screen
-          path: |
-            ${{ runner.temp }}/full.png
-            ${{ runner.temp }}/full.xml
+          mode: test
   publish:
     needs: device
     if: inputs.publish == true
