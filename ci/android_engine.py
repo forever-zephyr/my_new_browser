@@ -147,8 +147,9 @@ if __name__ == "__main__":
         report("Partitions", {k:len(v) for k,v in graph.parts.items()})
         if part == "link" and os.getenv("RELINK") == "true":
             pin = json.loads(Path("ci/android-objects.json").read_text())
-            # Only the Java analysis scheduler changed after this object build.
+            # Java check scheduling and the final APK manifest do not change native flags.
             original = (OUT/"args.gn").read_text().replace('android_static_analysis = "on"\n', '')
+            original = original.replace('debuggable_apks = false\n', '')
             if (os.environ["GITHUB_REPOSITORY"] != pin["repository"] or
                     hashlib.sha256(original.encode()).hexdigest() != pin["gn_args"]):
                 raise ValueError("Wrong repository or changed native configuration")

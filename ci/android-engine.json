@@ -8,6 +8,7 @@
     "chrome_public_manifest_package": "org.mybrowser.full",
     "is_debug": false,
     "is_java_debug": false,
+    "debuggable_apks": false,
     "android_static_analysis": "on",
     "is_component_build": false,
     "symbol_level": 0,

@@ -30,7 +30,7 @@ apk="out/$name.apk"
 badging=$("$tools/aapt" dump badging "$apk")
 grep -F "package: name='org.mybrowser.full'" <<< "$badging"
 grep -F "versionName='$(jq -r .version extracted/android-"$PROFILE".json)'" <<< "$badging"
-if grep -q '^application-debuggable' <<< "$badging"; then exit 1; fi
+if grep -q '^application-debuggable' <<< "$badging"; then echo 'Refusing a debuggable Chromium APK' >&2; exit 1; fi
 "$tools/aapt" dump permissions "$apk"
 PYTHONPATH=ci python3 -c 'from android_payload import native_hash; import sys,json; assert native_hash(sys.argv[1]) == json.load(open(sys.argv[2]))["native_sha256"]' "$apk" "extracted/android-$PROFILE.json"
 mkdir "$name"

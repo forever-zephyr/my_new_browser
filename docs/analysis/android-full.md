@@ -48,3 +48,7 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 11:46 UTC · Android 分析调度
 
 [重链](https://github.com/forever-zephyr/my_new_browser/actions/runs/52734353788/job/163211574876) 核验并复用 Full 的全部分组，执行到 SOLINK ./libchrome.so，Java 检查失败。check_for_missing_direct_deps.py 要求 AUTONINJA_BUILD_ID，直接运行 Ninja 不支持默认的 build_server。[上游选项说明](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/build/config/android/config.gni#L80) 明确提供 on 模式。改为在任务内同步执行静态检查。仅在匹配旧对象配置时排除此 Java 调度行，实际每条 C/C++ 命令仍须完全一致。
+
+## 2026-12-30 13:13 UTC · 安装包调试标志
+
+[3f7cd59 Compact 链接](https://github.com/forever-zephyr/my_new_browser/actions/runs/52743443000/job/163242167377) 成功，libchrome.so 为 352128904 字节，三种语言核验通过。签名后 aapt 报告了 org.mybrowser.full 和 150.0.7871.323，但 [非调试验收](https://github.com/forever-zephyr/my_new_browser/actions/runs/52743443000/job/163287106825) 退出 1，没有发布。上游 [config.gni](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/build/config/android/config.gni#L273) 将 debuggable_apks 默认设为 !is_official_build，独立于 is_java_debug。显式关闭该开关，将这项清单设置排除在原始对象 GN 摘要比较之外，保留实际编译命令比较和签名后 aapt 检查。
