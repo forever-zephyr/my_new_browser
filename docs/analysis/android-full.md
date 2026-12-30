@@ -72,3 +72,9 @@ Tavily 当日返回 HTTP 432，改读固定提交的 [构建说明](https://chro
 ## 2026-12-30 15:09 UTC · ARM64 系统测试
 
 [API 34](https://github.com/forever-zephyr/my_new_browser/actions/runs/52775962524/job/163352808590) 停用 WebView 成功，但 x86_64 运行 ARM64 so 时启动崩溃，未确认原因。测试计划改用整个 arm64-v8a Android 系统镜像，避免在同一进程混合两套架构。探测标准 macos-15 和 ubuntu-24.04 托管主机。
+
+## 2026-12-30 15:13 UTC · Docker Hub 跨机器验证
+
+最初的 ARM64 模拟器探测在复用工作流权限检查时未能启动。补齐短期 Actions 归档读取权限后重新运行。随后将手动重打包的默认输入切换为 Docker Hub，移除该通道的跨任务读取权限。源码链接时仍可读取指定的对象任务。
+
+[Full](https://github.com/forever-zephyr/my_new_browser/actions/runs/52777821181/job/163359151424) 与 [Compact](https://github.com/forever-zephyr/my_new_browser/actions/runs/52777792623/job/163359003712) 均已公开上传，新 Ubuntu 主机匿名拉取并独立校验。Full 的归档 193790196 字节，从拉取至验证约 9 秒，Compact 的归档 171255957 字节，约 8 秒。完整引用见 ci/engine-images.json。Windows、Full 和 Compact 均按不可变摘要拉取。时间来自一次托管机实验，不能保证其他网络环境有相同速度。

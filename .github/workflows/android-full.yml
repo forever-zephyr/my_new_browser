@@ -136,11 +136,11 @@ jobs:
     needs: link
     if: "!cancelled() && needs.link.result == 'success'"
     permissions:
-      actions: read
       contents: write
     uses: ./.github/workflows/android-deliver.yml
     with:
       profile: ${{ inputs.profile }}
+      from_source: true
       publish: true
     secrets:
       KEY_JKS: ${{ secrets.KEY_JKS }}

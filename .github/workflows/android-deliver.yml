@@ -5,9 +5,9 @@ on:
       profile:
         required: true
         type: string
-      image:
-        type: string
-        default: ''
+      from_source:
+        type: boolean
+        default: true
       publish:
         type: boolean
         default: false
@@ -27,20 +27,19 @@ on:
         options: [full, compact]
         default: full
       image:
-        description: Public Docker Hub namespace/repository@sha256:… matching the committed Android pin
+        description: Override ci/engine-images.json with a public digest for the same archive
         type: string
         required: false
       publish:
-        description: Retest the pinned source artifact and publish it after the device check
+        description: Publish the pinned build only after it passes device checks
         type: boolean
         default: false
 permissions:
-  actions: read
   contents: read
 env:
   PROFILE: ${{ inputs.profile }}
   IMAGE_REF: ${{ inputs.image }}
-  RETEST: ${{ github.workflow == 'Package Android Full' && inputs.image == '' && 'true' || 'false' }}
+  RETEST: ${{ !inputs.from_source && 'true' || 'false' }}
 jobs:
   package:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
@@ -51,42 +50,28 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - id: pin
-        if: env.RETEST == 'true'
-        run: |
-          build=$(jq -er .build "ci/android-$PROFILE.json")
-          [[ "$build" =~ ^[0-9]+-[0-9]+$ ]]
-          echo "run=${build%-*}" >> "$GITHUB_OUTPUT"
-      - if: env.RETEST == 'true'
+      - if: inputs.from_source
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           name: android-engine
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.pin.outputs.run }}
           path: extracted
-      - if: env.RETEST == 'true'
-        name: Verify the pinned archive and receipt before re-testing
+      - if: "!inputs.from_source"
+        name: Pull the reviewed Docker Hub engine and verify the archive
+        env:
+          PLATFORM: android-arm64-${{ inputs.profile }}
+          IMAGE_ACTION: pull
         run: |
-          cmp "ci/android-$PROFILE.json" "extracted/android-$PROFILE.json"
-          echo "$(jq -er .sha256 ci/android-$PROFILE.json)  extracted/android-$PROFILE.zip" | sha256sum -c -
-      - if: env.RETEST == 'true'
+          if [[ -z "$IMAGE_REF" ]]; then
+            export IMAGE_REF=$(jq -er --arg platform "$PLATFORM" '.[$platform]' ci/engine-images.json)
+          fi
+          python3 -u ci/engine_image.py
+      - if: "!inputs.from_source && inputs.publish"
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: android-engine
           path: extracted/
           if-no-files-found: error
           compression-level: 0
-      - if: inputs.image == '' && env.RETEST != 'true'
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
-        with:
-          name: android-engine
-          path: extracted
-      - if: inputs.image != ''
-        name: Verify Docker Hub engine against the repository pin
-        env:
-          PLATFORM: android-arm64-${{ inputs.profile }}
-          IMAGE_ACTION: pull
-        run: python3 -u ci/engine_image.py
       - name: Align and sign the verified browser
         env:
           KEY_JKS: ${{ secrets.KEY_JKS }}
@@ -115,7 +100,7 @@ jobs:
           mode: test
   publish:
     needs: device
-    if: inputs.publish == true && inputs.image == ''
+    if: inputs.publish == true
     runs-on: ubuntu-24.04
     permissions:
       contents: write
