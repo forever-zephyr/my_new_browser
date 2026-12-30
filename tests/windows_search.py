@@ -1,5 +1,7 @@
 """Run on a clean extracted browser in an isolated Windows Actions job."""
 import ctypes
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from threading import Event,Thread
 from ctypes import wintypes as wt
 from pathlib import Path
 from urllib.parse import parse_qs,urlsplit
@@ -92,6 +94,13 @@ def check_browser(folder, legacy):
             for char in "本地输入":
                 ui.SendMessageW(search,0x102,ord(char),1)
             assert text(search) == "本地输入" and text(address) == ""
+            # During IME composition Return belongs to the input method.
+            ui.SendMessageW(search,0x10d,0,0)
+            ui.SendMessageW(search,0x100,13,1)
+            ui.SendMessageW(search,0x10e,0,0)
+            time.sleep(.3)
+            assert window() and text(address)=="" and text(search)=="本地输入"
+            print("Composition Return kept the draft",flush=True)
             ui.SendMessageW(search,0x100,27,1)
             assert text(search) == ""
             assert ui.GetDlgItem(main,129)
@@ -118,9 +127,34 @@ def check_browser(folder, legacy):
             assert text(search) == ""
             ui.SendMessageW(main,0x111,106,0)
             assert text(search) == "saved draft"
-            assert write(search,"  http://127.0.0.1:18123/test  ")
-            click(ui.GetDlgItem(main,129))
-            wait_for(lambda: text(address).startswith("http://127.0.0.1:18123/test"),"Submit URL with arrow")
+            for n in range(20):
+                click(search)
+                ui.SendMessageW(search,0x203,1,(10<<16)|25)
+                ui.SendMessageW(search,0x202,0,(10<<16)|25)
+                assert focused(search) and text(search)=="saved draft",n
+                ui.SendMessageW(main,0x111,105,0)
+                assert write(search,"temporary")
+                ui.SendMessageW(main,0x111,106,0)
+                assert text(search)=="saved draft",n
+            print("20 double clicks with draft restore passed",flush=True)
+            received=Event()
+            class Target(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    self.send_response(200)
+                    self.send_header("Content-Type","text/html")
+                    self.end_headers()
+                    self.wfile.write(b"<title>Search arrow</title>")
+                    if self.path=="/test":
+                        received.set()
+            with ThreadingHTTPServer(("127.0.0.1",0),Target) as server:
+                Thread(target=server.serve_forever,daemon=True).start()
+                try:
+                    url=f"http://127.0.0.1:{server.server_port}/test"
+                    assert write(search,"  "+url+"  ")
+                    click(ui.GetDlgItem(main,129))
+                    wait_for(lambda: text(address)==url and received.is_set(),"Submit URL with arrow and verify HTTP")
+                finally:
+                    server.shutdown()
         ui.PostMessageW(main,0x10,0,0)
         assert app.wait(timeout=40) == 0
     finally:

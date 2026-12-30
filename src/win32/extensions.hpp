@@ -8,14 +8,22 @@ struct Entry {
     wstring name;
     string approval;
     bool enabled=false;
+    bool changed=false;
+    bool unavailable=false;
 };
 class Manager {
     fs::path base, settings;
     std::vector<Entry> entries;
     wstring inspect(Entry& item) const;
+    bool pending=false;
+    wstring details(Entry& item) const;
+    void refresh(HWND dialog,int selection) const;
+    void describe(HWND dialog) const;
+    void action(HWND dialog,int command);
+    static INT_PTR CALLBACK dialogProc(HWND,UINT,WPARAM,LPARAM);
     void persist(const std::vector<Entry>& next);
 public:
     wstring startup(const fs::path& data);
-    void menu(HWND owner, HWND anchor);
+    void show(HWND owner);
 };
 }

@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- in progress · Win32 扩展管理窗口、权限复核、文件选择和审批交互测试，增加输入法组合消息与标签切换回归。
 - implemented · Windows 首页和地址栏独立输入，支持键盘与箭头提交、分标签草稿和原生 GDI 工具栏。见 [Windows 回归](docs/analysis/windows-ui.md)。
 - implemented · Windows 完整版加载本地 Manifest V3 扩展，检查清单并提示权限，停用与移除在重启后生效。已验证内容脚本，具体 API 兼容性随 CEF 而异。
 - implemented · Windows SDK 镜像打包、提取、损坏拒绝和 [Win32 回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52690231702) 已通过。

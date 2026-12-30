@@ -387,7 +387,7 @@ void settingsMenu(){
     item(Saved,L"书签");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
     item(SetHome,L"将当前页设为首页");
 #ifdef MB_CEF
-    item(Extensions,L"本地扩展…");
+    item(Extensions,L"本地扩展…\tCtrl+Shift+E");
     item(ZoomIn,L"放大网页");item(ZoomOut,L"缩小网页");
     item(ToggleJS,config.javascript?L"关闭 JavaScript（新标签生效）":L"允许 JavaScript（新标签生效）");
 #endif
@@ -467,7 +467,7 @@ void command(int id,int change){
     else if(id==FocusAddress){SetFocus(bar);SendMessageW(bar,EM_SETSEL,0,-1);}
     else if(id==Go||id==SearchSubmit)submitInput(id==Go?bar:search);
 #ifdef MB_CEF
-    else if(id==Extensions||id==Manage)extensionManager.menu(win,GetDlgItem(win,Extensions));
+    else if(id==Extensions||id==Manage)extensionManager.show(win);
 #endif
     else if(id==Home||id==StartHome)navigate(config.home);
     else if(id==Add)createTab("");

@@ -111,6 +111,9 @@ void paintButton(const DRAWITEMSTRUCT& d){
 }
 int shortcut(int key,bool ctrl,bool shift,bool alt){
     if(ctrl){
+#ifdef MB_CEF
+        if(key=='E'&&shift&&!alt)return Extensions;
+#endif
         if(key=='L')return FocusAddress;
         if(key=='T')return Add;
         if(key=='W')return Remove;

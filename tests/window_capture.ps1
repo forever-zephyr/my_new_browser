@@ -1,4 +1,4 @@
-param([long]$Handle)
+param([long]$Handle, [string]$Name="new-tab")
 $ErrorActionPreference="Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
@@ -16,6 +16,6 @@ $graphics = [System.Drawing.Graphics]::FromImage($image)
 $dc=$graphics.GetHdc()
 try { if (![Capture]::PrintWindow([IntPtr]$Handle,$dc,3)) {throw "PrintWindow failed"} }
 finally {$graphics.ReleaseHdc($dc)}
-$image.Save("$env:RUNNER_TEMP\new-tab.png",[System.Drawing.Imaging.ImageFormat]::Png)
+$image.Save("$env:RUNNER_TEMP\$Name.png",[System.Drawing.Imaging.ImageFormat]::Png)
 $graphics.Dispose()
 $image.Dispose()
