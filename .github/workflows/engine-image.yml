@@ -1,0 +1,105 @@
+name: Docker Hub engine
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        options: [windows-x64, android-arm64-full, android-arm64-compact]
+        default: windows-x64
+      repository:
+        description: Docker Hub namespace/repository (required for publishing)
+        type: string
+        default: ''
+      publish:
+        description: Push the verified image to a public repository
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  PLATFORM: ${{ inputs.platform }}
+  DOCKER_REPO: ${{ inputs.repository || 'local/engine' }}
+jobs:
+  image:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      ref: ${{ steps.push.outputs.ref }}
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: build
+        name: Verify release bytes and inspect the scratch image
+        env:
+          IMAGE_ACTION: prepare
+        run: |
+          python3 -u ci/engine_image.py
+          python3 tests/engine_image.py
+      - name: Authenticate only after local validation
+        if: inputs.publish
+        env:
+          USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          REPOSITORY_INPUT: ${{ inputs.repository }}
+        run: |
+          : "${REPOSITORY_INPUT:?Enter a public namespace/repository}" "${USERNAME:?Missing username}" "${TOKEN:?Missing token}"
+          printf '%s' "$TOKEN" | docker login --username "$USERNAME" --password-stdin
+      - id: push
+        if: inputs.publish
+        env:
+          IMAGE_ACTION: publish
+          IMAGE_TAG: ${{ steps.build.outputs.tag }}
+        run: python3 -u ci/engine_image.py
+      - if: always() && inputs.publish
+        run: docker logout
+      - if: "!inputs.publish"
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: verified-image
+          path: roundtrip/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  anonymous:
+    if: inputs.publish
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - name: Download by digest without registry credentials
+        env:
+          IMAGE_ACTION: pull
+          IMAGE_REF: ${{ needs.image.outputs.ref }}
+        run: |
+          python3 -u ci/engine_image.py
+          echo "Verified $PLATFORM · $IMAGE_REF" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: verified-image
+          path: extracted/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  windows:
+    needs: [image, anonymous]
+    if: always() && inputs.platform == 'windows-x64' && needs.image.result == 'success' && (!inputs.publish || needs.anonymous.result == 'success')
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      MB_TEST_VERSION: docker-${{ github.run_id }}
+      MB_IMAGE_DIR: engine-input
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: verified-image
+          path: engine-input
+      - name: Build and run the browser with the extracted SDK
+        run: |
+          foreach ($phase in "prepare","compile","link","package","launch") {
+            ./ci/windows.ps1 cef $phase
+          }

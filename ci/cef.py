@@ -27,6 +27,11 @@ def acquire(dest):
                 or not 1 <= int(attempt) <= int(os.environ["GITHUB_RUN_ATTEMPT"])):
             raise ValueError("Unexpected SDK workflow run")
         archive = Path(local)/ARCHIVE
+    elif os.environ.get("MB_IMAGE_DIR"):
+        folder = Path(os.environ["MB_IMAGE_DIR"])
+        if (folder/pin.name).read_bytes() != pin.read_bytes():
+            raise ValueError("Image metadata differs from the checked-in SDK pin")
+        archive = folder/ARCHIVE
     else:
         archive = Path(ARCHIVE)
         fetch(f"https://github.com/{meta['repository']}/releases/download/cef-{meta['build']}/{ARCHIVE}", archive)
