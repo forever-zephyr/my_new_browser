@@ -68,6 +68,7 @@ def check(expected,action=None):
     faulthandler.dump_traceback_later(45,repeat=True)
     ready.clear()
     finished.clear()
+    (folder/"startup.log").unlink(missing_ok=True)
     app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_STARTUP_TRACE="1"))
     try:
         if not finished.wait(30):

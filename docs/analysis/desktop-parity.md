@@ -177,3 +177,19 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 基线 17c879b。对照固定 Chromium 150 [密码管理偏好定义](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/password_manager/core/common/password_manager_pref_names.h)、[浏览器客户端](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/browser/password_manager/chrome_password_manager_client.cc) 和 [CEF 偏好接口](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_preference.h)。保存提示与自动登录分开，关闭保存提示不会清除旧密码，也不能保证关闭填充。实际保存界面还受 Chromium 的资料类型、存储服务、策略和页面条件影响。
 
 当前选择复用普通配置中的内核布尔偏好，按类型及 CanSetPreference 检查是否可改。临时标签和阅读版不提供这些开关。浏览器壳不收集、显示或导出网页密码，不把密码加入便携 JSON 或 WebDAV。暂不实现独立密码库，跨机迁移、登录填充与真实保存提示均未验证。计划由 tests/windows_preferences.py 在隔离的新配置中切换两项偏好、重启复核并还原，不提交或读取登录资料。扩展测试用本地夹具声明 storage，经用户界面重新批准，使用弹窗向 service worker 发消息，由后者写入固定示例值，弹窗读回并报告。
+
+## 2026-12-31 10:51 UTC · 临时标签关闭后的导航
+
+[52949877403 第一次尝试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52949877403/attempts/1) 的 CEF 任务 163936804973 已确认普通配置的 MV3 内容脚本未在临时标签执行。权限测试的 /fixture?run=0 至 5 和对应的脚本回报成功。退出临时标签后，等待第 7 次脚本回报超时，未观察到 /fixture?run=6 请求。归档 18324042156 的权限截图中三个来源权限显示已阻止。使用同一提交重跑失败任务以保留可比性。
+
+静态复核发现 showPage 先变更标题，再更新地址栏和网页窗口。测试只等标题变化，可能在地址栏尚未准备好时写入。尚不能据此确认根因。后续调整标题更新顺序，单独等待剩余标签数量、原地址恢复、输入回读、文档请求和脚本回报。失败时仅记录临时回环夹具请求及不含网址的宿主阶段。
+
+## 2026-12-31 11:00 UTC · 两次独立等待与旧版本基线
+
+[52949877403 第二次尝试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52949877403/attempts/2) 的任务 163940075292 完成了全部七次权限导航和隔离断言，但 tests/windows.py 在本地标签点击主页后没有第二次 /index.html，请求只到达首个网页。v0.8.0 未发布，保留原标签。
+
+[52950711292](https://github.com/forever-zephyr/my_new_browser/actions/runs/52950711292) 在 4149d1c 的任务 163939527699 通过登录偏好持久化、普通与临时存储和网站权限隔离。tests/windows_extensions.py 在第二次启动、批准 storage 之前就停止响应。宿主阶段为 created tab=1，30 秒无网页回报。CDB 的 CrBrowserMain、Chrome_IOThread、StackSamplingProfiler 和 HangWatcher 等多条线程停在 RtlAcquireSRWLockExclusive，调用方偏移相同。没有足够符号判断锁归属。此时尚未执行工作线程与消息测试。
+
+[对照 52951996474](https://github.com/forever-zephyr/my_new_browser/actions/runs/52951996474) 用 gh workflow run windows-stability.yml -f release=v0.7.0 在 Windows 2022 校验旧 ZIP 摘要并执行 30 次启动，任务 163943686314 全部成功。[原始样本](windows-52951996474.json) 来自 startup-results 18323454239。全新解压目录、复用目录和自动首页各十次，从创建进程到本地输入框脚本回报中位数分别为 4406.5、953 和 961 毫秒。全新目录仍可能有系统缓存，该测试没有安装扩展，也没有连续开关多个网页，不能排除先前的偶发等待。
+
+查阅 Chromium 150 的 [本地构建采样比例](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/common/profiler/thread_profiler_platform_configuration.cc)、[启动逻辑](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/common/profiler/thread_profiler_configuration.cc) 与 [开关定义](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/common/chrome_switches.cc)。本地构建默认启用栈采样，宿主不消费这些性能指标。候选包请求 disable-stack-profiler，保留沙箱、站点隔离和挂起检测。只作减少诊断开销的实验，不能认定采样器导致卡住。新增不含 URL 的主框架阶段和失败时的线程采样。以 .stress 结尾的 CEF 候选标签在原有完整回归外先用同一 ZIP 运行上述 30 次启动，两项均要求成功。

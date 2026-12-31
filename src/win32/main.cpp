@@ -162,6 +162,9 @@ public:
         if(!type.empty())return;
         // Unbranded Chromium otherwise enables the upstream field trial test suite.
         cmd->AppendSwitch("disable-field-trial-config");
+        // Chromium enables sampled stacks for local builds. This portable
+        // host has no consumer for the resulting performance profiles.
+        cmd->AppendSwitch("disable-stack-profiler");
         if(!folders.empty())cmd->AppendSwitchWithValue("load-extension",CefString(folders));
     }
     IMPLEMENT_REFCOUNTING(BrowserApp);
@@ -299,10 +302,19 @@ public:
         }
     }
     bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> f,CefRefPtr<CefRequest> r,bool,bool) override{
+        if(f->IsMain())checkpoint("before browse",id);
         return f->IsMain()&&!is_url(r->GetURL().ToString());
+    }
+    void OnLoadStart(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefLoadHandler::TransitionType) override{
+        if(frame&&frame->IsMain())checkpoint("load started",id);
+    }
+    void OnLoadError(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefLoadHandler::ErrorCode,
+                     const CefString&,const CefString&) override{
+        if(frame&&frame->IsMain())checkpoint("load failed",id);
     }
     void OnRenderProcessTerminated(CefRefPtr<CefBrowser>,TerminationStatus status,int code,
                                    const CefString& message) override{
+        checkpoint("renderer stopped",id);
         if(GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0){
             std::ofstream log(root.parent_path()/L"renderer.log",std::ios::app);
             log<<"Renderer error: "<<status<<" "<<code<<" "<<message.ToString()<<"\n";
@@ -345,7 +357,6 @@ void showPage(){
     }
     if(activity.restore)queueActivity();
 #ifdef MB_CEF
-    SetWindowTextW(win,current().temporary?(caption+L"   ·   临时浏览").c_str():caption.c_str());
     EnableWindow(GetDlgItem(win,Star),!current().temporary);
 #endif
     updateBar();
@@ -366,6 +377,8 @@ void showPage(){
     EnableWindow(GetDlgItem(win,Back),p.web&&p.web->CanGoBack());
     EnableWindow(GetDlgItem(win,Next),p.web&&p.web->CanGoForward());
     if(host&&!(p.editing&&GetFocus()==bar)&&!inpage::strip)host->SetFocus(true);
+    // Publish the scope change after restoring the matching address and widget.
+    SetWindowTextW(win,current().temporary?(caption+L"   ·   临时浏览").c_str():caption.c_str());
 #else
     EnableWindow(GetDlgItem(win,Back),!p.history.empty());
     EnableWindow(GetDlgItem(win,Next),!p.future.empty());
@@ -418,6 +431,7 @@ void navigate(string url,bool remember){
     if(p.web){
         auto frame=p.web->GetMainFrame();
         if(!frame || !frame->IsValid())throw Error("Tab is closing");
+        checkpoint("navigate existing",p.id);
         frame->LoadURL(url);return;
     }
     if(p.pending){p.queued=url;p.url=url;updateBar();return;}

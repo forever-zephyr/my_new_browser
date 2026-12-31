@@ -74,8 +74,24 @@ jobs:
       - name: Link browser and exercise core
         run: ./ci/windows.ps1 ${{ matrix.flavor }} link
       - name: Package and inspect DLL imports
+        id: packaged
         run: ./ci/windows.ps1 ${{ matrix.flavor }} package
+      - name: Exercise thirty launches on a Windows CEF stress candidate
+        if: matrix.flavor == 'cef' && endsWith(github.ref_name, '.stress')
+        timeout-minutes: 30
+        env:
+          RELEASE: ${{ github.ref_name }}
+        run: |
+          Copy-Item out/mybrowser-windows-cef-x64.zip .
+          python -u tests/windows_stability.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && matrix.flavor == 'cef' && endsWith(github.ref_name, '.stress')
+        with:
+          name: startup-results
+          path: stability.json
+          if-no-files-found: warn
       - name: Extract the Windows ZIP and exercise the browser
+        if: "!cancelled() && steps.packaged.outcome == 'success'"
         timeout-minutes: 6
         run: ./ci/windows.ps1 ${{ matrix.flavor }} launch
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

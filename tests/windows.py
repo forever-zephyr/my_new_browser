@@ -58,6 +58,9 @@ def wait_for(predicate,label,timeout=65):
     while time.monotonic()<deadline and proc.poll() is None:
         if predicate():return
         time.sleep(.2)
+    if cef:
+        from windows_startup import diagnostics
+        diagnostics(proc,folder)
     startup_dialogs()
     stages=folder/"startup.log"
     if stages.exists():
@@ -90,7 +93,7 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     root=folder/'data'
     print(time.strftime('%Y-%m-%d %H:%M:%S'), 'Starting packaged window',flush=True)
-    proc=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder)
+    proc=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder,env=dict(os.environ,MB_STARTUP_TRACE="1"))
     try:
         def fresh():
             h=ui.FindWindowW('MyNewBrowser',None)
@@ -109,7 +112,7 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
     settings.write_text(json.dumps(dict(schema=1,bookmarks=[],javascript=True,zoom=100,
                                         home='http://127.0.0.1:18123/index.html')))
     print(time.strftime('%Y-%m-%d %H:%M:%S'), 'Starting packaged window',flush=True)
-    proc=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder)
+    proc=subprocess.Popen([str(folder/'mybrowser.exe')],cwd=folder,env=dict(os.environ,MB_STARTUP_TRACE="1"))
     try:
         def loaded(n):
             return requests.count('/index.html')>=n and (not cef or requests.count('/v8-ready')>=n)
