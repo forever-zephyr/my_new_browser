@@ -95,3 +95,15 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 09:09 UTC · 资源数值复查
 
 [52936113802](https://github.com/forever-zephyr/my_new_browser/actions/runs/52936113802) 两档站点保护操作通过，阅读版截图 18316818388 显示两个受保护的 1 KiB 文本页。但完整版截图 18318086599 的两项内存都显示 0 MiB。核对 libcef/browser/task_manager_impl.cc，GetMemoryFootprintUsage 未返回值时该版本实际填写 0。不能据此断言网页不占内存。改为由原有消息循环驱动对话框，避免嵌套模态循环阻塞 CEF 采样。未取得有效值时先显示采样中、5 秒后显示暂无数据。新增页面主任务内存必须大于零的断言。
+
+## 2026-12-31 09:12 UTC · v0.6.0 发布
+
+[52935390009 第二次尝试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52935390009/attempts/2) 使用相同的 7e16d01 重跑后通过并生成 [正式发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.6.0)，包含 Windows 本地联想和查找截图。用 gh release view v0.6.0 --json url,assets,isDraft,isPrerelease 和 gh release download v0.6.0 --pattern SHA256SUMS --output - 复核，17 个附件摘要相同。Windows 完整版 ZIP 237815506 字节，SHA-256 dfe93bd585afd33b203a41a081b71d44ddc1e5c288133b29a1aa1bd925d05e3f。阅读版 ZIP 581239 字节，SHA-256 f30ab783a01391d726437bf630b81b8dbb0699a253ccb5dd0a18ef9efb187380。启动等待问题仍需继续复查。
+
+## 2026-12-31 09:20 UTC · 资源读数、升级与按需加载
+
+[52937289867](https://github.com/forever-zephyr/my_new_browser/actions/runs/52937289867) 的 Windows 2022 任务 163894491864 从 v0.5.0 自动升级至 v0.6.0，阅读版和完整版分别下载 545258、744500 字节的增量包，逐文件比对完整包、用户文件保留和重新启动通过。
+
+[52937139664](https://github.com/forever-zephyr/my_new_browser/actions/runs/52937139664) 在 7902124 的五个任务均成功。任务 163894185582 记录实际 CEF 主任务 29 MiB。资源截图 18318875796 显示主任务 28 和 29 MiB。两种模式都验证开启保护后批量休眠跳过同源标签，移除保护后可重载。进程树内存与主任务读数不可直接相加比对。
+
+根据第二轮 [同机对照](chrome-ux-review.md)，新增默认关闭的按需加载。只改变新开的后台链接，保留已加载的页面，保护站点仍正常打开。tests/windows_navigation.py 计划对同一个 no-store 链接验证默认中键会请求、开启模式后选中前没有第二次请求、选中后脚本才能回报。

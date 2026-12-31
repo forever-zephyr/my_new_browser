@@ -8,7 +8,7 @@ string siteOf(const string& url);
 struct Shortcut {string name,url;};
 struct Desktop {
     std::vector<Shortcut> sites;
-    bool showSites=true,plain=false,bookmarkBar=false;
+    bool showSites=true,plain=false,bookmarkBar=false,lazyBackground=false;
     std::map<string,string> folders;
     std::set<string> protectedSites;
     string dump() const;

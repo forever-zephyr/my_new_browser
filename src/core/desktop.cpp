@@ -31,6 +31,7 @@ string Desktop::dump()const{
         if(!is_url(url))throw Error("Invalid bookmark URL");
         checkLabel(name);
     }
+    if(lazyBackground)data["lazyBackground"]=true;
     if(protectedSites.size()>128)throw Error("Too many protected sites");
     for(const auto& key:protectedSites)
         if(key.empty()||siteOf(key)!=key)throw Error("Invalid protected site");
@@ -52,6 +53,7 @@ Desktop Desktop::parse(const string& input){
         result.showSites=data.at("showSites").get<bool>();
         result.plain=data.at("plain").get<bool>();
         result.bookmarkBar=data.at("bookmarkBar").get<bool>();
+        result.lazyBackground=data.value("lazyBackground",false);
         result.folders=data.at("folders").get<std::map<string,string>>();
         for(auto& site:data.at("sites"))result.sites.push_back({site.at("name").get<string>(),site.at("url").get<string>()});
         if(data.contains("protectedSites")){

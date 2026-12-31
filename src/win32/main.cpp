@@ -34,7 +34,7 @@ struct Tab {
     unsigned seq{};
     string url,title;
     wstring draft,typed;
-    bool sleeping=false,pinned=false,editing=false,loading=false;
+    bool sleeping=false,pinned=false,editing=false,loading=false,deferred=false;
     DWORD selectionStart{},selectionEnd{};
 #ifdef MB_CEF
     CefRefPtr<CefBrowser> web;
@@ -304,7 +304,7 @@ void showPage(){
     if(current().sleeping){
         auto url=current().url;
         current().sleeping=false;
-        try{navigate(url,false);}catch(...){current().sleeping=true;current().url=url;throw;}
+        try{navigate(url,false);current().deferred=false;}catch(...){current().sleeping=true;current().url=url;throw;}
     }
     if(activity.restore)queueActivity();
     updateBar();
@@ -405,7 +405,11 @@ void createTab(string url,bool background){
     if(background&&!url.empty()&&!pages.empty()){
         pages.push_back(Tab{++lastId});
         auto& t=pages.back();t.url=url;
-        try{createWeb(t,url,true);}catch(...){pages.pop_back();throw;}
+        if(desktop.lazyBackground&&!desktop.protectedSites.contains(siteOf(url))){
+            t.sleeping=true;t.deferred=true;
+        }else{
+            try{createWeb(t,url,true);}catch(...){pages.pop_back();throw;}
+        }
         layout();if(activity.restore)queueActivity();return;
     }
 #endif

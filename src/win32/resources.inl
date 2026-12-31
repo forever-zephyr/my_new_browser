@@ -47,7 +47,7 @@ struct Resources {
         SendMessageW(list,LB_RESETCONTENT,0,0);ids.clear();
         for(auto& tab:pages){
             ids.push_back(tab.id);
-            wstring state=&tab==&current()?L"当前":tab.sleeping?L"已休眠":tab.url.empty()?L"本地":L"后台";
+            wstring state=&tab==&current()?L"当前":tab.deferred?L"待加载":tab.sleeping?L"已休眠":tab.url.empty()?L"本地":L"后台";
             if(tab.pinned)state+=L" · 固定";
             if(desktop.protectedSites.contains(siteOf(tab.url)))state+=L" · 保护";
             if(tab.loading)state+=L" · 加载中";
@@ -83,11 +83,14 @@ struct Resources {
             auto self=reinterpret_cast<Resources*>(l);
             self->h=hwnd;SetWindowLongPtrW(hwnd,DWLP_USER,l);
             self->opened=GetTickCount64();
-            for(int id:{IDC_TASKS,IDC_DISCARD,IDC_PROTECT,IDOK,IDCANCEL})
+            for(int id:{IDC_TASKS,IDC_DISCARD,IDC_PROTECT,IDC_LAZY_BACKGROUND,IDOK,IDCANCEL})
                 SetWindowSubclass(GetDlgItem(hwnd,id),keys,1,0);
 #ifdef MB_CEF
+            CheckDlgButton(hwnd,IDC_LAZY_BACKGROUND,desktop.lazyBackground?BST_CHECKED:BST_UNCHECKED);
             self->manager=CefTaskManager::GetTaskManager();
             SetTimer(hwnd,1,1500,nullptr);
+#else
+            ShowWindow(GetDlgItem(hwnd,IDC_LAZY_BACKGROUND),SW_HIDE);
 #endif
             self->refresh();return TRUE;
         }
@@ -104,6 +107,14 @@ struct Resources {
         if(m!=WM_COMMAND)return FALSE;
         auto p=self->chosen();
         int id=LOWORD(w);
+        if(id==IDC_LAZY_BACKGROUND){
+            auto next=desktop;
+            next.lazyBackground=!next.lazyBackground;
+            try{saveDesktop(std::move(next));}
+            catch(...){CheckDlgButton(hwnd,id,desktop.lazyBackground?BST_CHECKED:BST_UNCHECKED);throw;}
+            CheckDlgButton(hwnd,id,desktop.lazyBackground?BST_CHECKED:BST_UNCHECKED);
+            return TRUE;
+        }
         if(!p)return FALSE;
         if(id==IDC_TASKS&&HIWORD(w)==LBN_SELCHANGE){self->describe();return TRUE;}
         if(id==IDC_PROTECT){

@@ -87,6 +87,26 @@ def exercise(folder,base):
         c.wait(lambda:"/editor-ready" in requests,"background navigation")
         assert ui.SendMessageW(tabs,0x1304,0,0)==2 and ui.SendMessageW(tabs,0x130b,0,0)==0
         assert text(address)==base+"/landing"
+        # Default middle click has already loaded a page. Opt in and open
+        # the same no-store link again. This third tab must stay local.
+        def lazy(enabled):
+            send(149)
+            manager=c.dialog("标签页资源")
+            c.click(manager,635)
+            c.wait(lambda:ui.SendMessageW(ui.GetDlgItem(manager,635),0xf0,0,0)==int(enabled),"change memory mode")
+            c.dismiss(manager,2)
+        lazy(True)
+        click_page(True)
+        c.wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==3,"deferred tab")
+        time.sleep(1)
+        assert requests.count("/other")==1 and ui.SendMessageW(tabs,0x130b,0,0)==0
+        send(202)
+        c.wait(lambda:requests.count("/editor-ready")==2,"activate deferred tab")
+        assert requests.count("/other")==2
+        send(106)
+        c.wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==2,"close deferred page")
+        lazy(False)
+        print("Verified no background request until tab selection",flush=True)
         send(201)
         c.wait(lambda:text(address)==base+"/other","activate middle-clicked page")
         time.sleep(.8)  # allow the newly visible renderer to publish its hit-test surface
@@ -103,7 +123,7 @@ def exercise(folder,base):
         c.wait(lambda:requests.count("/ready")==2,"reload agreed-to-close tab")
         send(201)
         c.wait(lambda:text(address)==base+"/other","editor preserved")
-        assert requests.count("/other")==1
+        assert requests.count("/other")==2
         close(6)
         assert app.wait(25)==0
         print("Verified background open, canceled exit, reloaded first page and preserved editor",flush=True)
@@ -113,6 +133,7 @@ def exercise(folder,base):
         if app.poll() is None:
             app.terminate()
             app.wait(10)
+        (folder/"data/desktop.json").unlink(missing_ok=True)
 
 with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
