@@ -34,7 +34,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## Planned Features
 - in progress · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。新增按需页内查找和下载进度合并，验证见 tests/windows_activity.py 和 tests/windows_downloads.py。
-- planned · v0.6 本地快捷网站、地址联想、书签栏和书签管理。
+- in progress · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。待验证并继续开发本地快捷网站、书签栏和文件夹。
 - planned · v0.7 受保护的后台释放、资源视图、绘制和下载优化。
 - planned · v0.8 设置中心、临时隐私会话与站点权限。
 - planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。
@@ -49,6 +49,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 新增本地地址联想和 Ctrl+Shift+A 标签检索，等待两档 Windows 解压验证。
 - 2026-12-31 开始 [轻量浏览器开发与验证](docs/analysis/desktop-parity.md)，沿用原生窗口和按需创建的网页后端。
 - 2026-12-31 [公开差分复验](https://github.com/forever-zephyr/my_new_browser/actions/runs/52874449710) 两档 Windows 的临时旧版副本补充迁移助手后，升级、文件校验、保留用户数据和重新启动均通过。
 - 2026-12-31 [v0.4.1](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.4.1) 发布，八项任务通过。首次升级使用完整 ZIP，后续可选自动更新。

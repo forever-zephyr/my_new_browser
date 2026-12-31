@@ -11,3 +11,4 @@
 #define IDC_FIND_COUNT 562
 #define IDC_FIND_PREV 563
 #define IDC_FIND_NEXT 564
+#define IDD_TAB_SEARCH 570

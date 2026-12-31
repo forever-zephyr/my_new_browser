@@ -187,6 +187,7 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
     if(key==VK_F3&&!alt&&!ctrl)return shift?FindPreviousPage:FindNextPage;
     if(ctrl){
         if(key=='F'&&!shift&&!alt)return FindPage;
+        if(key=='A'&&shift&&!alt)return SearchTabs;
         if(key=='G'&&!alt)return shift?FindPreviousPage:FindNextPage;
 #ifdef MB_CEF
         if(key==VK_OEM_PLUS||key==VK_ADD)return ZoomIn;
@@ -225,13 +226,17 @@ LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR)
         }
         return result;
     }
-    if(input && m==WM_IME_STARTCOMPOSITION){composing=h;InvalidateRect(h,nullptr,TRUE);}
+    if(input && m==WM_IME_STARTCOMPOSITION){suggestions::hide();composing=h;InvalidateRect(h,nullptr,TRUE);}
     if((m==WM_IME_ENDCOMPOSITION||m==WM_KILLFOCUS)&&composing==h){composing=nullptr;InvalidateRect(h,nullptr,TRUE);}
     if(m==WM_NCDESTROY)RemoveWindowSubclass(h,controlProc,1);
     if(input && composing==h)return DefSubclassProc(h,m,w,l);
     if(m==WM_KEYDOWN||m==WM_SYSKEYDOWN){
         int id=shortcut(int(w),GetKeyState(VK_CONTROL)<0,GetKeyState(VK_SHIFT)<0,GetKeyState(VK_MENU)<0);
         if(id){PostMessageW(win,WM_COMMAND,id,0);return 0;}
+        if(h==bar&&!(l&(1L<<30)&&w==VK_RETURN)){
+            try{if(suggestions::key(int(w)))return 0;}
+            catch(const std::exception& e){error(e.what());return 0;}
+        }
         if(w==VK_TAB){
             HWND next=GetNextDlgTabItem(win,h,GetKeyState(VK_SHIFT)<0);
             if(next)SetFocus(next);

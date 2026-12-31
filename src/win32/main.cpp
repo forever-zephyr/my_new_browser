@@ -26,7 +26,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,ActionFirst=150,SelectAt=200,CloseAt=300 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,ActionFirst=150,SelectAt=200,CloseAt=300 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -79,6 +79,7 @@ void tryExit();
 #ifdef MB_CEF
 extensions::Manager extensionManager;
 #endif
+namespace suggestions { void hide(); bool key(int); }
 int toolbarInset{};
 #include "toolbar.inl"
 #include "find.inl"
@@ -109,12 +110,13 @@ void rememberSelection(){
         SendMessageW(bar,EM_GETSEL,(WPARAM)&t->selectionStart,(LPARAM)&t->selectionEnd);
 }
 void resetAddress(){
+    suggestions::hide();
     current().editing=false;current().typed.clear();
 }
 void updateBar(){
     auto& tab=current();
     bool changed=displayedId!=tab.id;
-    if(changed)rememberSelection();
+    if(changed){suggestions::hide();rememberSelection();}
     if(changed||!tab.editing){
         displayedId=tab.id;
         auto text=tab.editing?tab.typed:wide(tab.url);
@@ -128,6 +130,7 @@ void updateBar(){
     retitle();
 }
 #include "library.inl"
+#include "omnibox.inl"
 #include "update_menu.inl"
 #ifdef MB_CEF
 #include "popup.inl"
@@ -435,6 +438,7 @@ HWND widget(HWND parent,const wchar_t* kind,int id,const wchar_t* title,DWORD st
 }
 void layout(){
     if(!win||!tabs||IsIconic(win))return;
+    suggestions::hide();
     RECT r{};GetClientRect(win,&r);
     int w=r.right,h=r.bottom;
     layoutTabs(w);
@@ -532,6 +536,8 @@ void focusBorder(HWND input){
 }
 void choosePage(){
     HMENU menu=CreatePopupMenu();
+    AppendMenuW(menu,MF_STRING,SearchTabs,L"搜索标签页…\tCtrl+Shift+A");
+    AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
     for(int i=0;i<int(pages.size());++i){
         auto& p=pages[i];wstring title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
         AppendMenuW(menu,MF_STRING|(i==selected?MF_CHECKED:0),SelectAt+i,title.substr(0,90).c_str());
@@ -651,9 +657,9 @@ void command(int id,int change){
     if(id==Address||id==SearchBox){
         if(change==EN_SETFOCUS||change==EN_KILLFOCUS)focusBorder(id==Address?bar:search);
         if(id==Address&&change==EN_CHANGE&&!writingBar){
-            p.editing=true;p.typed=value(bar);
+            p.editing=true;p.typed=value(bar);suggestions::update();
         }
-        if(id==Address&&change==EN_KILLFOCUS)rememberSelection();
+        if(id==Address&&change==EN_KILLFOCUS){suggestions::hide();rememberSelection();}
         if(change==EN_CHANGE)InvalidateRect(id==Address?bar:search,nullptr,TRUE);
         if(id==SearchBox&&change==EN_CHANGE&&p.url.empty())p.draft=value(search);
         return;
@@ -664,6 +670,7 @@ void command(int id,int change){
         selected=id-SelectAt;showPage();
     }
     else if(id>=FindPage&&id<=FindPreviousPage)inpage::open(id);
+    else if(id==SearchTabs)TabSearch{}.show();
     else if(id==TabList)choosePage();
     else if(id==SleepTabs)sleepBackground();
     else if(id==UpdateNow)checkUpdates(false);
@@ -758,6 +765,11 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(!pages.empty() && current().id==int(w) && ((HWND)l==bar||(HWND)l==search))submitInput((HWND)l);
         return 0;
     case WM_DRAWITEM:paintButton(*(DRAWITEMSTRUCT*)l);return TRUE;
+    case WM_CTLCOLORLISTBOX:
+        if((HWND)l==suggestions::list){
+            SetBkColor((HDC)w,white);SetTextColor((HDC)w,ink);SetDCBrushColor((HDC)w,white);
+            return (LRESULT)GetStockObject(DC_BRUSH);
+        }break;
     case WM_CTLCOLOREDIT:
         if((HWND)l==bar||(HWND)l==search){
             auto color=(HWND)l==bar?field:white;
