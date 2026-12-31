@@ -500,3 +500,7 @@ Windows 的复用单位是带头文件、导入库、运行时与资源的 CEF S
 同一 ARM64 原生内核共 352128904 字节。Compact 在 Chromium 的 GN 资源规则中缩减界面可选语言、AAPT 资源和语言 PAK，保留 en-US、zh-CN、zh-TW。两份安装包的原生库摘要相同。发布 APK 从 489167285 字节降至 407465917 字节，缩减约 16.7%。下载 ZIP 从 198941784 字节降至 174659044 字节，缩减约 12.2%。这组数据只能说明包体变化，网页速度和常驻内存未做对照测试。
 
 独立版本由 GitHub 托管的 ARM64 Android 容器验收，测试系统使用 memfd，并显式模拟 vendor API 202604。关闭 WebView、安装从 ZIP 取出的 APK、确认欢迎页，验证本机页面 DOM 和 JavaScript 回调。容器不代表普通手机，未验证商用服务、系统升级、跨签名升级或所有 Android 版本。详见[过程记录](docs/analysis/android-full.md)。
+
+### Windows 扩展按钮和页面
+
+启动时对已批准的 action 建立快照。action.cpp 解析本地 PNG 与弹窗资源，以 Windows CNG 计算 Chromium 使用的扩展 ID。popup.inl 使用共享配置的独立 CEF 子窗口，主框架只能在该扩展来源内导航。关闭宿主时等待 OnBeforeClose 再退出。宿主没有提供 Chrome 原生工具栏的点击事件和临时权限。实际兼容性通过 tests/windows_extensions.py 在打包版本验证。

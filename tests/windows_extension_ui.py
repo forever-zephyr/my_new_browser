@@ -47,12 +47,10 @@ def capture(h,name):
     subprocess.run(["powershell.exe","-NoProfile","-File","tests/window_capture.ps1",str(h),name],check=True)
 
 
-class Manager:
+class Controls:
     def __init__(self,app,main):
         self.app=app
         self.main=main
-        self.click(main,131)
-        self.h=self.dialog("本地扩展")
 
     def wait(self,fn,label):
         end=time.monotonic()+15
@@ -93,6 +91,9 @@ class Manager:
     def pick(self,path):
         self.click(self.h,503)
         dlg=self.dialog("选择已解压扩展的 manifest.json")
+        self.select_file(dlg,path)
+
+    def select_file(self,dlg,path):
         def edit():
             for c in visible(self.app.pid,dlg):
                 if kind(c)=="edit" and (kind(ui.GetParent(c))=="combobox" or ui.GetDlgCtrlID(wt.HWND(c))==1152):
@@ -102,7 +103,13 @@ class Manager:
         assert ui.SendMessageW(field,0xc,0,ctypes.addressof(filename))
         assert text(field)==str(path)
         self.click(dlg,1)
-        self.wait(lambda:not ui.IsWindow(dlg),"accept selected manifest")
+        self.wait(lambda:not ui.IsWindow(dlg),"accept selected file")
+
+class Manager(Controls):
+    def __init__(self,app,main):
+        super().__init__(app,main)
+        self.click(main,131)
+        self.h=self.dialog("本地扩展")
 
     def approve(self,yes,extra=None):
         dlg=self.dialog("确认本地扩展权限")

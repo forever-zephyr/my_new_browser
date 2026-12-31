@@ -1,5 +1,5 @@
 #pragma once
-#include "win.hpp"
+#include "action.hpp"
 
 namespace mb::extensions {
 // Records are local to this portable installation, outside the synced Config.
@@ -23,6 +23,7 @@ class Manager {
     static INT_PTR CALLBACK dialogProc(HWND,UINT,WPARAM,LPARAM);
     void persist(const std::vector<Entry>& next);
 public:
+    std::vector<Action> actions;
     wstring startup(const fs::path& data);
     void show(HWND owner);
 };

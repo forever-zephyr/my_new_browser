@@ -91,6 +91,7 @@ void paintButton(const DRAWITEMSTRUCT& d){
     bool hot=PtInRect(&r,mouse),down=(d.itemState&ODS_SELECTED)!=0;
     bool focus=GetFocus()==d.hwndItem;
     box(dc,r,bg);
+    auto surface=bg;
     if(chip||hot||down||focus||id==SearchSubmit){
         int radius=id==SearchSubmit?20:chip?15:12;
         if(focus||chip){
@@ -99,9 +100,21 @@ void paintButton(const DRAWITEMSTRUCT& d){
         }
         auto fill=id==SearchSubmit?(down?RGB(11,59,165):hot?RGB(16,76,199):accent):
             down?RGB(197,217,250):hot?RGB(226,237,254):white;
+        surface=fill;
         box(dc,r,fill,radius);
     }
     int cy=d.rcItem.bottom/2;
+#ifdef MB_CEF
+    if(id>=ActionFirst && id<ActionFirst+int(extensionManager.actions.size())){
+        const auto& item=extensionManager.actions[id-ActionFirst];
+        int size=px(20);
+        if(!item.paint(dc,(d.rcItem.right-size)/2,cy-size/2,size,surface)){
+            box(dc,{px(6),px(6),px(28),px(28)},accent,7);
+            label(dc,d.rcItem,item.title.substr(0,1),smallFont,white);
+        }
+        return;
+    }
+#endif
     if(chip){
         auto tint=id==StartHome?accent:id==Saved?RGB(166,92,13):RGB(5,126,117);
         art::icon(dc,id,px(24),cy,px(19),tint);

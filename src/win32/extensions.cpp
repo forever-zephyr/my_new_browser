@@ -107,6 +107,12 @@ wstring Manager::startup(const fs::path& data){
                     if(paths.size()+path.size()>16000)throw Error("Extension path too long");
                     if(!paths.empty())paths+=L",";
                     paths+=path;
+                    try{
+                        auto action=parseAction(path,item.approval,item.name);
+                        if(!action.title.empty())actions.push_back(std::move(action));
+                    }catch(const std::exception&){
+                        // Bad optional action metadata must not interrupt profile startup.
+                    }
                 }
             }catch(const std::exception&){
                 item.enabled=false;

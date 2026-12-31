@@ -18,4 +18,14 @@ try { if (![Capture]::PrintWindow([IntPtr]$Handle,$dc,3)) {throw "PrintWindow fa
 finally {$graphics.ReleaseHdc($dc)}
 $image.Save("$env:RUNNER_TEMP\$Name.png",[System.Drawing.Imaging.ImageFormat]::Png)
 $graphics.Dispose()
+if ($Name -eq "extension-action") {
+    $match=0
+    for ($y=0; $y -lt [Math]::Min(170,$image.Height); $y++) {
+        for ($x=0; $x -lt $image.Width; $x++) {
+            $pixel=$image.GetPixel($x,$y)
+            if ($pixel.R -eq 181 -and $pixel.G -eq 17 -and $pixel.B -eq 206) { $match++ }
+        }
+    }
+    if ($match -lt 100) { throw "Missing decoded action icon ($match matching pixels)" }
+}
 $image.Dispose()

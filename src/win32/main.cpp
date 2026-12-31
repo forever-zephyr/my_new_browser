@@ -21,7 +21,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,SelectAt=200,CloseAt=300,FirstBookmark=1000 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,ActionFirst=150,SelectAt=200,CloseAt=300,FirstBookmark=1000 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -63,6 +63,10 @@ void navigate(string url,bool remember=true);
 void createTab(string url);
 void showPage();
 void tryExit();
+#ifdef MB_CEF
+extensions::Manager extensionManager;
+#endif
+int toolbarInset{};
 #include "toolbar.inl"
 void retitle(){
     InvalidateRect(tabs,nullptr,FALSE);
@@ -74,7 +78,7 @@ void updateBar(){
     retitle();
 }
 #ifdef MB_CEF
-extensions::Manager extensionManager;
+#include "popup.inl"
 class BrowserApp final : public CefApp {
     const wstring folders;
 public:
@@ -269,6 +273,7 @@ void eraseTab(int id){
 void tryExit(){
     if(!quitting||workers)return;
 #ifdef MB_CEF
+    if(actionWindow)return;
     for(auto& p:pages) if(p.pending||p.web)return;
 #endif
     PostMessageW(win,WM_APP+3,0,0);
@@ -286,10 +291,17 @@ void layout(){
     layoutTabs(w);
     for(int i=0;i<4;++i)MoveWindow(GetDlgItem(win,Back+i),px(6+i*38),px(50),px(36),px(36),TRUE);
 #ifdef MB_CEF
-    int inset=0;
+    int slots=std::clamp((w-px(550))/px(36),0,int(extensionManager.actions.size()));
+    for(int n=0;n<int(extensionManager.actions.size());++n){
+        auto b=GetDlgItem(win,ActionFirst+n);
+        if(n<slots)MoveWindow(b,w-px(135+(slots-n)*36),px(51),px(34),px(34),TRUE);
+        ShowWindow(b,n<slots?SW_SHOWNA:SW_HIDE);
+    }
+    int inset=-px(36*slots+40);
 #else
     int inset=px(42);
 #endif
+    toolbarInset=inset;
     MoveWindow(bar,px(177),px(58),w-px(328)+inset,px(22),TRUE);
     MoveWindow(GetDlgItem(win,Star),w-px(145)+inset,px(53),px(30),px(30),TRUE);
     MoveWindow(GetDlgItem(win,Menu),w-px(44),px(50),px(36),px(36),TRUE);
@@ -336,7 +348,7 @@ void paintWindow(HWND h,HDC target,RECT dirty){
     bool start=!pages.empty()&&current().url.empty();
     box(dc,r,white);
     box(dc,{0,0,w,px(43)},strip);
-    int right=w-px(GetDlgItem(h,Extensions)?98:56);
+    int right=w-px(98)+toolbarInset;
     if(GetFocus()==bar)box(dc,{px(158),px(47),right+px(2),px(90)},accent,18);
     box(dc,{px(160),px(49),right,px(88)},field,16);
     box(dc,{0,px(92),w,px(93)},strip);
@@ -388,6 +400,8 @@ void settingsMenu(){
     item(SetHome,L"将当前页设为首页");
 #ifdef MB_CEF
     item(Extensions,L"本地扩展…\tCtrl+Shift+E");
+    for(size_t i=0;i<extensionManager.actions.size();++i)
+        item(ActionFirst+int(i),(L"扩展 · "+extensionManager.actions[i].title).c_str());
     item(ZoomIn,L"放大网页");item(ZoomOut,L"缩小网页");
     item(ToggleJS,config.javascript?L"关闭 JavaScript（新标签生效）":L"允许 JavaScript（新标签生效）");
 #endif
@@ -467,6 +481,7 @@ void command(int id,int change){
     else if(id==FocusAddress){SetFocus(bar);SendMessageW(bar,EM_SETSEL,0,-1);}
     else if(id==Go||id==SearchSubmit)submitInput(id==Go?bar:search);
 #ifdef MB_CEF
+    else if(id>=ActionFirst&&id<ActionFirst+16)openAction(id-ActionFirst);
     else if(id==Extensions||id==Manage)extensionManager.show(win);
 #endif
     else if(id==Home||id==StartHome)navigate(config.home);
@@ -562,10 +577,19 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         std::unique_ptr<string> target((string*)l);
         if(!quitting)createTab(*target);
         return 0;}
+#ifdef MB_CEF
+    case WM_APP+6:
+        if(actionWindow && !actionBrowser){
+            DestroyWindow(actionWindow);actionWindow=nullptr;actionClosing=false;
+            tryExit();
+        }
+        return 0;
+#endif
     case WM_CLOSE:
         if(quitting)return 0;
         quitting=true;
 #ifdef MB_CEF
+        closeAction();
         for(auto& p:pages){
             if(!quitting)break;
             if(p.web)p.web->GetHost()->CloseBrowser(false);
@@ -596,6 +620,9 @@ int run(HINSTANCE instance){
     WNDCLASSW cls{};
     cls.hInstance=instance;cls.lpfnWndProc=windowProc;cls.hbrBackground=paper;
     cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.lpszClassName=L"MyNewBrowser";RegisterClassW(&cls);
+#ifdef MB_CEF
+    cls.lpszClassName=L"MBAction";cls.lpfnWndProc=actionProc;RegisterClassW(&cls);
+#endif
     cls.lpszClassName=L"MBSettings";cls.lpfnWndProc=settingsProc;RegisterClassW(&cls);
     cls.lpszClassName=L"MBTabs";cls.lpfnWndProc=stripProc;RegisterClassW(&cls);
     caption=L"My New Browser   "+wide(version());
@@ -621,6 +648,11 @@ int run(HINSTANCE instance){
     bar=input(Address);
     button(Star,L"收藏");
 #ifdef MB_CEF
+    for(size_t i=0;i<extensionManager.actions.size();++i){
+        auto& item=extensionManager.actions[i];
+        item.decode();
+        button(ActionFirst+int(i),item.title.c_str());
+    }
     button(Extensions,L"本地扩展");
 #endif
     button(Menu,L"菜单");

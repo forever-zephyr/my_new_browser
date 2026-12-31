@@ -42,6 +42,8 @@ def check(target, prefix, files, open_file):
         assert {"examples/reading/manifest.json","examples/reading/reading.css"} <= paths
         example = json.loads(open_file(prefix+"/examples/reading/manifest.json").read())
         assert example["manifest_version"] == 3
+        assert example["action"]["default_popup"] == "popup.html"
+        assert {"examples/reading/popup.html","examples/reading/popup.js"} <= paths
         assert example["content_scripts"] == [{"matches":["https://example.org/*"],"css":["reading.css"]}]
         assert {"ENGINE.json","mybrowser.exe","mybrowser.dll","libcef.dll","icudtl.dat","resources.pak",
                 "v8_context_snapshot.bin","locales/en-US.pak","locales/zh-CN.pak"} <= paths

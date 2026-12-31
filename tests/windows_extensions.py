@@ -1,5 +1,8 @@
 """Prove MV3 execution and removal across real CEF restarts with a local page."""
 import json
+import hashlib
+import struct
+import zlib
 import subprocess
 import sys
 import time
@@ -7,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread, Event
 from windows_search import ui
-from windows_extension_ui import Manager
+from windows_extension_ui import Manager, Controls, visible, kind, text, capture
 
 folder=Path(sys.argv[1]).resolve()
 data=folder/"data"
@@ -20,7 +23,19 @@ directory=folder/"本地 Test extension"
 directory.mkdir()
 script=directory/"mark.js"
 script.write_text("document.documentElement.dataset.testExtension='ready';")
-manifest={"manifest_version":3,"name":"Local check","version":"1.0",
+def chunk(tag,data):
+    return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data))
+
+(directory/"icon.png").write_bytes(b"\x89PNG\r\n\x1a\n"+
+    chunk(b"IHDR",struct.pack(">IIBBBBB",32,32,8,2,0,0,0))+
+    chunk(b"IDAT",zlib.compress((b"\x00"+bytes((181,17,206))*32)*32))+chunk(b"IEND",b""))
+(directory/"popup.html").write_text('<title>Waiting</title><script src="popup.js"></script>')
+(directory/"popup.js").write_text("if(chrome.runtime.id===location.host)document.title='MV3 ready '+chrome.runtime.id;")
+native=str(directory)
+digest=hashlib.sha256((native[0].upper()+native[1:]).encode("utf-16-le")).hexdigest()[:32]
+extension_id="".join(chr(97+int(n,16)) for n in digest)
+manifest={"action":{"default_title":"Test popup","default_popup":"popup.html","default_icon":{"32":"icon.png"}},
+          "manifest_version":3,"name":"Local check","version":"1.0",
           "content_scripts":[{"matches":["http://127.0.0.1/*"],"js":["mark.js"],"run_at":"document_end"}]}
 path=directory/"manifest.json"
 path.write_text(json.dumps(manifest))
@@ -54,6 +69,25 @@ def check(expected,action=None):
         assert ready.is_set()==expected,("Unexpected extension state",ready.is_set(),app.poll())
         window=ui.FindWindowW("MyNewBrowser",None)
         assert window and ui.GetDlgItem(window,131)
+        controls=Controls(app,window)
+        button=ui.GetDlgItem(window,150)
+        assert bool(button)==expected
+        def popup():
+            assert ui.IsWindowVisible(button) and text(button)=="Test popup"
+            controls.click(window,150)
+            h=controls.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mbaction"),None),"popup")
+            try:
+                controls.wait(lambda:text(h).endswith("MV3 ready "+extension_id),"extension runtime")
+            except AssertionError:
+                print("Popup title",ascii(text(h)),flush=True)
+                raise
+            print("Extension popup runtime ID matches Chromium path ID",flush=True)
+            return h
+        if expected:
+            capture(window,"extension-action")
+            h=popup()
+            ui.PostMessageW(h,0x10,0,0)
+            controls.wait(lambda:not ui.IsWindow(h),"popup close")
         if action:
             manager=Manager(app,window)
             if action=="add":
@@ -63,6 +97,8 @@ def check(expected,action=None):
             else:
                 manager.toggle(action!="disable",registry,"storage" if action=="review" else None)
             manager.close()
+        if action=="remove":
+            popup()  # The startup snapshot is valid until the main window closes.
         ui.PostMessageW(window,0x10,0,0)
         assert app.wait(30)==0
     except BaseException:

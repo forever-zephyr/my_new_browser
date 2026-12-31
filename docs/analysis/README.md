@@ -2,6 +2,7 @@
 
 | 主题 | 状态 | 更新时间 | 结论与下一步 |
 |---|---|---|---|
+| [Windows 后续开发与验收](windows-roadmap.md) | P0 进行中 | 2026-12-31 UTC | 扩展工具栏、弹窗与下载管理。 |
 | [Windows 搜索、界面与扩展](windows-ui.md) | v0.3.1 已发布 | 2026-12-30 UTC | 已验证管理窗口、系统文件选择、权限确认、重启、脚本生效和移除。 |
 | [Android Full 和 Docker Hub](android-full.md) | 已验收 | 2026-12-30 UTC | 三份公开镜像均已匿名复核。两种 ARM64 预览版在无 WebView 容器通过，未测真机。 |
 | [Windows 内核源码构建](engine.md) | 已验收 | 2026-12-30 UTC | 22 个分组和独立链接任务完成，SDK 经 Win32 应用回归后发布。 |

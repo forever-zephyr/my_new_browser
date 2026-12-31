@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- in progress · P0 Windows 完整版扩展工具栏图标、独立弹窗和下载管理器。验证见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 - implemented · Win32 扩展管理窗口支持快捷键、来源及权限复核、下次启动状态和移除确认。tests/windows_extension_ui.py 驱动系统文件选择器与权限对话框，验证结果见 [Windows 回归](docs/analysis/windows-ui.md)。
 - implemented · Windows 首页和地址栏独立输入，支持键盘与箭头提交、分标签草稿和原生 GDI 工具栏。见 [Windows 回归](docs/analysis/windows-ui.md)。
 - implemented · Windows 完整版加载本地 Manifest V3 扩展，检查清单并提示权限，停用与移除在重启后生效。已验证内容脚本，具体 API 兼容性随 CEF 而异。
@@ -28,6 +29,9 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · Windows x64 自编译 [Chromium + CEF SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2) 已通过独立浏览器验收。22 个编译分组和独立链接任务使用标准公开 runner。普通应用发布只消费 ci/source-sdk.json 固定的 SDK。
 
 ## Planned Features
+- planned · P1 历史记录、书签管理、恢复已关闭标签和会话。
+- planned · P2 深色模式、主题设置、后台标签休眠和内存优化。
+- planned · P3 内核增量升级和浏览器自动更新。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
 
@@ -38,6 +42,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 按 P0 至 P3 规划启动下一阶段 Windows 开发。
 - 2026-12-31 [v0.3.1](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.3.1) 八项任务通过。发布附件已包含扩展管理窗口截图，12 项摘要一致。
 - 2026-12-31 新增 Windows 扩展管理窗口，已通过本地清单变更、无效版本、重新审批和移除回归。两档均通过输入法组合消息、连续双击和实际 HTTP 导航检查。
 - 2026-12-31 [v0.3.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.3.0) 八项发布任务全部通过，Windows 两档 ZIP 已上传，含[实际窗口截图](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.3.0/windows-home.png)。
