@@ -166,6 +166,7 @@ jobs:
       - run: |
           mkdir -p out
           python3 tests/packaging.py
+          python3 tests/windows_delta.py
           python3 ci/notices.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -195,6 +196,12 @@ jobs:
         with:
           name: screen-cef
           path: windows-preview
+      - name: Generate Windows incremental ZIPs from the previous stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern "mybrowser-windows-*-x64.zip" --dir previous
+          python3 ci/windows_delta.py previous
       - name: Verify UPX threshold and release inventory
         run: |
           cp THIRD_PARTY.md out/

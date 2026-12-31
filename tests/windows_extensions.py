@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread, Event
 from windows_search import ui
+from windows_startup import diagnostics
 from windows_extension_ui import Manager, Controls, visible, kind, text, capture
 
 folder=Path(sys.argv[1]).resolve()
@@ -65,7 +66,9 @@ def check(expected,action=None):
     finished.clear()
     app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
     try:
-        assert finished.wait(30),("No browser response",app.poll())
+        if not finished.wait(30):
+            diagnostics(app,folder)
+            raise AssertionError(("No browser response",app.poll()))
         assert ready.is_set()==expected,("Unexpected extension state",ready.is_set(),app.poll())
         window=ui.FindWindowW("MyNewBrowser",None)
         assert window and ui.GetDlgItem(window,131)

@@ -28,6 +28,8 @@ def check(target, prefix, files, open_file):
     assert set(manifest["sha256"]) == paths-{"BUILDINFO.json"}
     for name,checksum in manifest["sha256"].items():
         assert digest(open_file(prefix+"/"+name)).hex() == checksum, name
+    if target in ("static","cef"):
+        assert "mb-update.exe" in paths
     originals = {}
     if target == "linux":
         originals = {"mybrowser": "mybrowser-linux-musl-static-x64", "mybrowser-glibc": "mybrowser-linux-x64"}

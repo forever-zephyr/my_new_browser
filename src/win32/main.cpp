@@ -25,7 +25,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,ActionFirst=150,SelectAt=200,CloseAt=300 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ActionFirst=150,SelectAt=200,CloseAt=300 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -83,6 +83,7 @@ void updateBar(){
     retitle();
 }
 #include "library.inl"
+#include "update_menu.inl"
 #ifdef MB_CEF
 #include "popup.inl"
 #include "downloads.inl"
@@ -463,6 +464,10 @@ void settingsMenu(){
     AppendMenuW(data,MF_STRING,Sync,L"WebDAV 同步…");AppendMenuW(data,MF_STRING,Pull,L"采用远端…");
     AppendMenuW(data,MF_STRING,Push,L"采用本机…");
     AppendMenuW(popup,MF_POPUP,(UINT_PTR)data,L"配置与同步");
+    if(fs::is_regular_file(root.parent_path()/L"mb-update.exe")){
+        item(UpdateNow,L"检查更新…");
+        AppendMenuW(popup,MF_STRING|(automaticUpdates()?MF_CHECKED:0),UpdateAuto,L"自动更新");
+    }
     RECT r{};GetWindowRect(GetDlgItem(win,Menu),&r);
     TrackPopupMenu(popup,TPM_RIGHTALIGN,r.right,r.bottom,0,win,nullptr);
     DestroyMenu(popup);
@@ -530,6 +535,8 @@ void command(int id,int change){
     }
     else if(id==TabList)choosePage();
     else if(id==SleepTabs)sleepBackground();
+    else if(id==UpdateNow)checkUpdates(false);
+    else if(id==UpdateAuto)toggleUpdates();
     else if(id==ThemeDark||id==ThemeLight){
         save(root/L"theme.txt",id==ThemeDark?"dark":"light");
         theme(id==ThemeDark);
@@ -758,6 +765,7 @@ int run(HINSTANCE instance){
     if(links)SetWindowSubclass(links,controlProc,1,0);
     layout();ShowWindow(win,SW_SHOW);
     startSession();
+    if(automaticUpdates())checkUpdates(true);
 #ifdef MB_CEF
     CefRunMessageLoop();
 #else

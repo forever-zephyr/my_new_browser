@@ -512,3 +512,7 @@ Windows 的复用单位是带头文件、导入库、运行时与资源的 CEF S
 Activity 与 WebDAV 使用的 Config 独立，校验恢复数量、活动索引和 URL 协议。历史去重后按最近访问排序，延迟 600 ms 合并写入，退出前保存待写状态。会话恢复默认关闭。后台标签只保留 URL，选中时才请求页面。管理窗口通过 library.rc 在两种 Win32 构建中复用，书签增删仍写入共享配置。测试见 tests/core.cpp 与 tests/windows_activity.py。
 
 休眠由用户主动触发，CEF 后台页使用 CloseBrowser(false) 并等待 OnBeforeClose，保留离开页面的确认。下载与加载中的网页会跳过。阅读模式释放 Page 内容。选回标签时通过原导航入口重新加载。tests/windows_activity.py 同时采样同目录进程数和私有字节，验证切换后真实 HTTP 请求次数，不将单次数据视为所有机器的性能承诺。
+
+### Windows 增量更新
+
+发布任务用 ci/windows_delta.py 对比上一正式 ZIP 和新 ZIP 的 BUILDINFO.json。变化的内核 DLL 或资源以整个文件替换，未改动的文件复用。独立 C++ 更新器仅从固定仓库的 latest API 选择严格递增的三段数字版本。优先下载匹配当前版本的差分包，缺失则用整包。WinHTTP 禁止 HTTPS 降级。验证 GitHub 附件大小与 SHA-256 后才调用系统 tar.exe。退出浏览器后校验本地和待装文件，按顺序备份和替换，最后更新清单。异常时逆序恢复，无法保证断电恢复。更新器不写用户资料或未知文件。默认不联网检查。

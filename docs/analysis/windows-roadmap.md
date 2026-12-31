@@ -31,3 +31,13 @@ P1 使用单独的 activity.json 保存最近 300 个地址及可选会话，地
 ## 2026-12-31 00:26 UTC · 外观与后台标签
 
 新增两套 GDI 配色，菜单切换后用独立文件保留。后台网页主动休眠前提示可能丢失未保存状态。测试将拒绝和同意各一次，检查深色截图背景、重启主题、休眠过程网络请求、切回触发的新请求，采集休眠前后进程与私有字节。当前无自动休眠计时器。
+
+## 2026-12-31 00:28 UTC · 更新格式
+
+Tavily 前次配额不可用。直接核对 [GitHub Release API](https://docs.github.com/en/rest/releases/releases?apiVersion=2022-11-28) 的 digest 字段和 [Windows tar](https://learn.microsoft.com/en-us/windows/tar/) 的 ZIP 支持。按上一正式版的 BUILDINFO.json 对比文件级摘要，保留完整 ZIP。ci/windows_delta.py 仅收录变化文件和新清单，并逐文件验证合并结果。tests/windows_delta.py 覆盖内核变化、未变文件、删除文件、版本倒退和配置目录拒绝。更新源限本项目的正式发布，信任边界为 HTTPS 与 GitHub 账户及发布流水线，摘要不等同独立签名。
+
+## 2026-12-31 00:32 UTC · P0 至 P2 合并验收
+
+[52869928673](https://github.com/forever-zephyr/my_new_browser/actions/runs/52869928673) 下载路径、2 MiB 内容比对、取消和拒绝通过。该轮仍有旧历史样例失败和一次启用前扩展启动无响应。已加超时诊断。随后 [52870283768](https://github.com/forever-zephyr/my_new_browser/actions/runs/52870283768) 的两档 Windows、Linux、SDK 与打包任务均通过，构建提交 5a0387d。CEF 任务 163673862944 由 7 进程、199008256 私有字节变为 5 进程、136192000 字节。静态任务 163673862844 前后均为单进程 3047424 字节。只有两个简单回环网页，不能外推到日常负载。复核 screen-static 的 night.png 确认主题切换，恢复和手动休眠均用真实 HTTP 次数断言。尚无法重现前一次偶发启动等待。
+
+P3 新增独立 mb-update.exe。Windows 打包步骤通过 tests/windows_update.py 在隔离副本调用本机测试入口，包含真实 ZIP、被占用文件、损坏文件、旧文件清理、备份、回滚、运行中更新助手替换及自定义文件保留。仅计划，待 CI。

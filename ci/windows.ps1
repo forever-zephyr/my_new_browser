@@ -18,6 +18,7 @@ if ($Flavor -eq "cef"){ cmake --build build --target win_host --config Release -
 cmake --build build --config Release --parallel 3
 ctest --test-dir build -C Release --output-on-failure
 } elseif ($Phase -eq "package") {
+Copy-Item build/Release/mb-update.exe stage
 if ($Flavor -eq "cef"){
     Copy-Item cef/Resources/* stage -Recurse
     Copy-Item cef/Release/*.dll stage -Exclude "d3dcompiler_47.dll","dxil.dll","dxcompiler.dll"
@@ -43,6 +44,7 @@ if ($Flavor -eq "cef"){
     }
 }
 python ci/bundle.py $Flavor
+python -u tests/windows_update.py $Flavor
 } elseif ($Phase -eq "launch") {
 $name="mybrowser-windows-$Flavor-x64"
 $dest=Join-Path $env:RUNNER_TEMP "Portable Browser"
