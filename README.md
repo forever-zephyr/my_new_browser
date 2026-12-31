@@ -1,6 +1,6 @@
 # My New Browser
 
-一个共享 C++20 配置与同步逻辑的个人浏览器。Windows 有两种原生 Win32 窗口，Android 提供系统 WebView 版和独立 Chromium 预览版，Linux 提供文本浏览 CLI。当前版本优先解决多端浏览、便携数据和配置迁移。
+一个共享 C++20 配置与同步逻辑的个人浏览器。Windows 提供原生 Win32 的 Chromium 完整版、Compact 和静态阅读版，Android 提供系统 WebView 版和独立 Chromium 预览版，Linux 提供文本浏览 CLI。当前版本优先解决多端浏览、便携数据和配置迁移。
 
 ## 源码与内核
 
@@ -10,17 +10,21 @@ Windows 完整版使用本项目从源码构建的 **Chromium 150.0.7871.323 和
 
 ## 下载与启动
 
+[Chrome 操作与资源评审](docs/analysis/chrome-ux-review.md) · [首页截图](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-home.png) · [夜间模式](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-night.png)
+
 从 [最新 Release](https://github.com/forever-zephyr/my_new_browser/releases/latest) 选一个平台包。每个包包含独立目录、START-HERE.txt、使用说明、示例配置、第三方声明和许可原文。不要只提取 CEF 版的 EXE。更新前先备份已有配置。
 
 | 压缩包 | 解压后如何使用 | 网页能力 |
 |---|---|---|
-| [Windows x64 Compact](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-compact-x64.zip) | 完整解压后启动 mybrowser.exe，适合使用中英文界面 | 与完整版使用相同内核和扩展，精简界面翻译资源 |
+| Windows x64 Compact（候选，尚未正式发布） | 完整解压后启动 mybrowser.exe，适合使用中英文界面 | 与完整版使用相同内核和扩展，精简界面翻译资源 |
 | [Windows x64 完整版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-cef-x64.zip) | 解压到本人可写的 NTFS 目录，保留 DLL、资源和 locales，双击 mybrowser.exe | 自带 Chromium、Blink、V8 和 CEF 沙箱 |
 | [Windows x64 静态阅读版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-static-x64.zip) | 双击 mybrowser.exe，只依赖 Windows 系统 DLL | 文本和链接，不执行脚本 |
 | [Linux x64 CLI](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-linux-x64.tar.gz) | 用 tar 解压，进入目录后执行 ./mybrowser -i https://example.org/ | 文本和链接，含静态与常规两个构建 |
 | [Android 通用版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-android-webview-universal.zip) | 在 Android 8+ 设备上解压后点按 APK 安装，支持 arm64-v8a、armeabi-v7a、x86_64 | 系统 WebView 提供完整网页渲染 |
 
 Release 还保留单独的 EXE、Linux 可执行文件与 APK。SHA256SUMS 可用于校验下载文件。macOS 目前只预留接口。
+
+下文的 Windows 完整版功能同样适用于 Compact，二者仅内核界面语言资源不同。静态阅读版不运行 JavaScript 和扩展。
 
 Windows 完整版启动时为 Chromium 的 `lpacChromeInstallFiles` 能力设置文件权限。仅对指定的 EXE 和 DLL 授予读取、执行权限，对指定的运行资源授予读取权限。权限随这些文件保留，程序不向目录、书签或配置授予该权限。请使用新目录完整解压，避免硬链接、符号链接或操作系统保护的目录。更新时只迁移自己的 `data/`。
 
@@ -200,7 +204,7 @@ Windows 新标签页右下角的“自定义此页”可保存最多 6 个网站
 
 在标签列表点非当前网页旁的 Zz 并确认，保留网址并释放该 WebView。点休眠标签重新加载。仅对加载完毕的 HTTP(S) 网页显示此操作。菜单的“降低后台网页优先级”默认关闭，开启后系统内存不足时可能回收不可见的网页。请先保存表单，媒体播放可能中断。此功能只适用于 WebView 版。
 
-### Windows 资源与站点保护（v0.7.0）
+### Windows 资源与站点保护
 
 按 **Shift+Esc** 打开“标签页资源”。可切换标签、对选中站点开启保护或手动休眠后台网页。保护按协议、主机及端口生效，覆盖该来源下所有路径，保存在本地 desktop.json。它只阻止本应用的休眠操作。完整版的主任务可能共用进程，显示值不要相加。阅读版只显示提取文本的大小。
 
@@ -208,7 +212,7 @@ Windows 完整版的“标签页资源”窗口可选“节省内存，后台链
 
 v0.7.0 五轮测试中，中键打开九个后台链接后，默认立即加载占用 567 MiB，选中后加载占用 158 MiB。后者此时尚未访问九个目标页面。首次选中到本地测试页脚本回报约 734 毫秒。实际等待时间随网站和网络变化。
 
-### Windows 设置中心
+### Windows 设置中心（候选版）
 
 使用菜单 → 设置或按 Ctrl+, 打开启动与首页、外观、性能、隐私与网站、工具与更新。启动时可选择本地新标签页、首页或恢复上次标签。填写完整的 HTTP(S) 网址后点“保存网址”，保留首页按钮的目标。其他开关更改时立即保存。关闭历史记录只影响后续记录和历史联想，已保存的历史、会话和网站数据仍可能保留。
 

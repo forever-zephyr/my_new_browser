@@ -40,7 +40,8 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v1.0 Windows Compact 保留三种界面语言，等待两份 ZIP 差异、实际启动、更新和同机性能复验。
+- in progress · v1.0 Windows Compact 保留三种界面语言，归档差异、实际启动和更新回滚验证通过。仍需验证正式发布包。
+- in progress · 同版本 Chromium 全量重编，去掉 CEF 额外的指针实例调试记录。见 [内核验证](docs/analysis/engine.md)。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
 
@@ -51,7 +52,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
-- 2026-12-31 新增公开 ZIP 的三种启动路径稳定性测试，等待正式包实测。
+- 2026-12-31 公开 ZIP 启动测试扩至四组，增加十个独立站点的资源对照。v0.7.0 五轮跨站实测见 [评审](docs/analysis/chrome-ux-review.md)。
 - 2026-12-31 v0.7.0 已发布并验证，开始 v0.8 的 Windows 设置与隐私功能。
 - 2026-12-31 [v0.6.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.6.0) 发布，增量升级通过。资源视图已取得有效读数，重点转向后台链接的首次加载。见 [五轮对照](docs/analysis/chrome-ux-review.md)。
 - 2026-12-31 常用网站、地址联想、标签搜索、单层书签分组和 Android 后台单页释放已通过预发布验证。见 [记录](docs/analysis/desktop-parity.md)。

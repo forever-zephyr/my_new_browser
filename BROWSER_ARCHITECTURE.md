@@ -554,3 +554,9 @@ Windows 完整版在 CefInitialize 之前读取 desktop.json。只有 reuseSiteP
 ### Windows Compact 归档
 
 ci/windows.ps1 从同一次编译形成的 stage 创建 cef 和 compact 两份 ZIP。后者只删除额外语言包，内核 UI 保留 en-US、zh-CN、zh-TW，网页文字仍使用原有 ICU 数据。tests/windows_compact.py 比对 SHA-256，除语言包外只允许启动说明和构建清单不同。更新器按 BUILDINFO.json 的 target 选择同名 ZIP 或增量文件。首次 Compact 发行跳过没有来源包的差分生成。此裁剪针对分发和解压体积，不推断运行内存的变化。
+
+### 性能测试与运行边界
+
+Windows CEF 宿主在 OnBeforeCommandLineProcessing 中保留已有的 disable-features 列表，追加 HeapProfilerReporting，避免为宿主用不到的性能报告采样。启用同站复用时再追加 ProcessPerSiteForDSE。主线程的栈采样器初始化更早，两项机制互相独立。此调整没有关闭沙箱、站点隔离或挂起检测，尚不能将此前的首次导航等待归因于采样。
+
+tests/windows_stability.py 以全新目录、已有目录、自动首页和首页搜索提交各十次核对窗口、首次文档、脚本回报和退出。tests/windows_compare.py 对照单 IP、单域名、十个独立域名以及两种省内存开关，记录跨进程总私有字节数。不同域名送到同一回环服务器，每份网页和脚本回报都核对 Host，避免单域名对照遗漏跨站差异。窗口首次可见、从启动到网页脚本、从发出导航到脚本是三个时间点，不能混用。见[实测记录](docs/analysis/chrome-ux-review.md)。

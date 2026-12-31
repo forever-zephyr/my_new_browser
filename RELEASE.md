@@ -6,7 +6,7 @@ Windows 用户需要正常浏览网页、执行脚本、加载本地扩展，可
 
 按 **Ctrl+,** 打开原生设置窗口，集中管理启动、外观、性能、隐私和更新。现在可以保留自定义首页，同时选择从本地新标签页启动。页内查找时按 Shift+Esc 也能打开资源窗口，关闭后回到查找框。
 
-**Windows 完整版新增临时标签。** 按 Ctrl+Shift+N 打开。临时标签共享独立的内存存储，最后一个关闭后结束，浏览器不会把临时网址写入历史、会话和最近关闭列表。两种标签仍在同一个窗口中。手动下载的文件、下载列表和网站端记录可能保留。
+**Windows 完整版和 Compact 新增临时标签。** 按 Ctrl+Shift+N 打开。临时标签共享独立的内存存储，最后一个关闭后结束，浏览器不会把临时网址写入历史、会话和最近关闭列表。两种标签仍在同一个窗口中。手动下载的文件、下载列表和网站端记录可能保留。
 
 **网站权限** 可以查看、阻止或恢复当前 HTTPS 或本地回环来源的通知、麦克风和摄像头设置。授权仍由 Chromium 和系统控制。更改后请刷新网页。实际截图见 windows-settings.png、windows-temporary.png 和 windows-permissions.png。
 
@@ -14,7 +14,7 @@ Windows 用户需要正常浏览网页、执行脚本、加载本地扩展，可
 
 **Shift+Esc 打开标签页资源窗口**。可查看各页状态、切换页面、保护站点，或确认后释放一个后台标签。完整版按需显示 Chromium 主任务的内存与 CPU，多个标签可能共用进程，读数不能相加。静态阅读版显示已提取的文本大小。
 
-**完整版可选“节省内存，后台链接选中后再加载”**。默认关闭。开启后，中键打开文章只保存链接，首次选中才开始请求。受保护的站点仍按原方式加载。已加载的后台页面不会自动关闭。修正了后台网页可能在前台显示或抢焦点的问题。连续启动和首次访问网页曾偶发超时，具体原因仍在跟踪。此版本沿用 Chromium 150，请根据内核维护情况决定是否访问敏感站点。
+**完整版与 Compact 可选“节省内存，后台链接选中后再加载”**。默认关闭。开启后，中键打开文章只保存链接，首次选中才开始请求。受保护的站点仍按原方式加载。已加载的后台页面不会自动关闭。修正了后台网页可能在前台显示或抢焦点的问题。连续启动和首次访问网页曾偶发超时，具体原因仍在跟踪。此版本沿用 Chromium 150，请根据内核维护情况决定是否访问敏感站点。
 
 如果经常同时阅读同一网站的多篇文章，可以在“设置 → 性能”试用“尝试复用同站网页进程”。默认关闭，重启后生效。共用进程可能让同站网页互相拖慢。此选项与后台链接推迟加载相互独立。
 
@@ -22,15 +22,15 @@ Windows 用户需要正常浏览网页、执行脚本、加载本地扩展，可
 
 Windows 新标签页可以保存 6 个常用网站、隐藏快捷方式或使用纯色背景。地址栏从打开的标签、书签和允许记录的历史中给出本地建议，输入时不会请求候选网站。按 **Ctrl+Shift+A** 搜索标签，**Ctrl+Shift+B** 切换书签栏。文件夹和新标签页偏好只保存在本机的 data/desktop.json。
 
-两档 Windows 支持 **Ctrl+F** 页内查找、F3 跳转、拖动排序和标签右键菜单。固定的标签不会被批量关闭或休眠。地址栏保留每个标签的未提交内容，按 Esc 恢复当前网址。可以直接输入 localhost:端口。
+三种 Windows 包都支持 **Ctrl+F** 页内查找、F3 跳转、拖动排序和标签右键菜单。固定的标签不会被批量关闭或休眠。地址栏保留每个标签的未提交内容，按 Esc 恢复当前网址。可以直接输入 localhost:端口。
 
-完整版增加同源网站图标、单标签静音、加载时停止、Ctrl+0 重置缩放和后台打开链接。开始下载后工具栏显示进度，用 **Ctrl+J** 打开下载管理器。**Ctrl+Shift+E** 仍可管理本地 Manifest V3 扩展，重启后生效。已验证本地内容脚本、弹窗与 service worker 消息、storage.local 读写。商店安装、action.onClicked 及 activeTab 授权尚未接入。
+完整版与 Compact 增加同源网站图标、单标签静音、加载时停止、Ctrl+0 重置缩放和后台打开链接。开始下载后工具栏显示进度，用 **Ctrl+J** 打开下载管理器。**Ctrl+Shift+E** 仍可管理本地 Manifest V3 扩展，重启后生效。已验证本地内容脚本、弹窗与 service worker 消息、storage.local 读写。商店安装、action.onClicked 及 activeTab 授权尚未接入。
 
 **Ctrl+H** 查看历史与设置启动恢复，**Ctrl+Shift+O** 管理书签，**Ctrl+Shift+T** 重开关闭的网页。手动休眠和取消退出后的页面重载可能丢失表单或媒体进度，请先保存工作。
 
 首次升级请下载下表中的完整 ZIP。名称带 -from- 的增量 ZIP 只包含变化文件，供更新器使用，无法独立启动。同版本的 Compact、完整版、阅读版分别更新，首次提供 Compact 时请下载完整的 Compact ZIP。完整 Windows ZIP 含 mb-update.exe，可手动检查更新或选择开启自动更新。更新从 GitHub 正式发布下载，核对 SHA-256，退出后替换文件。自动更新默认关闭。
 
-Windows 完整版继续使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
+Windows 完整版和 Compact 继续使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
 
 原生 Win32 工具栏和本地新标签页保留，网页子窗口交由 CEF Chrome 运行模式管理。请解压到自己可写的 NTFS 目录。程序为 Chromium 沙箱设置指定运行文件的读取或执行权限，不向配置目录授予该权限。
 

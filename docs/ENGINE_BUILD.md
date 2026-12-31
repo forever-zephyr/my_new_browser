@@ -22,6 +22,10 @@ Windows 完整版包含 CEF minimal SDK 所需的运行库。Chromium 源码包�
 
 使用 CEF 自带的 automate-git.py 和 GN 配置，仅生成 Release_GN_x64。不构建 Debug 版本，不分发独立调试符号，使用非组件构建，关闭需要额外配置文件的 PGO 阶段。未关闭沙箱、V8 或 GPU。以上设置偏向控制构建成本，未测定相对上游发行包的网页性能。
 
+### Windows 实例调试追踪
+
+原有 SDK 采用 CEF 150 的默认值。新内核工作流用 MB_ENGINE_PROFILE=production 区分正在验收的构建，保留同一版本。非官方 Windows CEF 在 GN_DEFINES 之后会强制开启额外跟踪。ci/engine_build.py 在生成项目期间只将 enable_backup_ref_ptr_instance_tracer 的强制值改为 false，随后恢复生成器原文。不会关闭 BackupRefPtr 保护。此项影响 C++ 对象布局，新旧内核不可共用编译对象。生成后、SDK 打包和导入时均检查生成的 args.gn。参见[故障与证据](analysis/engine.md)。
+
 ## 触发与验收
 
 仓库所有者在 Actions 中选择 **Chromium and CEF source SDK**，分支选 main。模式由手动输入选择，不接收外部 PR 触发。
