@@ -61,6 +61,8 @@ if ($Flavor -eq "cef"){
     catch { $failed+="startup"; Write-Warning $_ }
     try { python -u tests/windows_extensions.py "$another/$name" }
     catch { $failed+="extensions"; Write-Warning $_ }
+    try { python -u tests/windows_navigation.py "$another/$name" }
+    catch { $failed+="navigation"; Write-Warning $_ }
     try { python -u tests/windows_downloads.py "$another/$name" }
     catch { $failed+="downloads"; Write-Warning $_ }
 }

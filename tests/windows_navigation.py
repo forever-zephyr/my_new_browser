@@ -1,0 +1,117 @@
+"""Run in the real CEF ZIP on the Windows Actions desktop."""
+import ctypes
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import struct
+import subprocess
+import sys
+from threading import Event, Thread
+import time
+import zlib
+
+from windows_search import ui
+from windows_extension_ui import Controls, visible, kind, text, capture
+
+gate=Event()
+requests=[]
+
+def chunk(tag,data):
+    return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data))
+
+icon=(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",16,16,8,2,0,0,0))+
+      chunk(b"IDAT",zlib.compress((b"\x00"+bytes((181,17,206))*16)*16))+chunk(b"IEND",b""))
+
+class Page(BaseHTTPRequestHandler):
+    def do_GET(self):
+        requests.append(self.path)
+        data=b"ok"
+        if self.path=="/hold":
+            gate.wait(25)
+        elif self.path=="/start":
+            data=b"<script>fetch('/hold').then(()=>location.replace('/landing'))</script>"
+        elif self.path=="/brand.png":
+            data=icon
+        elif self.path=="/landing":
+            data=b"""<title>Navigation</title><link rel="icon" href="/brand.png">
+            <a href="/other" style="position:fixed;inset:0">Open tab</a>
+            <script>onload=()=>fetch('/ready')</script>"""
+        elif self.path=="/other":
+            data=b"""<title>Editor</title><input style="position:fixed;inset:0;width:100%;height:100%">
+            <script>onclick=()=>{onbeforeunload=e=>{e.preventDefault();e.returnValue='';};fetch('/edited')}
+            onload=()=>fetch('/editor-ready')</script>"""
+        self.send_response(200)
+        self.send_header("Content-Type","image/png" if data==icon else "text/html")
+        self.send_header("Cache-Control","max-age=600" if data==icon else "no-store")
+        self.send_header("Content-Length",str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+def exercise(folder,base):
+    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
+    try:
+        c=Controls(app,None)
+        main=c.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mynewbrowser"),None),"main window")
+        address=ui.GetDlgItem(main,107)
+        tabs=ui.GetDlgItem(main,104)
+        def write(s):
+            data=ctypes.create_unicode_buffer(s)
+            assert ui.SendMessageW(address,0xc,0,ctypes.addressof(data))
+        def send(cmd):
+            assert ui.PostMessageW(main,0x111,cmd,0)
+        def click_page(middle=False):
+            widgets=[(kind(h),h) for h in visible(app.pid,main) if kind(h).startswith("chrome_")]
+            print("Visible page windows",widgets,flush=True)
+            target=next(h for name,h in widgets if name.startswith("chrome_widgetwin"))
+            point=(140<<16)|240
+            for message,flags in [(0x200,0),(0x207,16),(0x208,0)] if middle else [(0x200,0),(0x201,1),(0x202,0)]:
+                assert ui.PostMessageW(target,message,flags,point)
+        write(base+"/start")
+        send(108)
+        c.wait(lambda:"/hold" in requests,"server ready for navigation")
+        ui.SendMessageW(main,0x111,130,0)
+        write("待提交的中文地址")
+        ui.SendMessageW(address,0xb1,1,4)
+        gate.set()
+        c.wait(lambda:"/ready" in requests and "/brand.png" in requests,"redirect with icon")
+        time.sleep(.6)
+        assert text(address)=="待提交的中文地址" and ui.SendMessageW(address,0xb0,0,0)==(4<<16)|1
+        ui.SendMessageW(address,0x100,27,1)
+        assert text(address)==base+"/landing",ascii(text(address))
+        capture(main,"site-icon")
+        print("Redirect kept the draft and selection. Website icon displayed.",flush=True)
+        click_page(True)
+        c.wait(lambda:"/editor-ready" in requests,"background navigation")
+        assert ui.SendMessageW(tabs,0x1304,0,0)==2 and ui.SendMessageW(tabs,0x130b,0,0)==0
+        assert text(address)==base+"/landing"
+        send(201)
+        c.wait(lambda:text(address)==base+"/other","activate middle-clicked page")
+        click_page()
+        c.wait(lambda:"/edited" in requests,"user activation")
+        def close(confirm):
+            assert ui.PostMessageW(main,0x10,0,0)
+            dialog=c.dialog(text(main))
+            if confirm==7:c.dismiss(dialog,confirm)
+            else:c.click(dialog,confirm)
+        close(7)
+        c.wait(lambda:ui.IsWindowEnabled(main),"return after canceled beforeunload")
+        send(200)
+        c.wait(lambda:requests.count("/ready")==2,"reload agreed-to-close tab")
+        send(201)
+        c.wait(lambda:text(address)==base+"/other","editor preserved")
+        assert requests.count("/other")==1
+        close(6)
+        assert app.wait(25)==0
+        print("Verified background open, canceled exit, reloaded first page and preserved editor",flush=True)
+    finally:
+        print("Navigation requests",requests,flush=True)
+        gate.set()
+        if app.poll() is None:
+            app.terminate()
+            app.wait(10)
+
+with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
+    Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        exercise(Path(sys.argv[1]).resolve(),f"http://127.0.0.1:{server.server_port}")
+    finally:
+        server.shutdown()

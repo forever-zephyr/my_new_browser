@@ -15,3 +15,7 @@
 [52927168978](https://github.com/forever-zephyr/my_new_browser/actions/runs/52927168978) 对 f27048b 的五项任务均成功。通过 gh api actions/jobs/163861099865/logs 读取测试输出。tests/windows.py 在 CEF 版新增 8 个空白标签，进程数 6 → 6，私有字节 178188288 → 179032064，额外主页请求 0。tests/windows_activity.py 证实草稿、选区、拖动、会话和重新请求。手动休眠两个简单网页前后为 7 → 5 个进程、209776640 → 142397440 私有字节。此单次数据不代表与 Chrome 的差异。静态版截图 artifact 18313169443 中本地搜索、地址栏、标签和晨湖背景布局正常。
 
 日志同时出现每次加载后请求两次 /favicon.ico。新方案对这个默认路径仅保留 Chromium 自身请求，使用本地图标兜底，其他同源图标保留显示。继续验证页面查找、图标和重定向草稿。查找接口对照固定 CEF 提交的 [cef_find_handler.h](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_find_handler.h) 与 cef_browser.h。新测试由 release.yml 的 Windows 解压验证触发，计划检查两次命中、前后移动、无结果和 Esc。
+
+## 2026-12-31 08:09 UTC · 导航回归设计
+
+新增 tests/windows_navigation.py，由 ci/windows.ps1 launch 在完整 Windows ZIP 上运行。回环 HTTP 页面通过门控请求触发跳转，断言草稿、选区和 Esc。tests/window_capture.ps1 检查标签栏内预设的 PNG 色块。再向 Chromium 的窗口发送中键打开及左键激活，要求第二个页面收到请求、选中项不变。编辑页注册 beforeunload，第一次拒绝，验证第一个页签可以重载且第二页未重载，第二次同意后检查进程退出。尚待 CI 核对桌面环境是否接收鼠标消息。

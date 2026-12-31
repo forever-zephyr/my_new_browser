@@ -22,14 +22,15 @@ if ($Name -eq "night") {
     $sky=$image.GetPixel(20,130)
     if ($sky.R -ne 18 -or $sky.G -ne 28 -or $sky.B -ne 46) { throw "Unexpected night sky: $sky" }
 }
-if ($Name -eq "extension-action") {
+if ($Name -in @("extension-action","site-icon")) {
     $match=0
-    for ($y=0; $y -lt [Math]::Min(170,$image.Height); $y++) {
+    $limit=if ($Name -eq "site-icon") { 43 } else { 170 }
+    for ($y=0; $y -lt [Math]::Min($limit,$image.Height); $y++) {
         for ($x=0; $x -lt $image.Width; $x++) {
             $pixel=$image.GetPixel($x,$y)
             if ($pixel.R -eq 181 -and $pixel.G -eq 17 -and $pixel.B -eq 206) { $match++ }
         }
     }
-    if ($match -lt 100) { throw "Missing decoded action icon ($match matching pixels)" }
+    if ($match -lt 100) { throw "Missing decoded $Name icon ($match matching pixels)" }
 }
 $image.Dispose()
