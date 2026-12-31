@@ -1,11 +1,12 @@
 name: Windows browser comparison
+run-name: Windows comparison · ${{ inputs.release }} · ${{ inputs.workload }}
 on:
   workflow_dispatch:
     inputs:
       workload:
         type: choice
-        description: Compare Chrome using loopback IP or local test domain, or compare background loading or same-site reuse
-        options: [chrome, domain, background, reuse]
+        description: Compare Chrome (IP, single domain or ten sites), background loading or same-site reuse
+        options: [chrome, domain, cross, background, reuse]
         default: chrome
       release:
         description: Released My Browser version

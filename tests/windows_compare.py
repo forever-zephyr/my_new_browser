@@ -13,9 +13,11 @@ import time
 from urllib.request import Request,urlopen
 from zipfile import ZipFile
 from windows_extension_ui import Controls,kind,visible,text
-from windows_search import ui
+from windows_search import ui,send_checked
+from windows_startup import diagnostics
 
 hits=[]
+origins=[]
 measurements=[]
 folder="mybrowser-windows-cef-x64"
 
@@ -23,6 +25,8 @@ class Page(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
     def do_GET(self):
+        if self.path.startswith(("/page/","/ready/")):
+            origins.append((self.path,self.headers.get("Host")))
         hits.append((self.path,time.monotonic()))
         if self.path=="/links":
             body=("<!doctype html><style>body{margin:0}a{display:block;height:48px}</style>"+
@@ -110,6 +114,9 @@ def workload(row,blank,visit,select):
     assert documents==[f"/page/{n}" for n in range(10)],documents
     assert sorted(p for p,_ in hits if p.startswith("/ready/"))==[f"/ready/{n}" for n in range(10)]
     row["ten_documents"]=len(documents)
+    expected=[(f"/{kind}/{i}",authority) for i,authority in enumerate(authorities) for kind in ("page","ready")]
+    assert sorted(origins)==sorted(expected),origins
+    row["distinct_hosts"]=len({authority for _,authority in origins})
 
 def native(root,row):
     with ZipFile(folder+".zip") as z:z.extractall(root)
@@ -129,13 +136,13 @@ def native(root,row):
                          and ui.IsWindowVisible(ui.GetDlgItem(h,124))),None),"native home")
         row["native_home_ms"]=round((time.monotonic()-t)*1000)
         def cmd(n):
-            ui.SendMessageW(h,0x111,n,0)
+            send_checked(h,0x111,n,0)
         def visit(i):
-            value=ctypes.create_unicode_buffer(base+f"/page/{i}")
-            assert ui.SendMessageW(ui.GetDlgItem(h,107),0xc,0,ctypes.addressof(value))
+            value=ctypes.create_unicode_buffer(f"http://{authorities[i]}/page/{i}")
+            assert send_checked(ui.GetDlgItem(h,107),0xc,0,ctypes.addressof(value))
             cmd(108)
         workload(row,lambda:cmd(105),visit,lambda i:cmd(200+i))
-        assert ui.SendMessageW(ui.GetDlgItem(h,104),0x1304,0,0)==10
+        assert send_checked(ui.GetDlgItem(h,104),0x1304,0,0)==10
         ui.PostMessageW(h,0x111,138,0)
         c.dismiss(c.dialog("休眠后台标签"),6)
         time.sleep(2)
@@ -145,6 +152,9 @@ def native(root,row):
         row["wake_ms"]=ready(0,t)
         ui.PostMessageW(h,0x10,0,0)
         assert app.wait(30)==0
+    except (AssertionError,TimeoutError,subprocess.TimeoutExpired):
+        diagnostics(app,path)
+        raise
     finally:
         if app.poll() is None:app.terminate();app.wait(10)
 
@@ -165,7 +175,7 @@ def background(root,row):
         tabs=ui.GetDlgItem(h,104)
         addr=ui.GetDlgItem(h,107)
         value=ctypes.create_unicode_buffer(base+"/links")
-        assert ui.SendMessageW(addr,0xc,0,ctypes.addressof(value))
+        assert send_checked(addr,0xc,0,ctypes.addressof(value))
         assert ui.PostMessageW(h,0x111,108,0)
         wait(lambda:any(p=="/links-ready" for p,_ in hits),"link page")
         sample(row,"before")
@@ -178,8 +188,8 @@ def background(root,row):
             for msg,flags in [(0x200,0),(0x207,16),(0x208,0)]:
                 assert ui.PostMessageW(widgets[0],msg,flags,point)
                 time.sleep(.08)
-            wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==i+1,f"middle click {i}")
-            assert ui.SendMessageW(tabs,0x130b,0,0)==0 and text(addr)==base+"/links"
+            wait(lambda:send_checked(tabs,0x1304,0,0)==i+1,f"middle click {i}")
+            assert send_checked(tabs,0x130b,0,0)==0 and text(addr)==base+"/links"
             if not lazy:wait(lambda:any(p==f"/loaded/{i}" for p,_ in hits),f"background script {i}")
         sample(row,"nine")
         row["extra_MiB"]=round(row["nine_MiB"]-row["before_MiB"],2)
@@ -194,6 +204,9 @@ def background(root,row):
             assert documents()==["/article/1"],hits
         assert ui.PostMessageW(h,0x10,0,0)
         assert app.wait(30)==0
+    except (AssertionError,TimeoutError,subprocess.TimeoutExpired):
+        diagnostics(app,path)
+        raise
     finally:
         if app.poll() is None:app.terminate();app.wait(10)
 
@@ -222,7 +235,7 @@ def chrome(root,row):
         def blank():
             tabs.append(call(session+"/window/new",{"type":"tab"})["handle"])
             select(len(tabs)-1)
-        def visit(i):call(session+"/url",{"url":base+f"/page/{i}"})
+        def visit(i):call(session+"/url",{"url":f"http://{authorities[i]}/page/{i}"})
         workload(row,blank,visit,select)
         assert len(call(session+"/window/handles"))==10
     finally:
@@ -235,8 +248,11 @@ def chrome(root,row):
 with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     host="articles.browser.test" if os.environ.get("WORKLOAD") in ("domain","reuse") else "127.0.0.1"
-    assert socket.gethostbyname(host)=="127.0.0.1"
-    base=f"http://{host}:{server.server_port}"
+    cross=os.environ.get("WORKLOAD")=="cross"
+    hosts=[f"mb-site{i}.test" if cross else host for i in range(10)]
+    assert all(socket.gethostbyname(h)=="127.0.0.1" for h in hosts)
+    authorities=[f"{h}:{server.server_port}" for h in hosts]
+    base="http://"+authorities[0]
     try:
         cases=[("mybrowser",native),("chrome",chrome)]
         if os.environ.get("WORKLOAD")=="background":
@@ -249,7 +265,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
                 # Abort rather than accidentally include any unrelated process.
                 assert counters(name)[0]==0
                 hits.clear()
-                row={"host":host,"round":run+1,"exe":name,"mode":mode}
+                origins.clear()
+                row={"host":",".join(hosts) if cross else host,"round":run+1,"exe":name,"mode":mode}
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
                     test(Path(root),row)
                 measurements.append(row)

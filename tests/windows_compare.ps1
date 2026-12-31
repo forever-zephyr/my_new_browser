@@ -2,7 +2,7 @@
 # Do not change DNS for public sites or add switches to either browser.
 $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
-if ($env:WORKLOAD -notin @("domain","reuse")) {
+if ($env:WORKLOAD -notin @("domain","reuse","cross")) {
     python -u tests/windows_compare.py
     return
 }
@@ -11,11 +11,18 @@ if ($env:GITHUB_ACTIONS -ne "true" -or $env:RUNNER_ENVIRONMENT -ne "github-hoste
 }
 $hostsPath = Join-Path $env:SystemRoot "System32/drivers/etc/hosts"
 $original = [IO.File]::ReadAllBytes($hostsPath)
-if ([Text.Encoding]::ASCII.GetString($original) -match 'articles\.browser\.test') {
-    throw "Test domain already in use"
+$domains = @("articles.browser.test")
+if ($env:WORKLOAD -eq "cross") {
+    $domains = @(0..9 | ForEach-Object { "mb-site$_.test" })
+}
+$entries = foreach ($domain in $domains) {
+    if ([Text.Encoding]::ASCII.GetString($original) -match [regex]::Escape($domain)) {
+        throw "Test domain already in use"
+    }
+    "127.0.0.1 $domain"
 }
 try {
-    [IO.File]::AppendAllText($hostsPath, "`r`n127.0.0.1 articles.browser.test`r`n", [Text.Encoding]::ASCII)
+    [IO.File]::AppendAllLines($hostsPath, [string[]](@("") + $entries), [Text.Encoding]::ASCII)
     python -u tests/windows_compare.py
 } finally {
     [IO.File]::WriteAllBytes($hostsPath,$original)
