@@ -71,3 +71,7 @@ P3 新增独立 mb-update.exe。Windows 打包步骤通过 tests/windows_update.
 发布任务 163686242936 核对 CEF 264 个文件、阅读版 16 个、Linux 16 个及 Android 15 个。gh release view v0.4.1 --json assets,isDraft,isPrerelease 与 gh release download v0.4.1 --pattern SHA256SUMS --output - 的 15 个摘要逐一一致。Windows 完整包 237768040 字节，SHA-256 为 078d591cf37962cd097fa7b5d0049d75e0bf266d0032d8dc1a0cb5ef7c5d88f8，差分更新 8 个文件，共 702024 字节。阅读版整包 539736 字节，差分 507479 字节。
 
 新增 windows-upgrade.yml，可用 gh workflow run windows-upgrade.yml -f previous=v0.3.1 发起单独的公开发布后演练，验证两个实际增量附件的下载、等待退出、替换文件、保留用户数据、与完整包一致和重启。旧版没有助手，仅在隔离副本为旧版添加同版本号的更新程序，不能据此认定旧包原生支持自动更新。
+
+## 2026-12-31 00:58 UTC · 公开增量包复验成功
+
+[52874449710](https://github.com/forever-zephyr/my_new_browser/actions/runs/52874449710) 任务 163687673301 在 Windows 2022、提交 2607052 执行 tests/windows_release_upgrade.py。以 v0.3.1 两种原始 ZIP 的隔离副本加上按旧版本号构建的迁移助手演练升级。助手真实联网获取的阅读版差分为 507479 字节，SHA-256 为 81fa96577c831646833317e80f748eb812e6be4999dc8bef309d20de53117ae7。完整版差分为 702024 字节，SHA-256 为 c2b8ea3460f2bf1fb58677d5f3c6526ea2a0272866e7eafed65fb250f89b6193。退出前仍是旧版清单，退出后两档的 BUILDINFO.json 和所有受管文件均与正式整包一致，用户目录测试文件、目录外自定义文件保留，重新打开首页并正常退出。未模拟断电或真实用户配置。首次升级请使用完整 ZIP。

@@ -43,6 +43,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 [公开差分复验](https://github.com/forever-zephyr/my_new_browser/actions/runs/52874449710) 两档 Windows 的临时旧版副本补充迁移助手后，升级、文件校验、保留用户数据和重新启动均通过。
 - 2026-12-31 [v0.4.1](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.4.1) 发布，八项任务通过。首次升级使用完整 ZIP，后续可选自动更新。
 - 2026-12-31 [Windows 两档回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52870283768) 通过，包含 MV3 弹窗、下载、历史、主题与后台标签释放。
 - 2026-12-31 按 P0 至 P3 规划启动下一阶段 Windows 开发。
