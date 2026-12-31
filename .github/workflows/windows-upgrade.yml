@@ -1,0 +1,37 @@
+name: Windows release upgrade
+on:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Previous stable tag with a published delta to latest
+        required: true
+        default: v0.3.1
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build a migration helper for releases predating the updater
+        env:
+          PREVIOUS: ${{ inputs.previous }}
+        run: |
+          if ($env:PREVIOUS -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected vMAJOR.MINOR.PATCH' }
+          python ci/deps.py
+          cmake -S . -B build -A x64 "-DMB_VERSION=$($env:PREVIOUS.Substring(1))"
+          cmake --build build --target mb-update --config Release --parallel 3
+      - name: Fetch and verify public release archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.previous }}
+        run: |
+          gh release view "$env:PREVIOUS" --json tagName,assets | Set-Content previous.json -Encoding utf8
+          gh release view --json tagName,assets | Set-Content latest.json -Encoding utf8
+          gh release download "$env:PREVIOUS" --pattern "mybrowser-windows-*-x64.zip" --dir previous
+          gh release download --pattern "mybrowser-windows-*-x64.zip" --dir latest
+      - name: Apply public deltas after exit and relaunch each browser
+        run: python -u tests/windows_release_upgrade.py

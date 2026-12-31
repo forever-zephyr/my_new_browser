@@ -63,3 +63,11 @@ P3 新增独立 mb-update.exe。Windows 打包步骤通过 tests/windows_update.
 [52872537031](https://github.com/forever-zephyr/my_new_browser/actions/runs/52872537031) 静态任务验证了线上 ZIP 和回滚，但手动检查更新时，测试未能在 15 秒内跨进程定位无主提示框。改由助手返回进程退出码，浏览器通过 UI 计时器异步接收并显示有主窗口的结果，仍要求真实 GitHub 检查成功。下载、安装留在助手进程。Android 任务 163681280439 从 repo.maven.apache.org 解析多项 POM 时收到 HTTP 429。仅在 Actions 将 Google 托管的 Maven Central 镜像放在 Central 之前，保留原仓库、插件和签名配置。
 
 该轮 CEF 也在跨进程窗口检查超时，另有一次搜索箭头模拟点击后未提交。日志中进程仍响应，搜索框保留了完整网址；未观察到进程崩溃。继续保留原始鼠标按下、抬起和 HTTP 到达断言，复测。
+
+## 2026-12-31 00:55 UTC · v0.4.1 已发布
+
+[52873390204](https://github.com/forever-zephyr/my_new_browser/actions/runs/52873390204)，提交 95acacc4c792170544284338746ad202d37a1552，八个任务成功。两档 Windows 从菜单运行更新程序，成功检查正式版本。CEF 任务 163684292045 通过十次启动、20 次双击、箭头 HTTP 导航、三次扩展运行时身份验证、2 MiB 下载和会话重开。休眠前后私有字节为 211283968 和 142311424，进程从 7 到 5。八个空白标签增量 0.29 MiB，无额外主页请求。未再观察到上一轮箭头超时，原因仍未确认。Android 预览签名、模拟器和权限检查通过。
+
+发布任务 163686242936 核对 CEF 264 个文件、阅读版 16 个、Linux 16 个及 Android 15 个。gh release view v0.4.1 --json assets,isDraft,isPrerelease 与 gh release download v0.4.1 --pattern SHA256SUMS --output - 的 15 个摘要逐一一致。Windows 完整包 237768040 字节，SHA-256 为 078d591cf37962cd097fa7b5d0049d75e0bf266d0032d8dc1a0cb5ef7c5d88f8，差分更新 8 个文件，共 702024 字节。阅读版整包 539736 字节，差分 507479 字节。
+
+新增 windows-upgrade.yml，可用 gh workflow run windows-upgrade.yml -f previous=v0.3.1 发起单独的公开发布后演练，验证两个实际增量附件的下载、等待退出、替换文件、保留用户数据、与完整包一致和重启。旧版没有助手，仅在隔离副本为旧版添加同版本号的更新程序，不能据此认定旧包原生支持自动更新。
