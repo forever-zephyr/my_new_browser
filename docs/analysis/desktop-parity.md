@@ -115,3 +115,9 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 09:35 UTC · 后台窗口可见性
 
 [52939663786](https://github.com/forever-zephyr/my_new_browser/actions/runs/52939663786) 静态版通过，CEF 首次提交、重定向、图标与第一次中键成功，但开启延迟模式后第二次中键未增加标签。日志中首次可见 Chrome_WidgetWin_1 仅 1376870，第二次却同时出现 1638588 和 1376870，测试命中了前者。证明只检查选中索引和地址不够。增加后台窗口创建后、加载与切换时的隐藏校正，拦截后台页面抢焦点，资源窗口关闭后归还前台页面焦点。测试强制要求只有一个可见 Chromium 窗口，不通过选择特定窗口绕开。
+
+## 2026-12-31 09:48 UTC · 分离导航与启动诊断
+
+[52940764641](https://github.com/forever-zephyr/my_new_browser/actions/runs/52940764641) 在 a435aa3 上两次中键都只见一个 262750 前台窗口。第三个标签创建后没有额外请求，切换时也未收到第二个 /other 或脚本回报。任务 163906257830 同时在扩展第六次启动卡住，CefInitialize 后主线程在等 SRW 锁，不能仅凭调用栈判定锁的来源。
+
+保留重复链接，另加不同目标的用例，分别等待选中、地址、请求、脚本和唯一可见窗口。扩展七次启动改用 MB_STARTUP_TRACE 记录宿主阶段和标签编号，保留日常 Chromium 日志级别。MB_CEF_TEST_LOG 仍可单独开启详细诊断。结果待 Windows Actions 验证。

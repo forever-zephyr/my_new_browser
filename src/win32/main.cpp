@@ -81,6 +81,16 @@ void showPage();
 void tryExit();
 #ifdef MB_CEF
 extensions::Manager extensionManager;
+// Host-only diagnostics keep Chromium's production logging level and never record URLs.
+void checkpoint(const char* stage,int tab=0){
+    static const bool enabled=GetEnvironmentVariableW(L"MB_STARTUP_TRACE",nullptr,0)>0||
+                              GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0;
+    if(!enabled)return;
+    std::ofstream log(root.parent_path()/L"startup.log",std::ios::app);
+    log<<GetTickCount64()<<" "<<stage;
+    if(tab)log<<" tab="<<tab;
+    log<<"\n";
+}
 #endif
 namespace suggestions { void hide(); bool key(int); }
 int toolbarInset{};
@@ -254,6 +264,7 @@ public:
     }
     void OnAfterCreated(CefRefPtr<CefBrowser> b) override{
         if(auto* p=findTab(id)){
+            checkpoint("created",id);
             p->web=b;p->pending=false;
             if(quitting){PostMessageW(win,WM_APP+9,0,0);return;}
             if(p->muted)b->GetHost()->SetAudioMuted(true);
@@ -294,6 +305,7 @@ public:
         if(!pages.empty()&&findTab(id)==&current())note("Renderer stopped: "+message.ToString());
     }
     void OnLoadEnd(CefRefPtr<CefBrowser> b,CefRefPtr<CefFrame> f,int code) override{
+        if(f&&f->IsMain())checkpoint("load ended",id);
         if(f&&f->IsMain()&&findTab(id)&&code>=200&&code<400)visit(f->GetURL().ToString());
         if(f && f->IsMain() && !pages.empty() && findTab(id)==&current()){
             b->GetHost()->SetZoomLevel(std::log(config.zoom/100.0)/std::log(1.2));
@@ -380,6 +392,7 @@ void createWeb(Tab& p,const string& url,bool background){
     info.runtime_style=CEF_RUNTIME_STYLE_CHROME;
     CefBrowserSettings opts;
     opts.javascript=config.javascript?STATE_ENABLED:STATE_DISABLED;
+    checkpoint(background?"create background":"create foreground",p.id);
     p.pending=CefBrowserHost::CreateBrowser(info,new Client(p.id),url,opts,nullptr,nullptr);
     if(!p.pending)throw Error("Cannot create browser");
 }
@@ -428,6 +441,7 @@ void createTab(string url,bool background){
         auto& t=pages.back();t.url=url;
         if(desktop.lazyBackground&&!desktop.protectedSites.contains(siteOf(url))){
             t.sleeping=true;t.deferred=true;
+            checkpoint("deferred",t.id);
         }else{
             try{createWeb(t,url,true);}catch(...){pages.pop_back();throw;}
         }
@@ -1021,11 +1035,15 @@ int run(HINSTANCE instance){
     // Publish the window only after the selected tab and its edit controls
     // agree. A first keystroke must not race the initial address update.
     buildBookmarks();layout();
+#ifdef MB_CEF
+    checkpoint("window ready");
+#endif
     startSession();
     ShowWindow(win,SW_SHOW);
     if(current().url.empty())SetFocus(bar);
     if(automaticUpdates())checkUpdates(true);
 #ifdef MB_CEF
+    checkpoint("message loop");
     CefRunMessageLoop();
 #else
     MSG msg;
@@ -1048,12 +1066,6 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     if(!sandbox)return 2;
     paths();
     mb::cef_files::prepare(root.parent_path());
-    auto checkpoint=[](const char* stage){
-        if(GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0){
-            std::ofstream log(root.parent_path()/L"startup.log",std::ios::app);
-            log<<GetTickCount64()<<" "<<stage<<"\n";
-        }
-    };
     checkpoint("prepared");
     CefSettings settings;
     CefString(&settings.root_cache_path)=(root/L"chromium").wstring();

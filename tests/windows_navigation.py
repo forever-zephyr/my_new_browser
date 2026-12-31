@@ -1,5 +1,6 @@
 """Run in the real CEF ZIP on the Windows Actions desktop."""
 import ctypes
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import struct
@@ -33,8 +34,11 @@ class Page(BaseHTTPRequestHandler):
             data=icon
         elif self.path=="/landing":
             data=b"""<title>Navigation</title><link rel="icon" href="/brand.png">
-            <a href="/other" style="position:fixed;inset:0">Open tab</a>
+            <a href="/other" style="position:fixed;inset:0 50% 0 0">Editor</a>
+            <a href="/deferred" style="position:fixed;inset:0 0 0 50%">Deferred</a>
             <script>onload=()=>fetch('/ready')</script>"""
+        elif self.path=="/deferred":
+            data=b"""<title>Deferred</title><script>onload=()=>fetch('/deferred-ready')</script>"""
         elif self.path=="/other":
             data=b"""<title>Editor</title><input style="position:fixed;inset:0;width:100%;height:100%">
             <script>window.addEventListener('mousedown',()=>{
@@ -50,7 +54,9 @@ class Page(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 def exercise(folder,base):
-    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
+    trace=folder/"startup.log"
+    trace.unlink(missing_ok=True)
+    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_STARTUP_TRACE="1"))
     try:
         c=Controls(app,None)
         main=c.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mynewbrowser"),None),"main window")
@@ -64,13 +70,15 @@ def exercise(folder,base):
             assert ui.SendMessageW(address,0xc,0,ctypes.addressof(data))
         def send(cmd):
             assert ui.PostMessageW(main,0x111,cmd,0)
-        def click_page(middle=False):
+        def visible_page():
             widgets=[(kind(h),h) for h in visible(app.pid,main) if kind(h).startswith("chrome_")]
             print("Visible page windows",widgets,flush=True)
             targets=[h for name,h in widgets if name.startswith("chrome_widgetwin")]
             assert len(targets)==1,("only the selected page may be visible",widgets)
-            target=targets[0]
-            point=(140<<16)|240 if middle else (190<<16)|300
+            return targets[0]
+        def click_page(middle=False,x=240):
+            target=visible_page()
+            point=(140<<16)|x if middle else (190<<16)|300
             for message,flags in [(0x200,0),(0x207,16),(0x208,0)] if middle else [(0x200,0),(0x201,1),(0x202,0)]:
                 assert ui.PostMessageW(target,message,flags,point)
                 time.sleep(.08)
@@ -95,7 +103,7 @@ def exercise(folder,base):
         assert ui.SendMessageW(tabs,0x1304,0,0)==2 and ui.SendMessageW(tabs,0x130b,0,0)==0
         assert text(address)==base+"/landing"
         # Default middle click has already loaded a page. Opt in and open
-        # the same no-store link again. This third tab must stay local.
+        # a distinct link, then repeat the editor link. Both must stay local.
         def lazy(enabled):
             send(149)
             manager=c.dialog("标签页资源")
@@ -104,15 +112,27 @@ def exercise(folder,base):
             c.dismiss(manager,2)
         lazy(True)
         time.sleep(.8)
-        click_page(True)
-        c.wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==3,"deferred tab")
-        time.sleep(1)
-        assert requests.count("/other")==1 and ui.SendMessageW(tabs,0x130b,0,0)==0
-        send(202)
-        c.wait(lambda:requests.count("/editor-ready")==2,"activate deferred tab")
-        assert requests.count("/other")==2
-        send(106)
-        c.wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==2,"close deferred page")
+        def deferred(x,path,signal,prior):
+            click_page(True,x)
+            c.wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==3,"deferred tab")
+            time.sleep(1)
+            assert requests.count(path)==requests.count(signal)==prior
+            assert ui.SendMessageW(tabs,0x130b,0,0)==0 and text(address)==base+"/landing"
+            send(202)
+            c.wait(lambda:ui.SendMessageW(tabs,0x130b,0,0)==2,"select deferred tab")
+            c.wait(lambda:text(address)==base+path,"deferred URL")
+            c.wait(lambda:requests.count(path)>prior,"deferred document request")
+            c.wait(lambda:requests.count(signal)>prior,"deferred script")
+            assert requests.count(signal)==requests.count(path)==prior+1
+            visible_page()
+            send(106)
+            c.wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==2,"close deferred page")
+            send(200)
+            c.wait(lambda:text(address)==base+"/landing","return to original page")
+            time.sleep(.8)
+        deferred(720,"/deferred","/deferred-ready",0)
+        assert requests.count("/other")==1
+        deferred(240,"/other","/editor-ready",1)
         lazy(False)
         print("Verified no background request until tab selection",flush=True)
         send(201)
@@ -137,6 +157,7 @@ def exercise(folder,base):
         print("Verified background open, canceled exit, reloaded first page and preserved editor",flush=True)
     finally:
         print("Navigation requests",requests,flush=True)
+        if trace.exists():print("Navigation stages",trace.read_text(),flush=True)
         gate.set()
         if app.poll() is None:
             app.terminate()
