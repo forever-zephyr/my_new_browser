@@ -6,6 +6,7 @@ namespace mb {
 struct Activity {
     std::vector<string> history,tabs;
     int selected=0;
+    std::vector<int> pinned;
     bool restore=false,record=true;
     void visit(const string& url);
     string dump() const;

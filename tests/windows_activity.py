@@ -65,13 +65,35 @@ def check(restored):
             send(137)
             c.wait(lambda:(folder/"data/theme.txt").is_file(),"persist dark theme")
             assert (folder/"data/theme.txt").read_text()=="dark"
+            # A settings repaint must not overwrite an address draft or its selection.
+            address=ui.GetDlgItem(main,107)
+            field(main,107,"本地草稿")
+            ui.SendMessageW(address,0xb1,1,3)
             send(109)
             c.wait(lambda:json.loads(settings.read_bytes())["bookmarks"]==[first],"bookmark")
+            assert text(address)=="本地草稿"
+            assert ui.SendMessageW(address,0xb0,0,0)==(3<<16)|1
             send(105)
             tabs(2)
+            send(200)
+            c.wait(lambda:text(address)=="本地草稿","per-tab omnibox draft")
+            ui.SendMessageW(address,0x100,27,1)
+            assert text(address)==first
+            send(201)
+            c.wait(lambda:text(address)=="","blank new tab")
             field(main,107,second)
             ui.PostMessageW(ui.GetDlgItem(main,107),0x100,13,1)
             c.wait(lambda:visited(second),"record second URL")
+            strip=ui.GetDlgItem(main,104)
+            def drag(x,y):
+                ui.SendMessageW(strip,0x201,1,(20<<16)|x)
+                ui.SendMessageW(strip,0x200,1,(20<<16)|y)
+                ui.SendMessageW(strip,0x202,0,(20<<16)|y)
+            drag(275,60)
+            assert ui.SendMessageW(strip,0x130b,0,0)==0 and text(address)==second
+            drag(60,275)
+            assert ui.SendMessageW(strip,0x130b,0,0)==1 and text(address)==second
+            print("Verified address draft, selection and native tab drag",flush=True)
             send(106)
             tabs(1)
             send(135)

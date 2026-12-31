@@ -31,10 +31,12 @@ int main(){
     activity.visit("https://example.org/new");
     activity.tabs={"","https://example.org/51"};activity.selected=1;
     require(Activity::parse(activity.dump()).tabs.empty());
-    activity.restore=true;
+    activity.restore=true;activity.pinned={1};
     save(path,activity.dump());
     auto session=Activity::parse(read(path));
     require(session.tabs==activity.tabs&&session.selected==1&&!session.record&&session.history==activity.history);
+    require(session.pinned==activity.pinned);
+    activity.pinned={2};rejects([&]{Activity::parse(activity.dump());});activity.pinned.clear();
     activity.tabs[1]="file:///invalid";
     rejects([&]{Activity::parse(activity.dump());});
     activity.selected=2;activity.tabs[1]="";
@@ -46,5 +48,11 @@ int main(){
     require(p.title=="Hello" && p.text.find("hidden")==string::npos && p.text.find("A & B")!=string::npos);
     require(p.links==std::vector<string>{"https://example.org/next"});
     require(address("hello world").find("hello%20world")!=string::npos);
+    require(address("localhost:8080/a")=="http://localhost:8080/a");
+    require(address("[::1]:9000/")=="http://[::1]:9000/");
+    require(address("127.0.0.1:7654")=="http://127.0.0.1:7654");
+    require(address("localhost.example.org")=="https://localhost.example.org");
+    require(address("https://localhost:8080")=="https://localhost:8080");
+    require(address("localhost test").starts_with("https://duckduckgo.com/"));
     std::cout<<"OK "<<version()<<"\n";
 }

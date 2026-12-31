@@ -110,7 +110,6 @@ public:
     void OnDownloadUpdated(CefRefPtr<CefBrowser>,CefRefPtr<CefDownloadItem> item,
                            CefRefPtr<CefDownloadItemCallback> control) override{
         if(!item->IsValid())return;
-        if(quitting&&item->IsInProgress()){control->Cancel();return;}
         auto t=lookup(item->GetId());
         if(!t)return; // May be notified before OnBeforeDownload or after clearing.
         t->active=item->IsInProgress();

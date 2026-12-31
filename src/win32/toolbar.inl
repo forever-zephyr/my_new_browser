@@ -47,6 +47,15 @@ void layoutTabs(int w){
     MoveWindow(GetDlgItem(win,TabList),w-px(42),px(5),px(34),px(34),TRUE);
     InvalidateRect(tabs,nullptr,FALSE);
 }
+int hovered=-1,draggedId=0,dropAt=-1;
+POINT dragStart{};
+int hitTab(HWND h,LPARAM l){
+    RECT r{};GetClientRect(h,&r);
+    int visible=std::min(int(pages.size())-firstTab,tabSlots(r.right));
+    int x=short(LOWORD(l));
+    if(visible<1||x<0||x>=r.right)return -1;
+    return firstTab+std::min(visible-1,x/std::max(1,int(r.right)/visible));
+}
 void paintTabs(HWND h,HDC dc){
     RECT r{};GetClientRect(h,&r);
     auto mem=CreateCompatibleDC(dc);
@@ -63,39 +72,73 @@ void paintTabs(HWND h,HDC dc){
             box(mem,cell,white,12);box(mem,{x,px(26),cell.right,r.bottom},white);
         }else if(PtInRect(&cell,mouse))box(mem,cell,field,12);
         else box(mem,{cell.right-px(1),px(13),cell.right,px(32)},dark?RGB(51,68,92):RGB(185,198,217));
-        if(p.sleeping)label(mem,{x+px(4),cell.top,x+px(37),r.bottom},L"Zz",smallFont,muted);
+        if(i==dropAt)box(mem,{x,px(9),x+px(3),px(39)},accent);
+        if(p.loading)art::icon(mem,Reload,x+px(21),px(24),px(16),accent);
+        else if(p.sleeping)label(mem,{x+px(4),cell.top,x+px(37),r.bottom},L"Zz",smallFont,muted);
+#ifdef MB_CEF
+        else if(p.icon.paint(mem,x+px(13),px(16),px(16),i==selected?white:PtInRect(&cell,mouse)?field:strip)){}
+#endif
         else art::icon(mem,Tabs,x+px(21),px(24),px(18),accent);
+        if(p.pinned)box(mem,{x+px(10),r.bottom-px(3),x+px(32),r.bottom},accent,2);
         auto title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
+#ifdef MB_CEF
+        if(p.muted)title=L"[静音] "+title;
+#endif
         label(mem,{x+px(37),cell.top,cell.right-px(29),r.bottom},title,smallFont,ink,DT_LEFT);
         label(mem,{cell.right-px(29),cell.top,cell.right-px(3),r.bottom},L"×",font,ink);
     }
     BitBlt(dc,0,0,r.right,r.bottom,mem,0,0,SRCCOPY);
     SelectObject(mem,old);DeleteObject(bitmap);DeleteDC(mem);
 }
-LRESULT CALLBACK stripProc(HWND h,UINT m,WPARAM w,LPARAM l){
+LRESULT CALLBACK stripProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     switch(m){
     case TCM_GETITEMCOUNT:return int(pages.size());
     case TCM_GETCURSEL:return selected;
     case WM_ERASEBKGND:return 1;
     case WM_PAINT:{PAINTSTRUCT ps{};paintTabs(h,BeginPaint(h,&ps));EndPaint(h,&ps);return 0;}
     case WM_PRINTCLIENT:paintTabs(h,(HDC)w);return 0;
+    case WM_RBUTTONUP:{
+        int i=hitTab(h,l);
+        if(i>=0){
+            POINT point{short(LOWORD(l)),short(HIWORD(l))};ClientToScreen(h,&point);
+            tabMenu(pages[i].id,point);
+        }
+        return 0;}
+    case WM_LBUTTONDOWN:{
+        int i=hitTab(h,l);
+        if(i>=0){draggedId=pages[i].id;dragStart={short(LOWORD(l)),short(HIWORD(l))};SetCapture(h);}
+        return 0;}
+    case WM_CAPTURECHANGED:
+        draggedId=0;dropAt=-1;InvalidateRect(h,nullptr,FALSE);return 0;
     case WM_MOUSEMOVE:{
+        int i=hitTab(h,l);
+        if(i==hovered&&!draggedId)return 0;
+        hovered=i;
         TRACKMOUSEEVENT ev{sizeof(ev),TME_LEAVE,h,0};TrackMouseEvent(&ev);
+        if(draggedId&&std::abs(int(short(LOWORD(l))-dragStart.x))>GetSystemMetrics(SM_CXDRAG))
+            dropAt=i;
         InvalidateRect(h,nullptr,FALSE);return 0;}
-    case WM_MOUSELEAVE:InvalidateRect(h,nullptr,FALSE);return 0;
+    case WM_MOUSELEAVE:hovered=-1;InvalidateRect(h,nullptr,FALSE);return 0;
     case WM_MBUTTONUP:case WM_LBUTTONUP:{
+        auto source=findTab(draggedId);
+        int to=dropAt;
+        if(GetCapture()==h)ReleaseCapture();
+        if(source&&to>=0){
+            if(to<int(pages.size())&&source->pinned==pages[to].pinned)moveTab(int(source-pages.data()),to);
+            return 0;
+        }
         RECT r{};GetClientRect(h,&r);
         int visible=std::min(int(pages.size())-firstTab,tabSlots(r.right));
         if(visible<=0)return 0;
         int width=std::max(1,int(r.right)/visible),x=LOWORD(l);
         int i=firstTab+x/width;
         if(i>=firstTab+visible)return 0;
-        if(m==WM_MBUTTONUP||x%width>=width-px(31))PostMessageW(win,WM_COMMAND,CloseAt+i,0);
+        if(m==WM_MBUTTONUP||x%width>=width-px(31))PostMessageW(win,WM_APP+10,pages[i].id,0);
         else PostMessageW(win,WM_COMMAND,SelectAt+i,0);
         return 0;}
     }
     return DefWindowProcW(h,m,w,l);
-}
+}catch(const std::exception& e){error(e.what());return 0;}
 void paintButton(const DRAWITEMSTRUCT& d){
     int id=d.CtlID;auto dc=d.hDC;RECT r=d.rcItem;
     bool chip=id==StartHome||id==Saved||id==Manage;
@@ -132,12 +175,15 @@ void paintButton(const DRAWITEMSTRUCT& d){
         auto tint=id==StartHome?accent:id==Saved?(dark?RGB(254,194,94):RGB(166,92,13)):(dark?RGB(95,221,198):RGB(5,126,117));
         art::icon(dc,id,px(24),cy,px(19),tint);
         r.left=px(41);label(dc,r,value(d.hwndItem),smallFont,ink,DT_LEFT);
-    }else art::icon(dc,id,d.rcItem.right/2,cy,px(id==SearchSubmit?23:19),
-                     id==SearchSubmit?white:id==Star&&marked?accent:ink);
+    }else art::icon(dc,id==Reload&&!pages.empty()&&current().loading?StopPage:id,d.rcItem.right/2,cy,px(id==SearchSubmit?23:19),
+                     (d.itemState&ODS_DISABLED)?muted:id==SearchSubmit?white:id==Star&&marked?accent:ink);
 }
 int shortcut(int key,bool ctrl,bool shift,bool alt){
     if(ctrl){
 #ifdef MB_CEF
+        if(key==VK_OEM_PLUS||key==VK_ADD)return ZoomIn;
+        if(key==VK_OEM_MINUS||key==VK_SUBTRACT)return ZoomOut;
+        if(key=='0'||key==VK_NUMPAD0)return ResetZoom;
         if(key=='J'&&!shift&&!alt)return Downloads;
         if(key=='E'&&shift&&!alt)return Extensions;
 #endif
@@ -188,7 +234,7 @@ LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR)
             return 0;
         }
         if(input && w==VK_ESCAPE&&!pages.empty()){
-            SetWindowTextW(h,h==bar?wide(current().url).c_str():L"");SendMessageW(h,EM_SETSEL,0,-1);return 0;
+            SetWindowTextW(h,h==bar?wide(current().url).c_str():L"");if(h==bar)resetAddress();SendMessageW(h,EM_SETSEL,0,-1);return 0;
         }
         if(!input && w==VK_RETURN && h!=view && h!=links){
             SendMessageW(h,BM_CLICK,0,0);return 0;
@@ -197,8 +243,13 @@ LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR)
     if(m==WM_CHAR&&input&&(w==VK_RETURN||w==VK_ESCAPE||w==VK_TAB))return 0;
     if(m==WM_MOUSEMOVE&&!input){
         TRACKMOUSEEVENT ev{sizeof(ev),TME_LEAVE,h,0};TrackMouseEvent(&ev);
-        InvalidateRect(h,nullptr,FALSE);
+        if(!GetPropW(h,L"mb.hover")){
+            SetPropW(h,L"mb.hover",HANDLE(1));InvalidateRect(h,nullptr,FALSE);
+        }
     }
-    if(m==WM_MOUSELEAVE)InvalidateRect(h,nullptr,FALSE);
+    if(m==WM_MOUSELEAVE||m==WM_NCDESTROY){
+        RemovePropW(h,L"mb.hover");
+        if(m==WM_MOUSELEAVE)InvalidateRect(h,nullptr,FALSE);
+    }
     return DefSubclassProc(h,m,w,l);
 }

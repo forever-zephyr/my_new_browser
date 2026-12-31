@@ -14,6 +14,7 @@ void Activity::visit(const string& url){
 string Activity::dump()const{
     json doc={{"schema",1},{"record",record},{"restore",restore},{"selected",restore?selected:0},
               {"tabs",restore?json(tabs):json::array()},{"history",json::array()}};
+    if(restore&&!pinned.empty())doc["pinned"]=pinned;
     size_t used=doc.dump().size();
     if(used>config_limit)throw Error("Session too large");
     for(const auto& url:history){
@@ -38,6 +39,14 @@ Activity Activity::parse(const string& source){
         a.selected=doc.at("selected").get<int>();
         a.history=doc.at("history").get<std::vector<string>>();
         a.tabs=doc.at("tabs").get<std::vector<string>>();
+        if(doc.contains("pinned")){
+            auto& pins=doc.at("pinned");
+            if(!pins.is_array()||pins.size()>a.tabs.size())throw Error("Invalid pinned tabs");
+            for(auto& index:pins){
+                if(!index.is_number_integer()||index<0||index>=a.tabs.size())throw Error("Invalid pinned tab index");
+                a.pinned.push_back(index.get<int>());
+            }
+        }
         if((!a.restore&&!a.tabs.empty())||a.selected>=std::max(1,int(a.tabs.size())))throw Error("Invalid session");
         for(const auto& url:a.tabs)if(!url.empty()&&!is_url(url))throw Error("Invalid session URL");
         for(const auto& url:a.history)if(!is_url(url))throw Error("Invalid history URL");

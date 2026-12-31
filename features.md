@@ -33,6 +33,12 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
+- in progress · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。
+- planned · v0.6 本地快捷网站、地址联想、书签栏和书签管理。
+- planned · v0.7 受保护的后台释放、资源视图、绘制和下载优化。
+- planned · v0.8 设置中心、临时隐私会话与站点权限。
+- planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。
+- planned · v1.0 内核裁剪、同机性能对照和稳定版发布。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
 
@@ -43,6 +49,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 开始 [轻量浏览器开发与验证](docs/analysis/desktop-parity.md)，沿用原生窗口和按需创建的网页后端。
 - 2026-12-31 [公开差分复验](https://github.com/forever-zephyr/my_new_browser/actions/runs/52874449710) 两档 Windows 的临时旧版副本补充迁移助手后，升级、文件校验、保留用户数据和重新启动均通过。
 - 2026-12-31 [v0.4.1](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.4.1) 发布，八项任务通过。首次升级使用完整 ZIP，后续可选自动更新。
 - 2026-12-31 [Windows 两档回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/52870283768) 通过，包含 MV3 弹窗、下载、历史、主题与后台标签释放。

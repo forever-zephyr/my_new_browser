@@ -88,13 +88,19 @@ void Action::decode()try{
     if(!dimension(16)||!dimension(20))return;
     auto image=CefImage::CreateImage();
     if(!image || !image->AddPNG(1,bytes.data(),bytes.size()))return;
+    decodeImage(image.get());
+}catch(const std::exception&){pixels.clear();}
+
+void Bitmap::decodeImage(CefImage* image)try{
+    pixels.clear();
+    if(!image)return;
     auto bitmap=image->GetAsBitmap(1,CEF_COLOR_TYPE_BGRA_8888,CEF_ALPHA_TYPE_PREMULTIPLIED,width,height);
     if(!bitmap || width<1 || height<1 || width>512 || height>512 || bitmap->GetSize()!=size_t(width*height*4))return;
     pixels.resize(bitmap->GetSize());
     if(bitmap->GetData(pixels.data(),pixels.size(),0)!=pixels.size())pixels.clear();
 }catch(const std::exception&){pixels.clear();}
 
-bool Action::paint(HDC dc,int x,int y,int size,COLORREF background) const{
+bool Bitmap::paint(HDC dc,int x,int y,int size,COLORREF background) const{
     if(pixels.empty())return false;
     auto copy=pixels;
     const int bg[]={GetBValue(background),GetGValue(background),GetRValue(background)};

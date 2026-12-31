@@ -3,11 +3,14 @@ std::vector<string> recentlyClosed;
 constexpr UINT_PTR ActivityTimer=21;
 void persistActivity(){
     KillTimer(win,ActivityTimer);
-    activity.tabs.clear();
+    activity.tabs.clear();activity.pinned.clear();
     activity.selected=0;
     if(activity.restore){
         activity.selected=selected;
-        for(const auto& tab:pages)activity.tabs.push_back(is_url(tab.url)?tab.url:"");
+        for(const auto& tab:pages){
+            if(tab.pinned)activity.pinned.push_back(int(activity.tabs.size()));
+            activity.tabs.push_back(is_url(tab.url)?tab.url:"");
+        }
     }
     save(root/L"activity.json",activity.dump());
 }
@@ -29,8 +32,9 @@ void startSession(){
             Tab t{++lastId};t.url=url;t.sleeping=!url.empty();
             pages.push_back(std::move(t));
         }
+        for(int i:activity.pinned)pages[i].pinned=true;
         selected=activity.selected;showPage();
-    }else createTab(fs::exists(file)?config.home:"");
+    }else createTab(config.home!=Config{}.home||fs::exists(root/L"start-home")?config.home:"");
 }
 struct Library {
     bool saved;

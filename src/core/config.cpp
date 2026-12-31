@@ -19,6 +19,13 @@ bool is_url(const string& s) {
 string address(string s) {
     if (is_url(s)) return s;
     if (s.empty() || s.find("://")!=string::npos) throw Error("Invalid address");
+    auto host=s.substr(0,s.find_first_of("/?#"));
+    auto local=host;
+    std::transform(local.begin(),local.end(),local.begin(),[](unsigned char c){return char(std::tolower(c));});
+    bool loopback=local=="localhost"||local.starts_with("localhost:")||local=="[::1]"||local.starts_with("[::1]:")
+                  ||local=="127.0.0.1"||local.starts_with("127.0.0.1:");
+    if(loopback&&is_url("http://"+s))return "http://"+s;
+    if(host.starts_with("[")&&host.find(']')!=string::npos&&is_url("https://"+s))return "https://"+s;
     if (s.find(' ')==string::npos && s.find('.')!=string::npos && is_url("https://"+s))
         return "https://"+s;
     string out="https://duckduckgo.com/?q=";

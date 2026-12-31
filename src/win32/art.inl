@@ -67,6 +67,7 @@ void icon(HDC dc,int id,int x,int y,int size,COLORREF color){
     case SearchBox:Ellipse(g.dc,g.X(3),g.Y(3),g.X(17),g.Y(17));line({{15,15},{21,21}});break;
     case Back:line({{20,12},{4,12},{11,5}});line({{4,12},{11,19}});break;
     case Next:case SearchSubmit:line({{4,12},{20,12},{13,5}});line({{20,12},{13,19}});break;
+    case StopPage:line({{5,5},{19,19}});line({{5,19},{19,5}});break;
     case Reload:Arc(g.dc,g.X(4),g.Y(4),g.X(20),g.Y(20),g.X(19),g.Y(8),g.X(20),g.Y(12));line({{19,3},{19,8},{14,8}});break;
     case StartHome:case Home:
         line({{2,11},{12,3},{22,11}});line({{5,9},{5,20},{10,20},{10,14},{14,14},{14,20},{19,20},{19,9}});
