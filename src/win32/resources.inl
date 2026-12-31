@@ -29,7 +29,7 @@ struct Resources {
         auto origin=p?siteOf(p->url):string();
         bool keep=desktop.protectedSites.contains(origin);
         SetDlgItemTextW(h,IDC_PROTECT,keep?L"解除站点保护":L"保护此站点");
-        EnableWindow(GetDlgItem(h,IDC_PROTECT),!origin.empty());
+        EnableWindow(GetDlgItem(h,IDC_PROTECT),p&&!p->temporary&&!origin.empty());
         EnableWindow(GetDlgItem(h,IDC_DISCARD),p&&canDiscard(*p));
         EnableWindow(GetDlgItem(h,IDOK),p!=nullptr);
 #ifdef MB_CEF
@@ -49,6 +49,7 @@ struct Resources {
         for(auto& tab:pages){
             nextIds.push_back(tab.id);
             wstring state=&tab==&current()?L"当前":tab.deferred?L"待加载":tab.sleeping?L"已休眠":tab.url.empty()?L"本地":L"后台";
+            if(tab.temporary)state+=L" · 临时";
             if(tab.pinned)state+=L" · 固定";
             if(desktop.protectedSites.contains(siteOf(tab.url)))state+=L" · 保护";
             if(tab.loading)state+=L" · 加载中";
@@ -132,7 +133,7 @@ struct Resources {
         }
         if(!p)return FALSE;
         if(id==IDC_TASKS&&HIWORD(w)==LBN_SELCHANGE){self->describe();return TRUE;}
-        if(id==IDC_PROTECT){
+        if(id==IDC_PROTECT&&!p->temporary){
             auto key=siteOf(p->url);
             if(key.empty())return TRUE;
             auto next=desktop;

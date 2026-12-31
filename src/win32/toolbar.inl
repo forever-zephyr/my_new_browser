@@ -83,6 +83,7 @@ void paintTabs(HWND h,HDC dc){
         if(p.pinned)box(mem,{x+px(10),r.bottom-px(3),x+px(32),r.bottom},accent,2);
         auto title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
 #ifdef MB_CEF
+        if(p.temporary)title=L"[临时] "+title;
         if(p.muted)title=L"[静音] "+title;
 #endif
         label(mem,{x+px(37),cell.top,cell.right-px(29),r.bottom},title,smallFont,ink,DT_LEFT);
@@ -223,6 +224,7 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
         if(key==VK_OEM_PLUS||key==VK_ADD)return ZoomIn;
         if(key==VK_OEM_MINUS||key==VK_SUBTRACT)return ZoomOut;
         if(key=='0'||key==VK_NUMPAD0)return ResetZoom;
+        if(key=='N'&&shift&&!alt)return PrivateTab;
         if(key=='J'&&!shift&&!alt)return Downloads;
         if(key=='E'&&shift&&!alt)return Extensions;
 #endif

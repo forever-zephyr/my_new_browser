@@ -58,9 +58,9 @@ void update(){
         for(auto& row:rows)if(row.url==url)return;
         rows.push_back({tab,url,type+(title.empty()?wstring():wide(title).substr(0,44)+L"  ·  ")+line});
     };
-    for(auto& p:pages)if(&p!=&current())add(p.id,p.url,L"切换到标签页    ",p.title);
+    for(auto& p:pages)if(&p!=&current()&&p.temporary==current().temporary)add(p.id,p.url,L"切换到标签页    ",p.title);
     for(auto& url:config.bookmarks){if(rows.size()==6)break;add(0,url,L"书签    ",{});}
-    if(activity.record)for(auto& url:activity.history){if(rows.size()==6)break;add(0,url,L"历史记录    ",{});}
+    if(!current().temporary&&activity.record)for(auto& url:activity.history){if(rows.size()==6)break;add(0,url,L"历史记录    ",{});}
     if(rows.empty())return;
     if(!list){
         list=CreateWindowExW(0,L"LISTBOX",L"本地建议",WS_CHILD|WS_CLIPSIBLINGS|WS_BORDER|LBS_NOINTEGRALHEIGHT|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS,
@@ -98,6 +98,7 @@ struct TabSearch {
         matches.clear();SendMessageW(list,LB_RESETCONTENT,0,0);
         for(auto& page:pages){
             wstring line=page.url.empty()?L"新标签页":wide(page.title.empty()?page.url:page.title+"    "+page.url);
+            if(page.temporary)line=L"[临时] "+line;
             if(!suggestions::contains(line,query))continue;
             matches.push_back(page.id);
             SendMessageW(list,LB_ADDSTRING,0,(LPARAM)line.c_str());

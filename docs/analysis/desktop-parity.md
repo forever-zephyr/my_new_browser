@@ -147,3 +147,11 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 仓库根目录基线 97c070f，工作树起初干净。复核旧设置分散在主菜单、历史、资源和更新命令中。启动时原逻辑会直接访问自定义首页。使用 Win32 资源对话框按需显示五个分区，将恢复会话之外的启动选择存入本地 activity.json，不更改同步格式，扩展与缩放命令归入二级菜单。
 
 计划由 Windows 2022 Actions 在两种 ZIP 上执行 python -u tests/windows_preferences.py <解压目录> cef 或 static，验证无效地址拒绝、各分区的读写、拒绝更新、关闭历史、切换窗口和连续三次启动。测试只访问随机端口的回环服务，检查本地启动零请求和首页启动一次请求。测试前后使用临时目录，保留 preferences.png 供界面复核。
+
+## 2026-12-31 10:26 UTC · 临时标签设计与验证范围
+
+基线 30d102b，设置测试 [52946954227](https://github.com/forever-zephyr/my_new_browser/actions/runs/52946954227) 静态阅读版任务 163927004963 成功，复核 screen-static 18321169246 中的 preferences.png，CEF 仍在运行。直接阅读固定版本 CEF 的 [RequestContext](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_request_context.h)、[缓存设置](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/internal/cef_types.h) 与 [实现](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/browser/request_context_impl.cc)。空 cache_path 提供内存上下文，安装级数据仍可写到 root_cache_path。不同上下文不会共用渲染进程。选择与普通页面共用宿主、独立创建临时上下文，不把名称或网址传给宿主历史、最近关闭列表及会话文件。
+
+计划通过 Windows Actions 执行 python -u tests/windows_temporary.py <CEF 解压目录>，用随机端口回环页写测试标记，检查普通与临时 Cookie 和 localStorage 互相独立、临时中键子页和 Ctrl+T 共享、最后一个临时标签关闭后新会话为空，并检查 activity.json 的顺序和选择索引。未声称能消除操作系统、站点、网络或人工下载留下的记录。
+
+10:26 UTC 补记，52946954227 的 Windows 完整版任务 163927005139 也已成功。设置窗口五个分区、无效输入、取消自动更新、三次启动与回环首页请求均通过。

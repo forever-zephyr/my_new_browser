@@ -7,8 +7,9 @@ void persistActivity(){
     activity.tabs.clear();activity.pinned.clear();
     activity.selected=0;
     if(activity.restore){
-        activity.selected=selected;
         for(const auto& tab:pages){
+            if(tab.temporary)continue;
+            if(&tab==&current())activity.selected=int(activity.tabs.size());
             if(tab.pinned)activity.pinned.push_back(int(activity.tabs.size()));
             activity.tabs.push_back(is_url(tab.url)?tab.url:"");
         }
@@ -138,6 +139,6 @@ struct Library {
         auto result=DialogBoxParamW(reinterpret_cast<HINSTANCE>(&__ImageBase),MAKEINTRESOURCEW(IDD_LIBRARY),
                                     win,proc,reinterpret_cast<LPARAM>(this));
         if(result==-1)throw Error("Cannot open library");
-        if(result==IDOK&&!target.empty()&&!quitting)createTab(target);
+        if(result==IDOK&&!target.empty()&&!quitting)createTab(target,false,current().temporary);
     }
 };

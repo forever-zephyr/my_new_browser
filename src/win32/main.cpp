@@ -17,6 +17,7 @@
 #include "include/cef_app.h"
 #include "include/cef_client.h"
 #include "include/cef_image.h"
+#include "include/cef_request_context.h"
 #include "include/cef_task_manager.h"
 #include "include/cef_sandbox_win.h"
 #include "include/cef_version_info.h"
@@ -28,16 +29,17 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
     string url,title;
     wstring draft,typed;
-    bool sleeping=false,pinned=false,editing=false,loading=false,deferred=false;
+    bool sleeping=false,pinned=false,editing=false,loading=false,deferred=false,temporary=false;
     DWORD selectionStart{},selectionEnd{};
 #ifdef MB_CEF
     CefRefPtr<CefBrowser> web;
+    CefRefPtr<CefRequestContext> context;
     bool pending=false,discarding=false,muted=false;
     string queued,iconUrl;
     extensions::Bitmap icon;
@@ -72,7 +74,7 @@ void note(const string& s);
 void error(const string& s){MessageBoxW(win,wide(s).c_str(),caption.c_str(),MB_OK|MB_ICONWARNING);}
 void layout();
 void navigate(string url,bool remember=true);
-void createTab(string url,bool background=false);
+void createTab(string url,bool background=false,bool temporary=false);
 void tabMenu(int id,POINT point);
 void moveTab(int from,int to);
 void resetAddress();
@@ -231,12 +233,12 @@ public:
                        const CefString&,CefLifeSpanHandler::WindowOpenDisposition disposition,bool gesture,const CefPopupFeatures&,
                        CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,
                        CefRefPtr<CefDictionaryValue>&,bool*) override{
-        return routeLink(url,disposition,gesture);
+        return routeLink(id,url,disposition,gesture);
     }
     bool OnOpenURLFromTab(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,const CefString& url,
                           CefRequestHandler::WindowOpenDisposition disposition,bool gesture) override{
         if(disposition==CEF_WOD_CURRENT_TAB)return !is_url(url.ToString());
-        return routeLink(url,disposition,gesture);
+        return routeLink(id,url,disposition,gesture);
     }
     void OnFaviconURLChange(CefRefPtr<CefBrowser> b,const std::vector<CefString>& icons) override{
         auto p=findTab(id);
@@ -309,7 +311,7 @@ public:
     }
     void OnLoadEnd(CefRefPtr<CefBrowser> b,CefRefPtr<CefFrame> f,int code) override{
         if(f&&f->IsMain())checkpoint("load ended",id);
-        if(f&&f->IsMain()&&findTab(id)&&code>=200&&code<400)visit(f->GetURL().ToString());
+        if(auto tab=findTab(id);tab&&!tab->temporary&&f&&f->IsMain()&&code>=200&&code<400)visit(f->GetURL().ToString());
         if(f && f->IsMain() && !pages.empty() && findTab(id)==&current()){
             b->GetHost()->SetZoomLevel(std::log(config.zoom/100.0)/std::log(1.2));
             note("HTTP "+std::to_string(code)+"   ·   Chromium");
@@ -342,6 +344,10 @@ void showPage(){
         try{navigate(url,false);current().deferred=false;}catch(...){current().sleeping=true;current().url=url;throw;}
     }
     if(activity.restore)queueActivity();
+#ifdef MB_CEF
+    SetWindowTextW(win,current().temporary?(caption+L"   ·   临时浏览").c_str():caption.c_str());
+    EnableWindow(GetDlgItem(win,Star),!current().temporary);
+#endif
     updateBar();
     InvalidateRect(GetDlgItem(win,Reload),nullptr,FALSE);
     const auto draft=current().draft;
@@ -396,7 +402,8 @@ void createWeb(Tab& p,const string& url,bool background){
     CefBrowserSettings opts;
     opts.javascript=config.javascript?STATE_ENABLED:STATE_DISABLED;
     checkpoint(background?"create background":"create foreground",p.id);
-    p.pending=CefBrowserHost::CreateBrowser(info,new Client(p.id),url,opts,nullptr,nullptr);
+    if(p.temporary&&!p.context)throw Error("临时浏览环境不可用");
+    p.pending=CefBrowserHost::CreateBrowser(info,new Client(p.id),url,opts,nullptr,p.context);
     if(!p.pending)throw Error("Cannot create browser");
 }
 #endif
@@ -436,11 +443,20 @@ void navigate(string url,bool remember){
     if(fromStart){p.draft.clear();layout();}
     updateBar();
 }
-void createTab(string url,bool background){
+void createTab(string url,bool background,bool temporary){
     if(pages.size()>=64) throw Error("64 tabs open");
+    Tab tab{++lastId};
 #ifdef MB_CEF
+    if(temporary){
+        tab.temporary=true;
+        for(auto& other:pages)if(other.temporary){tab.context=other.context;break;}
+        if(!tab.context)tab.context=CefRequestContext::CreateContext(CefRequestContextSettings{},nullptr);
+        if(!tab.context||tab.context->IsGlobal()||!tab.context->GetCachePath().empty()||
+           tab.context->IsSharingWith(CefRequestContext::GetGlobalContext()))
+            throw Error("无法创建独立的临时浏览环境");
+    }
     if(background&&!url.empty()&&!pages.empty()){
-        pages.push_back(Tab{++lastId});
+        pages.push_back(std::move(tab));
         auto& t=pages.back();t.url=url;
         if(desktop.lazyBackground&&!desktop.protectedSites.contains(siteOf(url))){
             t.sleeping=true;t.deferred=true;
@@ -452,7 +468,7 @@ void createTab(string url,bool background){
     }
 #endif
     int previous=selected;
-    pages.push_back(Tab{++lastId});selected=int(pages.size())-1;
+    pages.push_back(std::move(tab));selected=int(pages.size())-1;
     try{if(!url.empty())navigate(url);}catch(...){pages.pop_back();selected=previous;throw;}
     showPage();
     if(url.empty())SetFocus(bar);
@@ -460,7 +476,7 @@ void createTab(string url,bool background){
 void eraseTab(int id){
     auto p=findTab(id);if(!p)return;
     if(pages.size()==1){PostMessageW(win,WM_CLOSE,0,0);return;}
-    if(is_url(p->url)){
+    if(!p->temporary&&is_url(p->url)){
         recentlyClosed.push_back(p->url);
         if(recentlyClosed.size()>20)recentlyClosed.erase(recentlyClosed.begin());
     }
@@ -493,7 +509,7 @@ void layout(){
     layoutTabs(w);layoutBookmarks(w);
     for(int i=0;i<4;++i)MoveWindow(GetDlgItem(win,Back+i),px(6+i*38),px(50),px(36),px(36),TRUE);
 #ifdef MB_CEF
-    int slots=std::clamp((w-px(550))/px(36),0,int(extensionManager.actions.size()));
+    int slots=!pages.empty()&&current().temporary?0:std::clamp((w-px(550))/px(36),0,int(extensionManager.actions.size()));
     for(int n=0;n<int(extensionManager.actions.size());++n){
         auto b=GetDlgItem(win,ActionFirst+n);
         if(n<slots)MoveWindow(b,w-px(135+(slots-n)*36),px(51),px(34),px(34),TRUE);
@@ -582,10 +598,11 @@ void paintWindow(HWND h,HDC target,RECT dirty){
         if(!desktop.plain&&dirty.bottom>=sr.top+px(136))art::landscape(dc,w,height);
         int y=sr.top-px(58);
         SIZE size{};auto prev=SelectObject(dc,brand);
-        GetTextExtentPoint32W(dc,L"My Browser",10,&size);SelectObject(dc,prev);
+        wstring heading=current().temporary?L"临时浏览":L"My Browser";
+        GetTextExtentPoint32W(dc,heading.c_str(),int(heading.size()),&size);SelectObject(dc,prev);
         int left=(w-size.cx-px(67))/2;
         art::icon(dc,Tabs,left+px(25),y+px(2),px(54),accent);
-        label(dc,{left+px(67),y-px(34),w,y+px(34)},L"My Browser",brand,ink,DT_LEFT);
+        label(dc,{left+px(67),y-px(34),w,y+px(34)},heading,brand,ink,DT_LEFT);
         RECT shadow=sr;InflateRect(&shadow,px(3),px(3));OffsetRect(&shadow,0,px(5));
         box(dc,shadow,dark?RGB(12,21,35):RGB(230,239,252),29);
         box(dc,sr,GetFocus()==search?accent:dark?RGB(60,83,118):RGB(193,212,238),26);
@@ -609,6 +626,7 @@ void choosePage(){
     AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
     for(int i=0;i<int(pages.size());++i){
         auto& p=pages[i];wstring title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
+        if(p.temporary)title=L"[临时] "+title;
         AppendMenuW(menu,MF_STRING|(i==selected?MF_CHECKED:0),SelectAt+i,title.substr(0,90).c_str());
     }
     RECT rc{};GetWindowRect(GetDlgItem(win,TabList),&rc);
@@ -647,19 +665,24 @@ void sleepBackground(int only=0){
 void settingsMenu(){
     HMENU popup=CreatePopupMenu();
     auto item=[&](int id,const wchar_t* label){AppendMenuW(popup,MF_STRING,id,label);};
-    item(Add,L"新标签页\tCtrl+T");item(Remove,L"关闭标签页\tCtrl+W");
+    item(Add,current().temporary?L"新临时标签页\tCtrl+T":L"新标签页\tCtrl+T");
+#ifdef MB_CEF
+    if(current().temporary)item(NormalTab,L"新普通标签页");
+    else item(PrivateTab,L"新临时标签页\tCtrl+Shift+N");
+#endif
+    item(Remove,L"关闭标签页\tCtrl+W");
     item(Reopen,L"恢复关闭的标签页\tCtrl+Shift+T");
     item(FindPage,L"在页面中查找…\tCtrl+F");
     item(History,L"历史记录…\tCtrl+H");
     item(Saved,L"书签管理…\tCtrl+Shift+O");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
     AppendMenuW(popup,MF_STRING|(desktop.bookmarkBar?MF_CHECKED:0),ToggleBookmarks,L"显示书签栏\tCtrl+Shift+B");
     item(Customize,L"自定义新标签页…");
-    item(SetHome,L"将当前页设为首页");
+    if(!current().temporary)item(SetHome,L"将当前页设为首页");
     item(ResourceView,L"标签页资源…\tShift+Esc");
     item(SleepTabs,L"休眠后台标签…");
 #ifdef MB_CEF
     item(Downloads,L"下载管理…\tCtrl+J");
-    if(extensionManager.actions.empty())item(Extensions,L"本地扩展…\tCtrl+Shift+E");
+    if(current().temporary||extensionManager.actions.empty())item(Extensions,L"本地扩展…\tCtrl+Shift+E");
     else{
         HMENU actions=CreatePopupMenu();
         AppendMenuW(actions,MF_STRING,Extensions,L"管理扩展…\tCtrl+Shift+E");
@@ -781,12 +804,15 @@ void command(int id,int change){
     else if(id==FocusAddress){SetFocus(bar);SendMessageW(bar,EM_SETSEL,0,-1);}
     else if(id==Go||id==SearchSubmit)submitInput(id==Go?bar:search);
 #ifdef MB_CEF
-    else if(id>=ActionFirst&&id<ActionFirst+16)openAction(id-ActionFirst);
+    else if(id==PrivateTab)createTab("",false,true);
+    else if(id==NormalTab)createTab("");
+    else if(id>=ActionFirst&&id<ActionFirst+16&&!p.temporary)openAction(id-ActionFirst);
     else if(id==Downloads)downloads->show();
     else if(id==Extensions||id==Manage)extensionManager.show(win);
 #endif
     else if(id==Home||id==StartHome){resetAddress();navigate(config.home);}
-    else if(id==Add)createTab("");
+    else if(id==Add)createTab("",false,p.temporary);
+    else if(p.temporary&&(id==SetHome||id==Star)){note("临时标签页不保存首页和书签");return;}
     else if(id==Menu)settingsMenu();
     else if((id==Star||id==Reload)&&p.url.empty())return;
     else if(id==Remove||(id>=CloseAt&&id<CloseAt+int(pages.size()))){
@@ -911,7 +937,8 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case WM_APP+3:if(quitting)DestroyWindow(h);return 0;
     case WM_APP+4:{
         std::unique_ptr<string> target((string*)l);
-        if(!quitting)createTab(*target,w!=0);
+        if(auto source=findTab(int(w>>1));source&&!quitting)
+            createTab(*target,(w&1)!=0,source->temporary);
         return 0;}
 #ifdef MB_CEF
     case WM_APP+12:hideBackgroundWindows();return 0;
@@ -1052,6 +1079,7 @@ int run(HINSTANCE instance){
 #ifdef MB_CEF
     checkpoint("message loop");
     CefRunMessageLoop();
+    pages.clear(); // Release the last temporary request context before CefShutdown.
 #else
     MSG msg;
     while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}

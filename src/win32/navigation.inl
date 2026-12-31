@@ -10,10 +10,10 @@ struct Favicon final : CefDownloadImageCallback {
     }
     IMPLEMENT_REFCOUNTING(Favicon);
 };
-bool routeLink(const CefString& target,cef_window_open_disposition_t disposition,bool gesture){
+bool routeLink(int opener,const CefString& target,cef_window_open_disposition_t disposition,bool gesture){
     if(gesture&&!quitting&&is_url(target.ToString())){
         auto next=std::make_unique<string>(target.ToString());
-        if(PostMessageW(win,WM_APP+4,disposition==CEF_WOD_NEW_BACKGROUND_TAB,(LPARAM)next.get()))next.release();
+        if(PostMessageW(win,WM_APP+4,(WPARAM(opener)<<1)|(disposition==CEF_WOD_NEW_BACKGROUND_TAB),(LPARAM)next.get()))next.release();
     }
     return true;
 }

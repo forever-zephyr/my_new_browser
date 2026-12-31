@@ -39,7 +39,7 @@ void tabMenu(int id,POINT where){
     DestroyMenu(popup);
     p=findTab(id);if(!p||quitting)return;
     if(action==Pin)pinTab(id);
-    else if(action==Duplicate)createTab(p->url);
+    else if(action==Duplicate)createTab(p->url,false,p->temporary);
     else if(action==Unload)sleepBackground(id);
 #ifdef MB_CEF
     else if(action==Mute&&p->web){
