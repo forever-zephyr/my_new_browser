@@ -17,6 +17,12 @@ def digest(file):
         return hashlib.file_digest(stream,"sha256").hexdigest()
 with tempfile.TemporaryDirectory() as temp:
     parent=Path(temp)
+    if flavor=="static":
+        remote=parent/"stable.zip"
+        subprocess.run(["build/Release/update_test.exe","--online",remote],check=True,timeout=110)
+        with ZipFile(remote) as z:
+            assert z.testzip() is None
+            assert json.loads(z.read(name+"/BUILDINFO.json"))["target"]=="static"
     patch=parent/"package.zip"
     changes=["mybrowser.exe","mb-update.exe","START-HERE.txt"]
     with ZipFile(patch,"w") as z:

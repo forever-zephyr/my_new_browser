@@ -207,6 +207,7 @@ jobs:
           cp THIRD_PARTY.md out/
           cp windows-preview/new-tab.png out/windows-home.png
           cp windows-preview/extensions.png out/windows-extensions.png
+          cp windows-preview/night.png out/windows-night.png
           test -s out/licenses.zip
           python3 tests/bundles.py
           python3 ci/package.py

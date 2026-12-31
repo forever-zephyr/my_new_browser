@@ -11,11 +11,15 @@
 #include <algorithm>
 #include <memory>
 #include <random>
+#include <source_location>
 
 namespace mb::update {
 using json=nlohmann::json;
 constexpr auto repository="forever-zephyr/my_new_browser";
-void require(bool ok){if(!ok)throw Error("Update verification failed");}
+void require(bool ok,std::source_location site=std::source_location::current()){
+    if(!ok)throw Error("Update verification failed at line "+std::to_string(site.line())+
+                       ", Windows error "+std::to_string(GetLastError()));
+}
 using Version=std::array<int,3>;
 Version semver(const string& s){
     require(s.starts_with("v")&&s.size()<=32);
@@ -32,8 +36,14 @@ Version semver(const string& s){
 string sha(const fs::path& file){
     std::ifstream stream(file,std::ios::binary);
     require(bool(stream));
+    BCRYPT_ALG_HANDLE provider{};
+    require(BCryptOpenAlgorithmProvider(&provider,BCRYPT_SHA256_ALGORITHM,nullptr,0)>=0);
+    struct Algorithm {
+        BCRYPT_ALG_HANDLE handle;
+        ~Algorithm(){BCryptCloseAlgorithmProvider(handle,0);}
+    } algorithm{provider};
     BCRYPT_HASH_HANDLE hash{};
-    require(BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE,&hash,nullptr,0,nullptr,0,0)>=0);
+    require(BCryptCreateHash(provider,&hash,nullptr,0,nullptr,0,0)>=0);
     std::unique_ptr<void,decltype(&BCryptDestroyHash)> guard(hash,BCryptDestroyHash);
     std::array<unsigned char,65536> bytes{};
     while(stream.read(reinterpret_cast<char*>(bytes.data()),bytes.size())||stream.gcount())
@@ -85,13 +95,13 @@ void download(const Asset& file,const fs::path& dest){
     out.close();
     require(out.good()&&total==file.size&&sha(dest)==file.digest);
 }
-void unpack(const fs::path& archive,const fs::path& stage){
+void unpack(const fs::path& stage){
     wchar_t system[MAX_PATH]{};
     require(GetSystemDirectoryW(system,MAX_PATH)>0);
     auto tar=fs::path(system)/L"tar.exe";
-    wstring cmd=L"\""+tar.native()+L"\" -xf \""+archive.native()+L"\" -C \""+stage.native()+L"\"";
+    wstring cmd=L"tar.exe -xf package.zip";
     STARTUPINFOW info{sizeof(info)};PROCESS_INFORMATION p{};
-    require(CreateProcessW(tar.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,system,&info,&p));
+    require(CreateProcessW(tar.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,stage.c_str(),&info,&p));
     CloseHandle(p.hThread);
     DWORD code=1;
     if(WaitForSingleObject(p.hProcess,180000)==WAIT_OBJECT_0)GetExitCodeProcess(p.hProcess,&code);
@@ -193,7 +203,7 @@ void run(const fs::path& root,DWORD pid,bool automatic){
     auto info=json::parse(read(root/L"BUILDINFO.json"));
     string from=info.at("version"),flavor=info.at("target");
     require((flavor=="cef"||flavor=="static")&&from=="v"+string(version()));
-    auto current=files(info,flavor,from);
+    files(info,flavor,from);
     auto release=latest();
     string tag=release.at("tag_name");
     if(semver(tag)<=semver(from)){
@@ -216,7 +226,7 @@ void run(const fs::path& root,DWORD pid,bool automatic){
     } cleanup{temp};
     auto archive=temp/L"package.zip";
     download(selected,archive);
-    unpack(archive,temp);
+    unpack(temp);
     auto stage=temp/("mybrowser-windows-"+flavor+"-x64");
     require(fs::is_directory(stage));
     if(!automatic)message(L"已下载并验证压缩包。请正常退出浏览器，更新完成后再启动。");

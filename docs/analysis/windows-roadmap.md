@@ -41,3 +41,7 @@ Tavily 前次配额不可用。直接核对 [GitHub Release API](https://docs.gi
 [52869928673](https://github.com/forever-zephyr/my_new_browser/actions/runs/52869928673) 下载路径、2 MiB 内容比对、取消和拒绝通过。该轮仍有旧历史样例失败和一次启用前扩展启动无响应。已加超时诊断。随后 [52870283768](https://github.com/forever-zephyr/my_new_browser/actions/runs/52870283768) 的两档 Windows、Linux、SDK 与打包任务均通过，构建提交 5a0387d。CEF 任务 163673862944 由 7 进程、199008256 私有字节变为 5 进程、136192000 字节。静态任务 163673862844 前后均为单进程 3047424 字节。只有两个简单回环网页，不能外推到日常负载。复核 screen-static 的 night.png 确认主题切换，恢复和手动休眠均用真实 HTTP 次数断言。尚无法重现前一次偶发启动等待。
 
 P3 新增独立 mb-update.exe。Windows 打包步骤通过 tests/windows_update.py 在隔离副本调用本机测试入口，包含真实 ZIP、被占用文件、损坏文件、旧文件清理、备份、回滚、运行中更新助手替换及自定义文件保留。仅计划，待 CI。
+
+## 2026-12-31 00:35 UTC · 更新助手首次验证
+
+[52871219529](https://github.com/forever-zephyr/my_new_browser/actions/runs/52871219529) 在静态阅读版首个 corrupt 用例中通用验证失败，未产生可定位行号。增量 ZIP 生成测试、Linux、Windows CTest 已通过。改用显式 SHA-256 provider，系统 tar 使用 Unicode 工作目录和固定相对 ZIP 名，补充源码行号以及分阶段诊断。另加 WinHTTP 请求公开 latest 元数据、下载阅读版 ZIP 和核对摘要的联网用例，待验证。

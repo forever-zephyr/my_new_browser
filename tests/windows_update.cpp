@@ -8,6 +8,14 @@ template<class F> void reject(F fn){
     throw Error("Unexpected update acceptance");
 }
 int wmain(int argc,wchar_t** argv)try{
+    if(argc==3&&wstring(argv[1])==L"--online"){
+        auto live=latest();
+        auto file=asset(live,"static","v0.0.0");
+        require(file.size<20*1024*1024);
+        download(file,fs::path(argv[2]));
+        std::cout<<"Verified public stable ZIP through WinHTTP "<<file.path<<" "<<file.size<<" bytes "<<file.digest<<"\n";
+        return 0;
+    }
     require(argc==5);
     fs::path root=argv[1],archive=argv[2];
     string flavor=utf8(argv[3]),scenario=utf8(argv[4]);
@@ -33,7 +41,10 @@ int wmain(int argc,wchar_t** argv)try{
     unsafe=json::parse(original);
     unsafe["sha256"]["licenses/../../escape"]=string(64,'a');
     reject([&]{files(unsafe,flavor,from);});
-    unpack(archive,stage);
+    std::cout<<"Validated asset metadata, release ordering and paths"<<std::endl;
+    fs::copy_file(archive,stage/"package.zip");
+    unpack(stage);
+    std::cout<<"Unpacked native ZIP"<<std::endl;
     auto install=[&]{apply(root,stage/name,backup,flavor,from,to);};
     if(scenario=="locked"){
         HANDLE lock=CreateFileW((root/"mybrowser.exe").c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);

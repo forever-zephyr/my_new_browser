@@ -1,10 +1,10 @@
 ## 本版变化
 
-Windows 完整版新增原生扩展管理窗口。按 Ctrl+Shift+E 或点击拼图按钮，选择已解压的 Manifest V3 扩展目录内的 manifest.json。可以查看来源和权限、停用和移除记录。列表显示下次启动的配置，完全退出后重启生效。
+Windows 完整版支持本地 Manifest V3 工具栏图标与 default_popup 页面。按 **Ctrl+Shift+E** 加载可信目录中的 manifest.json，重启后生效。随包 examples/reading 演示 example.org 阅读样式和弹窗。商店安装、action.onClicked 及 activeTab 授权尚未接入。按 **Ctrl+J** 可以暂停、继续、取消下载或打开所在目录。
 
-确认页默认取消。清单变更后需重新确认，移除记录会保留原目录。随包的 examples/reading 示例默认关闭，只对 https://example.org/ 设置阅读样式。只使用可信扩展。尚未接入商店和扩展弹窗。
+两档 Windows 都支持 **Ctrl+H** 查看历史、**Ctrl+Shift+O** 管理书签和 **Ctrl+Shift+T** 重开关闭的网页。可在历史窗口启用会话恢复。菜单新增浅色与深色主题和手动休眠后台标签。休眠会丢失部分页面状态，请先保存表单。
 
-两种 Windows 版本都增加了搜索框的输入法组合消息、连续双击、切换标签和真实 HTTP 导航检查。
+首次升级请下载下表中的完整 ZIP。名称带 -from- 的增量 ZIP 只包含变化文件，供更新器使用，无法独立启动。完整 Windows ZIP 含 mb-update.exe，可手动检查更新或选择开启自动更新。更新从 GitHub 正式发布下载，核对 SHA-256，退出后替换文件。自动更新默认关闭。
 
 Windows 完整版继续使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
 
