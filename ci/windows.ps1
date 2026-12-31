@@ -70,6 +70,8 @@ try { python -u tests/windows_activity.py "$another/$name" }
 catch { $failed+="activity"; Write-Warning $_ }
 try { python -u tests/windows_local.py "$another/$name" }
 catch { $failed+="local"; Write-Warning $_ }
+try { python -u tests/windows_preferences.py "$another/$name" $Flavor }
+catch { $failed+="preferences"; Write-Warning $_ }
 if ($failed.Count){ throw "Failed browser tests: $failed" }
 if ($Flavor -eq "cef"){ ./tests/cef_files.ps1 "$dest/$name" }
 }

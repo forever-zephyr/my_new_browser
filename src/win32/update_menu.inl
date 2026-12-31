@@ -36,9 +36,9 @@ void checkUpdates(bool automatic){
         }
     }else if(!automatic)error("无法启动更新程序。");
 }
-void toggleUpdates(){
+void toggleUpdates(HWND parent=win){
     bool enable=!automaticUpdates();
-    if(enable&&MessageBoxW(win,L"每次启动时连接本项目的 GitHub 正式发布页，自动下载新版并在正常退出后安装。是否启用？",
+    if(enable&&MessageBoxW(parent,L"每次启动时连接本项目的 GitHub 正式发布页，自动下载新版并在正常退出后安装。是否启用？",
         L"自动更新",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
     save(root/L"automatic-updates.txt",enable?"enabled":"disabled");
     if(enable)checkUpdates(true);

@@ -214,6 +214,7 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
     if(key==VK_ESCAPE&&shift&&!ctrl&&!alt)return ResourceView;
     if(key==VK_F3&&!alt&&!ctrl)return shift?FindPreviousPage:FindNextPage;
     if(ctrl){
+        if(key==VK_OEM_COMMA&&!alt&&!shift)return Preferences;
         if(key=='F'&&!shift&&!alt)return FindPage;
         if(key=='A'&&shift&&!alt)return SearchTabs;
         if(key=='B'&&shift&&!alt)return ToggleBookmarks;

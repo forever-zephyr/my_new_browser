@@ -141,3 +141,9 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 [52944223820](https://github.com/forever-zephyr/my_new_browser/actions/runs/52944223820) 验证 e6d2a5c 的两档 Windows 键盘事件和焦点恢复。此提交已进入 main，在 v0.7.0 下载包中仍可通过主菜单打开资源窗口。回归使用隔离桌面的模拟按键，未覆盖所有键盘布局。
 
 [52944714082 首次尝试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52944714082/attempts/1) 的第一组默认加载完成，第二次启动等待 /links-ready 超时，回环日志为空。尚未触发中键操作。保留失败结果，重跑整组，不合并两次的样本。
+
+## 2026-12-31 10:20 UTC · 原生设置中心
+
+仓库根目录基线 97c070f，工作树起初干净。复核旧设置分散在主菜单、历史、资源和更新命令中。启动时原逻辑会直接访问自定义首页。使用 Win32 资源对话框按需显示五个分区，将恢复会话之外的启动选择存入本地 activity.json，不更改同步格式，扩展与缩放命令归入二级菜单。
+
+计划由 Windows 2022 Actions 在两种 ZIP 上执行 python -u tests/windows_preferences.py <解压目录> cef 或 static，验证无效地址拒绝、各分区的读写、拒绝更新、关闭历史、切换窗口和连续三次启动。测试只访问随机端口的回环服务，检查本地启动零请求和首页启动一次请求。测试前后使用临时目录，保留 preferences.png 供界面复核。

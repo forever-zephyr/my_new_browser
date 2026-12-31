@@ -43,6 +43,12 @@ int main(){
     rejects([&]{desk.dump();});
     rejects([]{Desktop::parse("{}");});
     Activity activity;
+    require(Activity::parse(activity.dump()).startup==Activity::Startup::Automatic);
+    for(auto mode:{Activity::Startup::Local,Activity::Startup::Home}){
+        activity.startup=mode;
+        require(Activity::parse(activity.dump()).startup==mode);
+    }
+    rejects([]{Activity::parse(R"({"schema":1,"restore":false,"record":true,"tabs":[],"history":[],"selected":0,"startup":"unknown"})");});
     for(int i=0;i<350;++i)activity.visit("https://example.org/"+std::to_string(i));
     activity.visit("https://example.org/51");
     activity.visit("file:///unsupported");

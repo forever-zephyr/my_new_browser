@@ -37,7 +37,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- planned · v0.8 设置中心、临时隐私会话与站点权限。
+- in progress · v0.8 原生设置中心与独立启动选项，见 src/win32/preferences.inl 和 tests/windows_preferences.py。临时隐私会话与站点权限待接入。
 - planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。
 - planned · v1.0 内核裁剪、同机性能对照和稳定版发布。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
@@ -50,6 +50,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 v0.7.0 已发布并验证，开始 v0.8 的 Windows 设置与隐私功能。
 - 2026-12-31 [v0.6.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.6.0) 发布，增量升级通过。资源视图已取得有效读数，重点转向后台链接的首次加载。见 [五轮对照](docs/analysis/chrome-ux-review.md)。
 - 2026-12-31 常用网站、地址联想、标签搜索、单层书签分组和 Android 后台单页释放已通过预发布验证。见 [记录](docs/analysis/desktop-parity.md)。
 - 2026-12-31 [v0.5.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.5.0) 八项任务成功，核对 15 个摘要，见 [验证记录](docs/analysis/desktop-parity.md)。

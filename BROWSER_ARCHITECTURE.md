@@ -536,3 +536,7 @@ src/win32/resources.inl 在资源对话框中持有 CefTaskManager 并用 1.5 �
 当 desktop.json 中 lazyBackground 为 true，后台链接的目标不在 protectedSites 时，Win32 主窗口仅新增带网址和待加载状态的 Tab。首次选中才调用 createWeb。已有网页不受影响。该策略没有后台扫描计时器，也不会为节省内存关闭任意含表单、通话或播放状态的网页。
 
 后台网页在 CEF 创建与加载回调中校正可见性，非当前页不能获取网页焦点。Shift+Esc 通过同一 UI 消息循环打开资源窗口，避免阻塞 Chromium 主任务采样。窗口按状态、占用、标签标题分列，条目和读数未变时保留原有列表。关闭窗口时释放采样器和行文本。
+
+### 桌面设置中心
+
+src/win32/preferences.inl 按需创建原生对话框，复用工具栏、历史、资源和更新的设置。activity.json 的可选 startup 取 local 或 home，restore 为真且有标签时优先恢复。旧文件缺少 startup 时沿用原来的首页判断。只编辑首页网址时先固定原启动选择。桌面偏好、历史及启动选择不随 WebDAV 传输。首页网址和 JavaScript 仍在共享配置中。

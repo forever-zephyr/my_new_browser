@@ -23,6 +23,10 @@ void visit(const string& url){
     activity.visit(url);
     if(activity.record||activity.restore)queueActivity();
 }
+bool startAtHome(){
+    if(activity.startup!=Activity::Startup::Automatic)return activity.startup==Activity::Startup::Home;
+    return config.home!=Config{}.home||fs::exists(root/L"start-home");
+}
 void startSession(){
     try{
         auto path=root/L"activity.json";
@@ -35,7 +39,7 @@ void startSession(){
         }
         for(int i:activity.pinned)pages[i].pinned=true;
         selected=activity.selected;showPage();
-    }else createTab(config.home!=Config{}.home||fs::exists(root/L"start-home")?config.home:"");
+    }else createTab(startAtHome()?config.home:"");
 }
 struct Library {
     bool saved;

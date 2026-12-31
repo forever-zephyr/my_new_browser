@@ -14,6 +14,7 @@ void Activity::visit(const string& url){
 string Activity::dump()const{
     json doc={{"schema",1},{"record",record},{"restore",restore},{"selected",restore?selected:0},
               {"tabs",restore?json(tabs):json::array()},{"history",json::array()}};
+    if(startup!=Startup::Automatic)doc["startup"]=startup==Startup::Local?"local":"home";
     if(restore&&!pinned.empty())doc["pinned"]=pinned;
     size_t used=doc.dump().size();
     if(used>config_limit)throw Error("Session too large");
@@ -36,6 +37,11 @@ Activity Activity::parse(const string& source){
             ||doc.at("selected")<0||doc.at("selected")>=64)throw Error("Invalid activity");
         Activity a;
         a.restore=doc.at("restore").get<bool>();a.record=doc.at("record").get<bool>();
+        if(doc.contains("startup")){
+            if(doc["startup"]=="local")a.startup=Startup::Local;
+            else if(doc["startup"]=="home")a.startup=Startup::Home;
+            else throw Error("Invalid startup mode");
+        }
         a.selected=doc.at("selected").get<int>();
         a.history=doc.at("history").get<std::vector<string>>();
         a.tabs=doc.at("tabs").get<std::vector<string>>();

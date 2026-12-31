@@ -28,7 +28,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -643,6 +643,7 @@ void sleepBackground(int only=0){
 }
 #include "resources.inl"
 #include "tab_actions.inl"
+#include "preferences.inl"
 void settingsMenu(){
     HMENU popup=CreatePopupMenu();
     auto item=[&](int id,const wchar_t* label){AppendMenuW(popup,MF_STRING,id,label);};
@@ -656,28 +657,30 @@ void settingsMenu(){
     item(SetHome,L"将当前页设为首页");
     item(ResourceView,L"标签页资源…\tShift+Esc");
     item(SleepTabs,L"休眠后台标签…");
-    HMENU colors=CreatePopupMenu();
-    AppendMenuW(colors,MF_STRING|(!dark?MF_CHECKED:0),ThemeLight,L"浅色 · 晨湖");
-    AppendMenuW(colors,MF_STRING|(dark?MF_CHECKED:0),ThemeDark,L"深色 · 星夜");
-    AppendMenuW(popup,MF_POPUP,(UINT_PTR)colors,L"外观");
 #ifdef MB_CEF
     item(Downloads,L"下载管理…\tCtrl+J");
-    item(Extensions,L"本地扩展…\tCtrl+Shift+E");
-    for(size_t i=0;i<extensionManager.actions.size();++i)
-        item(ActionFirst+int(i),(L"扩展 · "+extensionManager.actions[i].title).c_str());
-    item(ZoomIn,L"放大网页\tCtrl++");item(ZoomOut,L"缩小网页\tCtrl+-");item(ResetZoom,L"重置缩放\tCtrl+0");
-    item(ToggleJS,config.javascript?L"关闭 JavaScript（新标签生效）":L"允许 JavaScript（新标签生效）");
+    if(extensionManager.actions.empty())item(Extensions,L"本地扩展…\tCtrl+Shift+E");
+    else{
+        HMENU actions=CreatePopupMenu();
+        AppendMenuW(actions,MF_STRING,Extensions,L"管理扩展…\tCtrl+Shift+E");
+        for(size_t i=0;i<extensionManager.actions.size();++i)
+            AppendMenuW(actions,MF_STRING,ActionFirst+int(i),extensionManager.actions[i].title.c_str());
+        AppendMenuW(popup,MF_POPUP,(UINT_PTR)actions,L"本地扩展");
+    }
+    HMENU zoom=CreatePopupMenu();
+    AppendMenuW(zoom,MF_STRING,ZoomIn,L"放大网页\tCtrl++");
+    AppendMenuW(zoom,MF_STRING,ZoomOut,L"缩小网页\tCtrl+-");
+    AppendMenuW(zoom,MF_STRING,ResetZoom,L"重置缩放\tCtrl+0");
+    AppendMenuW(popup,MF_POPUP,(UINT_PTR)zoom,(L"网页缩放    "+std::to_wstring(config.zoom)+L"%").c_str());
 #endif
+    AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
+    item(Preferences,L"设置…\tCtrl+,");
     HMENU data=CreatePopupMenu();
     AppendMenuW(data,MF_STRING,Import,L"导入配置…");AppendMenuW(data,MF_STRING,Export,L"导出配置…");
     AppendMenuW(data,MF_SEPARATOR,0,nullptr);
     AppendMenuW(data,MF_STRING,Sync,L"WebDAV 同步…");AppendMenuW(data,MF_STRING,Pull,L"采用远端…");
     AppendMenuW(data,MF_STRING,Push,L"采用本机…");
     AppendMenuW(popup,MF_POPUP,(UINT_PTR)data,L"配置与同步");
-    if(fs::is_regular_file(root.parent_path()/L"mb-update.exe")){
-        item(UpdateNow,L"检查更新…");
-        AppendMenuW(popup,MF_STRING|(automaticUpdates()?MF_CHECKED:0),UpdateAuto,L"自动更新");
-    }
     RECT r{};GetWindowRect(GetDlgItem(win,Menu),&r);
     TrackPopupMenu(popup,TPM_RIGHTALIGN,r.right,r.bottom,0,win,nullptr);
     DestroyMenu(popup);
@@ -761,6 +764,7 @@ void command(int id,int change){
         resetAddress();navigate(desktop.sites[id-SiteFirst].url);
     }
     else if(id==TabList)choosePage();
+    else if(id==Preferences)PreferenceCenter{}.show();
     else if(id==ResourceView)resources.show();
     else if(id==SleepTabs)sleepBackground();
     else if(id==UpdateNow)checkUpdates(false);
