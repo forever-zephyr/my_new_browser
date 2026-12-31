@@ -7,6 +7,8 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- implemented · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。已加入本地快捷网站、书签栏和单层文件夹，两档 Windows 解压验证通过。
+- implemented · Android 系统 WebView 后台单页休眠、确认与唤醒通过 API 30 模拟器。可选后台优先级开关默认关闭，未测系统强制回收。
 - implemented · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。新增按需页内查找和下载进度合并，验证见 tests/windows_activity.py 和 tests/windows_downloads.py。
 - implemented · P0 Windows 完整版扩展工具栏图标、独立弹窗和下载管理器。验证见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 - implemented · Win32 扩展管理窗口支持快捷键、来源及权限复核、下次启动状态和移除确认。tests/windows_extension_ui.py 驱动系统文件选择器与权限对话框，验证结果见 [Windows 回归](docs/analysis/windows-ui.md)。
@@ -34,8 +36,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。已加入本地快捷网站、书签栏和单层文件夹，等待整体验证。
-- in progress · v0.7 Android WebView 手动释放与可选优先级调整，等待模拟器。后续继续 Windows 受保护的后台释放与资源视图。
+- in progress · v0.7 Windows 受保护的后台释放与资源视图。依据五轮同机数据优先处理已访问的标签。
 - planned · v0.8 设置中心、临时隐私会话与站点权限。
 - planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。
 - planned · v1.0 内核裁剪、同机性能对照和稳定版发布。
@@ -49,6 +50,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 常用网站、地址联想、标签搜索、单层书签分组和 Android 后台单页释放已通过预发布验证。见 [记录](docs/analysis/desktop-parity.md)。
 - 2026-12-31 [v0.5.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.5.0) 八项任务成功，核对 15 个摘要，见 [验证记录](docs/analysis/desktop-parity.md)。
 - 2026-12-31 新增本地地址联想和 Ctrl+Shift+A 标签检索，等待两档 Windows 解压验证。
 - 2026-12-31 开始 [轻量浏览器开发与验证](docs/analysis/desktop-parity.md)，沿用原生窗口和按需创建的网页后端。

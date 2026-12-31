@@ -77,3 +77,9 @@ v0.6.0-desktop.2 的静态截图 18316820067 显示自定义站点和单层书�
 ## 2026-12-31 08:51 UTC · Android 系统 WebView
 
 android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增加单个后台页的休眠确认，仅允许已加载完成的 HTTP(S) 页面。切回时创建新实例，不能恢复页面内存或表单。系统内存不足时降低不可见渲染进程优先级的偏好默认关闭，明确确认后通过 setRendererPriorityPolicy 应用。onRenderProcessGone 清理不可复用的 WebView，保留上次成功观察的网址。tests/device.py 新增取消、确认、休眠标识、唤醒及切回空白页检查。计划由 Android 标签任务验证，不覆盖 Android Full 和 Compact，不模拟系统强杀或断电。
+
+## 2026-12-31 08:56 UTC · 预发布验证
+
+[52934508210](https://github.com/forever-zephyr/my_new_browser/actions/runs/52934508210) 在 6cc5ac7 五项成功，两档均通过首页搜索、释放位置、拖动、查找、会话、书签分组、常用网站和联想。静态截图 18316657842 的 local-suggestions.png 显示选中行、来源与文字分列。完整版也通过扩展、下载和退出取消。此前个别任务卡住没有确定统一原因，不能由单轮成功推断不存在偶发问题。
+
+[52934644404](https://github.com/forever-zephyr/my_new_browser/actions/runs/52934644404) 在 2468f0f 成功编译 Android WebView 应用，并在 API 30 模拟器通过标签休眠取消、确认和唤醒检查。仍未验证物理设备及系统内存压力下的进程回收。下一步从正式标签验证所有压缩包与升级。

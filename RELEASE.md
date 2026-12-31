@@ -14,6 +14,8 @@ Windows 完整版继续使用本项目在 GitHub Actions 从源码编译的 Chro
 
 原生 Win32 工具栏和本地新标签页保留，网页子窗口交由 CEF Chrome 运行模式管理。请解压到自己可写的 NTFS 目录。程序为 Chromium 沙箱设置指定运行文件的读取或执行权限，不向配置目录授予该权限。
 
+[同机内存、响应和休眠实测](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/chrome-ux-review.md) 使用 v0.5.0。下方 windows-suggestions.png 和 windows-find.png 展示本版 Windows 的实际窗口。
+
 ## 选择一个压缩包
 
 | 平台包 | 用法 |
@@ -22,6 +24,8 @@ Windows 完整版继续使用本项目在 GitHub Actions 从源码编译的 Chro
 | mybrowser-windows-static-x64.zip | Windows 轻量文本阅读，解压后双击 mybrowser.exe，不执行网页脚本 |
 | mybrowser-linux-x64.tar.gz | 使用 tar -xzf 解压，在包目录中运行 ./mybrowser -i https://example.org/ 。默认入口为纯静态 CLI，另含常规版 mybrowser-glibc |
 | mybrowser-android-webview-universal.zip | Android 8+ 解压后点按 APK 安装。也可直接下载单独的 APK |
+
+Android 通用版可在标签列表里手动休眠非当前网页，切回时重新加载。菜单也提供默认关闭的后台优先级选项。
 
 Android 调用设备的系统 WebView，不内置独立 Chromium。打开菜单 → 浏览器内核，可查看实际提供程序和版本。文件名含 preview 时使用临时调试证书签名，应用调试已关闭，请在升级前先导出配置。
 
