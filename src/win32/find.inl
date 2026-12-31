@@ -91,15 +91,15 @@ INT_PTR CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_CTLCOLORDLG||m==WM_CTLCOLORSTATIC||m==WM_CTLCOLOREDIT){
         auto dc=(HDC)w;
         SetTextColor(dc,m==WM_CTLCOLORSTATIC?muted:ink);
-        SetBkColor(dc,white);SetDCBrushColor(dc,white);
+        SetBkColor(dc,field);SetDCBrushColor(dc,field);
         return (INT_PTR)GetStockObject(DC_BRUSH);
     }
     if(m==WM_DRAWITEM){
         auto& d=*(DRAWITEMSTRUCT*)l;
         auto r=d.rcItem;
-        box(d.hDC,r,white);
+        box(d.hDC,r,field);
         if(d.itemState&(ODS_FOCUS|ODS_SELECTED)){
-            InflateRect(&r,-px(1),-px(1));box(d.hDC,r,field,13);
+            InflateRect(&r,-px(1),-px(1));box(d.hDC,r,white,13);
         }
         art::icon(d.hDC,d.CtlID==IDCANCEL?StopPage:d.CtlID==IDC_FIND_PREV?IDC_FIND_PREV:TabList,
                   r.right/2,r.bottom/2,px(17),d.itemState&ODS_FOCUS?accent:ink);
@@ -126,6 +126,8 @@ void open(int id){
         strip=CreateDialogParamW(reinterpret_cast<HINSTANCE>(&__ImageBase),MAKEINTRESOURCEW(IDD_FIND),win,proc,0);
         if(!strip){note("无法打开页内查找");return;}
         owner=current().id;
+        SendDlgItemMessageW(strip,IDC_FIND_INPUT,WM_SETFONT,(WPARAM)font,FALSE);
+        SendDlgItemMessageW(strip,IDC_FIND_COUNT,WM_SETFONT,(WPARAM)smallFont,FALSE);
         RECT r{};GetWindowRect(strip,&r);
         auto region=CreateRoundRectRgn(0,-px(14),r.right-r.left+1,r.bottom-r.top+1,px(22),px(22));
         if(region&&!SetWindowRgn(strip,region,FALSE))DeleteObject(region);

@@ -86,6 +86,10 @@ def exercise(folder,base):
         # A newly inserted row must not redirect the user's pause/cancel action.
         parallel=folder/"second-active.txt"
         start("/parallel",parallel)
+        # Save As returns activation to the browser. Bring the existing manager
+        # back to the foreground before BM_CLICK on its modeless buttons.
+        ui.SendMessageW(main,0x111,133,0)
+        c.wait(lambda:ui.IsWindowEnabled(h),"reactivate manager")
         c.wait(lambda:count()==2,"second active row")
         c.wait(lambda:ui.SendMessageW(ui.GetDlgItem(h,521),0x188,0,0)==1,"retain selection by download id")
         assert str(target) in text(ui.GetDlgItem(h,522))

@@ -1,8 +1,10 @@
 ## 本版变化
 
-Windows 完整版支持本地 Manifest V3 工具栏图标与 default_popup 页面。按 **Ctrl+Shift+E** 加载可信目录中的 manifest.json，重启后生效。随包 examples/reading 演示 example.org 阅读样式和弹窗。商店安装、action.onClicked 及 activeTab 授权尚未接入。按 **Ctrl+J** 可以暂停、继续、取消下载或打开所在目录。
+两档 Windows 新增 **Ctrl+F** 页内查找、F3 跳转、拖动排序和标签右键菜单。固定的标签不会被批量关闭或休眠。地址栏保留每个标签的未提交内容，按 Esc 恢复当前网址。可以直接输入 localhost:端口。
 
-两档 Windows 都支持 **Ctrl+H** 查看历史、**Ctrl+Shift+O** 管理书签和 **Ctrl+Shift+T** 重开关闭的网页。可在历史窗口启用会话恢复。菜单新增浅色与深色主题和手动休眠后台标签。休眠会丢失部分页面状态，请先保存表单。
+完整版增加同源网站图标、单标签静音、加载时停止、Ctrl+0 重置缩放和后台打开链接。开始下载后工具栏显示进度，用 **Ctrl+J** 打开下载管理器。**Ctrl+Shift+E** 仍可管理本地 Manifest V3 扩展，重启后生效。商店安装、action.onClicked 及 activeTab 授权尚未接入。
+
+**Ctrl+H** 查看历史与设置启动恢复，**Ctrl+Shift+O** 管理书签，**Ctrl+Shift+T** 重开关闭的网页。手动休眠和取消退出后的页面重载可能丢失表单或媒体进度，请先保存工作。
 
 首次升级请下载下表中的完整 ZIP。名称带 -from- 的增量 ZIP 只包含变化文件，供更新器使用，无法独立启动。完整 Windows ZIP 含 mb-update.exe，可手动检查更新或选择开启自动更新。更新从 GitHub 正式发布下载，核对 SHA-256，退出后替换文件。自动更新默认关闭。
 

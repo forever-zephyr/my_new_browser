@@ -1,5 +1,6 @@
 """Prove MV3 execution and removal across real CEF restarts with a local page."""
 import json
+import os
 import hashlib
 import struct
 import zlib
@@ -64,7 +65,7 @@ def check(expected,action=None):
     print(time.strftime("%Y-%m-%d %H:%M:%S"),"MV3 expected",expected,"next action",action,flush=True)
     ready.clear()
     finished.clear()
-    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
+    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_CEF_TEST_LOG="1"))
     try:
         if not finished.wait(30):
             diagnostics(app,folder)
