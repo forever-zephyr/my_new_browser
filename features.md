@@ -33,7 +33,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。
+- in progress · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。新增按需页内查找，验证见 tests/windows_activity.py。
 - planned · v0.6 本地快捷网站、地址联想、书签栏和书签管理。
 - planned · v0.7 受保护的后台释放、资源视图、绘制和下载优化。
 - planned · v0.8 设置中心、临时隐私会话与站点权限。

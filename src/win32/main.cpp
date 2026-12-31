@@ -26,7 +26,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,ActionFirst=150,SelectAt=200,CloseAt=300 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,ActionFirst=150,SelectAt=200,CloseAt=300 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -65,7 +65,7 @@ wstring value(HWND h){
     wstring s(GetWindowTextLengthW(h)+1,0);
     GetWindowTextW(h,s.data(),int(s.size())); s.resize(wcslen(s.c_str()));return s;
 }
-void note(const string& s){SetWindowTextW(status,wide(s).c_str());}
+void note(const string& s);
 void error(const string& s){MessageBoxW(win,wide(s).c_str(),caption.c_str(),MB_OK|MB_ICONWARNING);}
 void layout();
 void navigate(string url,bool remember=true);
@@ -81,6 +81,23 @@ extensions::Manager extensionManager;
 #endif
 int toolbarInset{};
 #include "toolbar.inl"
+#include "find.inl"
+constexpr UINT_PTR StatusTimer=25;
+void note(const string& s){
+    if(!status)return;
+    KillTimer(win,StatusTimer);
+    if(s.empty()){ShowWindow(status,SW_HIDE);return;}
+    auto line=wide(s);
+    SetWindowTextW(status,line.c_str());
+    RECT r{};GetClientRect(win,&r);
+    auto dc=GetDC(status);
+    auto old=SelectObject(dc,smallFont);
+    SIZE size{};GetTextExtentPoint32W(dc,line.c_str(),int(line.size()),&size);
+    SelectObject(dc,old);ReleaseDC(status,dc);
+    SetWindowPos(status,HWND_TOP,0,r.bottom-px(24),std::min(int(r.right),int(size.cx)+px(22)),px(24),
+                 SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    SetTimer(win,StatusTimer,3500,nullptr);
+}
 void retitle(){
     InvalidateRect(tabs,nullptr,FALSE);
 }
@@ -128,10 +145,18 @@ public:
     IMPLEMENT_REFCOUNTING(BrowserApp);
 };
 class Client final : public CefClient,public CefDisplayHandler,public CefLifeSpanHandler,
-                     public CefKeyboardHandler,public CefLoadHandler,public CefRequestHandler,public CefJSDialogHandler {
+                     public CefFindHandler,public CefKeyboardHandler,public CefLoadHandler,public CefRequestHandler,public CefJSDialogHandler {
     int id;
 public:
     explicit Client(int id):id(id){}
+    CefRefPtr<CefFindHandler> GetFindHandler() override{return this;}
+    void OnFindResult(CefRefPtr<CefBrowser>,int,int count,const CefRect&,int ordinal,bool final) override{
+        if(final||ordinal>0)inpage::result(id,ordinal,count);
+    }
+    void OnStatusMessage(CefRefPtr<CefBrowser>,const CefString& message) override{
+        if(!quitting&&!pages.empty()&&findTab(id)==&current()&&is_url(message.ToString()))
+            note(message.ToString());
+    }
     CefRefPtr<CefDownloadHandler> GetDownloadHandler() override{return downloads;}
     CefRefPtr<CefDisplayHandler> GetDisplayHandler() override{return this;}
     CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override{return this;}
@@ -141,6 +166,7 @@ public:
     CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override{return this;}
     bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent& event,CefEventHandle,bool*) override{
         if(event.type!=KEYEVENT_RAWKEYDOWN)return false;
+        if(event.windows_key_code==VK_ESCAPE&&inpage::owner==id){inpage::dismiss(true);return true;}
         int id=shortcut(event.windows_key_code,event.modifiers&EVENTFLAG_CONTROL_DOWN,
                         event.modifiers&EVENTFLAG_SHIFT_DOWN,event.modifiers&EVENTFLAG_ALT_DOWN);
         if(!id)return false;
@@ -176,7 +202,9 @@ public:
         if(!p||quitting||p->sleeping||siteOf(p->url).empty())return;
         for(auto& icon:icons){
             auto path=icon.ToString();
-            if(siteOf(path)!=siteOf(p->url))continue;
+            auto origin=siteOf(p->url);
+            // Chromium already probes this implicit path even if a page declares no icon.
+            if(siteOf(path)!=origin||path==origin+"/favicon.ico")continue;
             if(path!=p->iconUrl){
                 p->iconUrl=path;
                 b->GetHost()->DownloadImage(icon,true,32,false,new Favicon(id,path));
@@ -259,6 +287,7 @@ public:
 };
 #endif
 void showPage(){
+    if(inpage::strip&&inpage::owner!=current().id)inpage::dismiss(false);
     if(current().sleeping){
         auto url=current().url;
         current().sleeping=false;
@@ -266,6 +295,7 @@ void showPage(){
     }
     if(activity.restore)queueActivity();
     updateBar();
+    InvalidateRect(GetDlgItem(win,Reload),nullptr,FALSE);
     const auto draft=current().draft;
     SetWindowTextW(search,draft.c_str());
     layout();
@@ -311,6 +341,7 @@ template<class F> void asyncJob(F job){
 void createWeb(Tab& p,const string& url,bool background){
     CefWindowInfo info;
     info.SetAsChild(win,CefRect(0,px(94),900,500));
+    info.style|=WS_CLIPSIBLINGS;
     if(background)info.style&=~WS_VISIBLE;
     info.runtime_style=CEF_RUNTIME_STYLE_CHROME;
     CefBrowserSettings opts;
@@ -321,6 +352,7 @@ void createWeb(Tab& p,const string& url,bool background){
 #endif
 void navigate(string url,bool remember){
     if(!is_url(url)) throw Error("Use an HTTP(S) URL");
+    inpage::dismiss(false);
     auto& p=current();
     bool fromStart=p.url.empty();
     note("Loading…");
@@ -438,16 +470,15 @@ void layout(){
     }
     for(int id:{SearchBox,SearchSubmit,StartHome,Saved,Manage})
         if(auto child=GetDlgItem(win,id))ShowWindow(child,start?SW_SHOWNA:SW_HIDE);
-    if(start)note("");
-    MoveWindow(status,px(12),h-px(20),w-px(24),px(20),TRUE);
-    ShowWindow(status,start?SW_HIDE:SW_SHOWNA);
+    note("");
+    inpage::position();
 #ifdef MB_CEF
     if(!pages.empty()&&current().web)
         if(auto host=current().web->GetHost())
-            MoveWindow(host->GetWindowHandle(),0,px(94),w,h-px(114),TRUE);
+            MoveWindow(host->GetWindowHandle(),0,px(94),w,h-px(94),TRUE);
 #else
-    MoveWindow(view,px(16),px(96),w-px(32),h-px(164),TRUE);
-    MoveWindow(links,px(16),h-px(60),w-px(32),px(390),TRUE);
+    MoveWindow(view,px(16),px(96),w-px(32),h-px(144),TRUE);
+    MoveWindow(links,px(16),h-px(40),w-px(32),px(390),TRUE);
     for(auto child:{view,links})ShowWindow(child,start?SW_HIDE:SW_SHOWNA);
 #endif
     InvalidateRect(win,nullptr,TRUE);
@@ -530,6 +561,7 @@ void settingsMenu(){
     auto item=[&](int id,const wchar_t* label){AppendMenuW(popup,MF_STRING,id,label);};
     item(Add,L"新标签页\tCtrl+T");item(Remove,L"关闭标签页\tCtrl+W");
     item(Reopen,L"恢复关闭的标签页\tCtrl+Shift+T");
+    item(FindPage,L"在页面中查找…\tCtrl+F");
     item(History,L"历史记录…\tCtrl+H");
     item(Saved,L"书签管理…\tCtrl+Shift+O");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
     item(SetHome,L"将当前页设为首页");
@@ -627,6 +659,7 @@ void command(int id,int change){
     if(id>=SelectAt&&id<SelectAt+int(pages.size())){
         selected=id-SelectAt;showPage();
     }
+    else if(id>=FindPage&&id<=FindPreviousPage)inpage::open(id);
     else if(id==TabList)choosePage();
     else if(id==SleepTabs)sleepBackground();
     else if(id==UpdateNow)checkUpdates(false);
@@ -710,6 +743,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         }
         break;
     case WM_TIMER:
+        if(w==StatusTimer){note("");return 0;}
         if(w==UpdateTimer){checkUpdateResult();return 0;}
         if(w==ActivityTimer){
             try{persistActivity();}catch(const std::exception&){note("无法保存历史或会话。");}
@@ -748,6 +782,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         }
 #endif
         return 0;}
+    case WM_APP+11:inpage::dismiss(true);return 0;
     case WM_APP+10:
         if(auto t=findTab(int(w));t&&!quitting)command(CloseAt+int(t-pages.data()),BN_CLICKED);
         return 0;
@@ -785,6 +820,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(activity.restore||KillTimer(win,ActivityTimer)){
             try{persistActivity();}catch(const std::exception&){note("无法保存历史或会话。");}
         }
+        inpage::dismiss(false);
         quitting=true;
 #ifdef MB_CEF
         advanceShutdown();return 0;
@@ -803,6 +839,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
 }catch(const std::exception& e){error(e.what());return 0;}
 int run(HINSTANCE instance){
     INITCOMMONCONTROLSEX init{sizeof(init),ICC_STANDARD_CLASSES};
+    init.dwICC|=ICC_WIN95_CLASSES;
     InitCommonControlsEx(&init);
     config=load(file);
     try{if(fs::exists(root/L"theme.txt"))theme(read(root/L"theme.txt")=="dark");}
@@ -830,9 +867,16 @@ int run(HINSTANCE instance){
         CW_USEDEFAULT,CW_USEDEFAULT,px(1140),px(780),nullptr,nullptr,instance,nullptr);
     if(!win)throw Error("Cannot create window");
     tabs=widget(win,L"MBTabs",Tabs,L"标签页",0,0,0,0,0);
-    auto button=[](int id,const wchar_t* label){
+    auto tips=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,
+        CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,win,nullptr,instance,nullptr);
+    auto button=[tips](int id,const wchar_t* label){
         auto h=widget(win,L"BUTTON",id,label,BS_OWNERDRAW|WS_TABSTOP,0,0,0,0);
         SetWindowSubclass(h,controlProc,1,0);
+        TOOLINFOW tip{sizeof(tip)};
+        tip.uFlags=TTF_IDISHWND|TTF_SUBCLASS;
+        tip.hwnd=win;tip.uId=(UINT_PTR)h;
+        tip.lpszText=const_cast<wchar_t*>(label);
+        SendMessageW(tips,TTM_ADDTOOLW,0,(LPARAM)&tip);
     };
     button(Add,L"新标签页");button(TabList,L"所有标签页");
     button(Back,L"后退");button(Next,L"前进");button(Reload,L"刷新");button(Home,L"首页");
@@ -860,10 +904,10 @@ int run(HINSTANCE instance){
 #ifdef MB_CEF
     button(Manage,L"本地扩展");
 #endif
-    status=widget(win,L"STATIC",0,L"",SS_LEFT,0,0,0,0);
+    status=widget(win,L"STATIC",0,L"",SS_CENTER|SS_CENTERIMAGE|SS_NOPREFIX|SS_ENDELLIPSIS|WS_CLIPSIBLINGS,0,0,0,0);
     SendMessageW(status,WM_SETFONT,(WPARAM)smallFont,TRUE);
 #ifndef MB_CEF
-    view=widget(win,L"EDIT",0,L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL|ES_AUTOVSCROLL,0,0,0,0);
+    view=widget(win,L"EDIT",0,L"",ES_READONLY|ES_MULTILINE|ES_NOHIDESEL|WS_VSCROLL|ES_AUTOVSCROLL|WS_CLIPSIBLINGS,0,0,0,0);
     links=widget(win,L"COMBOBOX",Link,L"",CBS_DROPDOWNLIST|WS_VSCROLL,0,0,0,0);
 #endif
     if(view)SetWindowSubclass(view,controlProc,1,0);

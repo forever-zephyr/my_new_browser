@@ -24,7 +24,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type","text/html")
         self.send_header("Cache-Control","no-store")
         self.end_headers()
-        self.wfile.write(b"<title>Local library</title><p>Test</p>")
+        self.wfile.write(b"<title>Local library</title><p>Needle one and NEEDLE two.</p>")
 
 def measure():
     output=subprocess.check_output(["powershell.exe","-NoProfile","-Command", """
@@ -50,6 +50,28 @@ def check(restored):
             return activity.exists() and url in json.loads(activity.read_bytes())["history"]
         if not restored:
             c.wait(lambda:visited(first),"record first URL")
+            # F3 must work in a native control even if a page does not handle keys.
+            ui.SendMessageW(ui.GetDlgItem(main,107),0x100,0x72,1)
+            find=c.wait(lambda:next((h for h in visible(app.pid,main)
+                if kind(h)=="#32770" and ui.GetDlgItem(h,561)),None),"find strip")
+            field(find,561,"needle")
+            def result(expected):
+                try:
+                    c.wait(lambda:text(ui.GetDlgItem(find,562))==expected,ascii(expected))
+                except AssertionError:
+                    print("Find result",ascii(text(ui.GetDlgItem(find,562))),flush=True)
+                    raise
+            result("1 / 2")
+            ui.SendMessageW(ui.GetDlgItem(find,561),0x100,13,1)
+            result("2 / 2")
+            c.click(find,563)
+            result("1 / 2")
+            capture(main,"find")
+            field(find,561,"absent-word")
+            result("无匹配")
+            ui.SendMessageW(ui.GetDlgItem(find,561),0x100,27,1)
+            c.wait(lambda:not ui.IsWindow(find),"dismiss find strip")
+            print("Verified F3, match count, next, previous, miss and Escape",flush=True)
             preference=folder/"data/automatic-updates.txt"
             assert not preference.exists()
             send(140)

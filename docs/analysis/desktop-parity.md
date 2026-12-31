@@ -9,3 +9,9 @@
 ## v0.5 首次实现
 
 变更共享回环地址判断、Activity 可选 pinned 数组、窗口的草稿状态与退出顺序，新增 navigation.inl 和 tab_actions.inl。计划由 tests/core.cpp、tests/windows_activity.py 覆盖地址、固定索引、保留草稿与选区、切换和真实拖动消息。现有测试仍覆盖首次启动、下载和扩展，其他交互继续增加针对性回归。退出取消不保证已关闭网页的动态状态。未新增任何运行库。
+
+## 2026-12-31 08:05 UTC · 首轮实测与后续调整
+
+[52927168978](https://github.com/forever-zephyr/my_new_browser/actions/runs/52927168978) 对 f27048b 的五项任务均成功。通过 gh api actions/jobs/163861099865/logs 读取测试输出。tests/windows.py 在 CEF 版新增 8 个空白标签，进程数 6 → 6，私有字节 178188288 → 179032064，额外主页请求 0。tests/windows_activity.py 证实草稿、选区、拖动、会话和重新请求。手动休眠两个简单网页前后为 7 → 5 个进程、209776640 → 142397440 私有字节。此单次数据不代表与 Chrome 的差异。静态版截图 artifact 18313169443 中本地搜索、地址栏、标签和晨湖背景布局正常。
+
+日志同时出现每次加载后请求两次 /favicon.ico。新方案对这个默认路径仅保留 Chromium 自身请求，使用本地图标兜底，其他同源图标保留显示。继续验证页面查找、图标和重定向草稿。查找接口对照固定 CEF 提交的 [cef_find_handler.h](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_find_handler.h) 与 cef_browser.h。新测试由 release.yml 的 Windows 解压验证触发，计划检查两次命中、前后移动、无结果和 Esc。

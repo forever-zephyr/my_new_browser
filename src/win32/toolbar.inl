@@ -179,7 +179,10 @@ void paintButton(const DRAWITEMSTRUCT& d){
                      (d.itemState&ODS_DISABLED)?muted:id==SearchSubmit?white:id==Star&&marked?accent:ink);
 }
 int shortcut(int key,bool ctrl,bool shift,bool alt){
+    if(key==VK_F3&&!alt&&!ctrl)return shift?FindPreviousPage:FindNextPage;
     if(ctrl){
+        if(key=='F'&&!shift&&!alt)return FindPage;
+        if(key=='G'&&!alt)return shift?FindPreviousPage:FindNextPage;
 #ifdef MB_CEF
         if(key==VK_OEM_PLUS||key==VK_ADD)return ZoomIn;
         if(key==VK_OEM_MINUS||key==VK_SUBTRACT)return ZoomOut;
@@ -229,6 +232,7 @@ LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR)
             if(next)SetFocus(next);
             return 0;
         }
+        if(h==view&&w==VK_ESCAPE){PostMessageW(win,WM_APP+11,0,0);return 0;}
         if(input && w==VK_RETURN){
             if(!(l&(1L<<30))&&!pages.empty())PostMessageW(win,SubmitEdit,current().id,(LPARAM)h);
             return 0;
