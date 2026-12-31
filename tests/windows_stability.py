@@ -15,6 +15,8 @@ from windows_extension_ui import kind,visible
 from windows_search import ui
 from windows_startup import diagnostics
 
+edition=os.environ.get("EDITION","cef")
+assert edition in ("cef","compact")
 events={}
 class Fixture(BaseHTTPRequestHandler):
     def log_message(self,*args):
@@ -91,10 +93,11 @@ def run(folder,base,row):
             app.wait(15)
 
 def extract(root):
-    folder="mybrowser-windows-cef-x64"
+    folder=f"mybrowser-windows-{edition}-x64"
     with ZipFile(folder+".zip") as bundle:bundle.extractall(root)
     path=root/folder
-    assert json.loads((path/"BUILDINFO.json").read_bytes())["version"]==os.environ["RELEASE"]
+    info=json.loads((path/"BUILDINFO.json").read_bytes())
+    assert info["version"]==os.environ["RELEASE"] and info["target"]==edition
     return path
 
 rows=[]
@@ -106,7 +109,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as server,tempfile.TemporaryDi
         for iteration in range(10):
             for mode in ("fresh","reused","home"):
                 assert not ui.FindWindowW("MyNewBrowser",None)
-                row=dict(number=len(rows)+1,mode=mode,round=iteration+1)
+                row=dict(edition=edition,version=os.environ["RELEASE"],number=len(rows)+1,mode=mode,round=iteration+1)
                 with tempfile.TemporaryDirectory(dir=tmp,ignore_cleanup_errors=True) as fresh:
                     folder=extract(Path(fresh)) if mode=="fresh" else profiles[mode]
                     run(folder,base,row)

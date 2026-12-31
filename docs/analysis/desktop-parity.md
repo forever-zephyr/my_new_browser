@@ -217,3 +217,7 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 11:30 UTC · 正式版验收计划
 
 v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的运行程序基础上以 v1.0.0 统一发布。正式版也必须通过 30 次启动、Compact 两份解压目录、原有全部 Windows、Linux、Android 和发布归档检查。首次 Compact 不生成差分包。下载脚本保留原断言和超时时间，追加失败诊断。发布后需复验 v0.7.0 到新版的公开升级、正式 ZIP 的五轮域名对照与同站复用对照，并核对 SHA256SUMS。
+
+## 2026-12-31 11:32 UTC · 发布后检查入口
+
+正式构建 [52956573624](https://github.com/forever-zephyr/my_new_browser/actions/runs/52956573624) 使用 2214168。额外在 main 的手动工作流中允许选择 Compact 复测 30 次启动，检查下载摘要和 BUILDINFO.json 中的版本、发行类型。升级复验同时下载 SHA256SUMS，比对该文件与 GitHub 提供的摘要，要求清单与附件一一对应，再对 Windows 各独立 ZIP 重新计算摘要。其他平台的内容由正式任务检查，手动任务只比对这些附件的元数据。计划 gh workflow run windows-stability.yml -f release=v1.0.0 -f edition=compact 与 gh workflow run windows-upgrade.yml -f previous=v0.7.0。

@@ -23,6 +23,25 @@ def checksum(release,name):
     assert row["digest"].startswith("sha256:")
     return row["digest"][7:]
 
+def verify_inventory():
+    # Check the published inventory against the release API, then hash the
+    # downloaded Windows ZIPs. Other assets are compared by metadata only.
+    sums=Path("latest/SHA256SUMS")
+    assert digest(sums)==checksum(latest,sums.name)
+    listed={}
+    for line in sums.read_text(encoding="utf-8").splitlines():
+        value,name=line.split("  ",1)
+        assert name not in listed and name!=sums.name
+        assert value==checksum(latest,name),name
+        listed[name]=value
+    assert set(listed)=={a["name"] for a in latest["assets"]}-{sums.name}
+    print("Verified release manifest against GitHub digests",latest["tagName"],len(listed),"entries")
+    for name,value in listed.items():
+        if name.startswith("mybrowser-windows-") and name.endswith("-x64.zip"):
+            assert digest(Path("latest")/name)==value,name
+            print("Verified downloaded archive",name,value)
+
+
 def browser(folder,version,run=None):
     app=subprocess.Popen([folder/"mybrowser.exe"],cwd=folder)
     try:
@@ -116,6 +135,7 @@ def rehearse(parent,name):
             worker.terminate()
             worker.wait(10)
 
+verify_inventory()
 with tempfile.TemporaryDirectory() as d:
     modes=["static","cef"]
     if any(a["name"]=="mybrowser-windows-compact-x64.zip" for a in previous["assets"]):

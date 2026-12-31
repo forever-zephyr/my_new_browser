@@ -32,6 +32,6 @@ jobs:
           gh release view "$env:PREVIOUS" --json tagName,assets | Set-Content previous.json -Encoding utf8
           gh release view --json tagName,assets | Set-Content latest.json -Encoding utf8
           gh release download "$env:PREVIOUS" --pattern "mybrowser-windows-*-x64.zip" --dir previous
-          gh release download --pattern "mybrowser-windows-*-x64.zip" --dir latest
+          gh release download --pattern "mybrowser-windows-*-x64.zip" --pattern SHA256SUMS --dir latest
       - name: Apply public deltas after exit and relaunch each browser
         run: python -u tests/windows_release_upgrade.py
