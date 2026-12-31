@@ -51,7 +51,8 @@ void paintTabs(HWND h,HDC dc){
             box(mem,cell,white,12);box(mem,{x,px(26),cell.right,r.bottom},white);
         }else if(PtInRect(&cell,mouse))box(mem,cell,field,12);
         else box(mem,{cell.right-px(1),px(13),cell.right,px(32)},RGB(185,198,217));
-        art::icon(mem,Tabs,x+px(21),px(24),px(18),accent);
+        if(p.sleeping)label(mem,{x+px(4),cell.top,x+px(37),r.bottom},L"Zz",smallFont,muted);
+        else art::icon(mem,Tabs,x+px(21),px(24),px(18),accent);
         auto title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
         label(mem,{x+px(37),cell.top,cell.right-px(29),r.bottom},title,smallFont,ink,DT_LEFT);
         label(mem,{cell.right-px(29),cell.top,cell.right-px(3),r.bottom},L"×",font,ink);
@@ -129,7 +130,9 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
         if(key=='E'&&shift&&!alt)return Extensions;
 #endif
         if(key=='L')return FocusAddress;
-        if(key=='T')return Add;
+        if(key=='T')return shift?Reopen:Add;
+        if(key=='H'&&!shift&&!alt)return History;
+        if(key=='O'&&shift&&!alt)return Saved;
         if(key=='W')return Remove;
         if(key=='R')return Reload;
         if(key=='D')return Star;

@@ -506,3 +506,7 @@ Windows 的复用单位是带头文件、导入库、运行时与资源的 CEF S
 启动时对已批准的 action 建立快照。action.cpp 解析本地 PNG 与弹窗资源，以 Windows CNG 计算 Chromium 使用的扩展 ID。popup.inl 使用共享配置的独立 CEF 子窗口，主框架只能在该扩展来源内导航。关闭宿主时等待 OnBeforeClose 再退出。宿主没有提供 Chrome 原生工具栏的点击事件和临时权限。实际兼容性通过 tests/windows_extensions.py 在打包版本验证。
 
 下载由所有普通标签共享一个 CefDownloadHandler。downloads.inl 只复制当前回调中的状态，按下载 ID 关联任务，存活期间持有 CefDownloadItemCallback。选择保存路径交给 CEF，宿主不执行附件。列表仅在内存中保留，不提供跨重启续传。
+
+### 本地浏览记录
+
+Activity 与 WebDAV 使用的 Config 独立，校验恢复数量、活动索引和 URL 协议。历史去重后按最近访问排序，延迟 600 ms 合并写入，退出前保存待写状态。会话恢复默认关闭。后台标签只保留 URL，选中时才请求页面。管理窗口通过 library.rc 在两种 Win32 构建中复用，书签增删仍写入共享配置。测试见 tests/core.cpp 与 tests/windows_activity.py。

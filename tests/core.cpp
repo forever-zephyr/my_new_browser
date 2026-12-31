@@ -1,4 +1,5 @@
 #include "browser.hpp"
+#include "activity.hpp"
 #include <iostream>
 #include <random>
 using namespace mb;
@@ -21,6 +22,25 @@ int main(){
     auto path=fs::temp_directory_path()/("mb-"+std::to_string(std::random_device{}()))/"test.json";
     save(path,b.dump());save(path,a.dump());
     require(load(path).dump()==a.dump());
+    Activity activity;
+    for(int i=0;i<350;++i)activity.visit("https://example.org/"+std::to_string(i));
+    activity.visit("https://example.org/51");
+    activity.visit("file:///unsupported");
+    require(activity.history.size()==300&&activity.history.front()=="https://example.org/51");
+    activity.record=false;
+    activity.visit("https://example.org/new");
+    activity.tabs={"","https://example.org/51"};activity.selected=1;
+    require(Activity::parse(activity.dump()).tabs.empty());
+    activity.restore=true;
+    save(path,activity.dump());
+    auto session=Activity::parse(read(path));
+    require(session.tabs==activity.tabs&&session.selected==1&&!session.record&&session.history==activity.history);
+    activity.tabs[1]="file:///invalid";
+    rejects([&]{Activity::parse(activity.dump());});
+    activity.selected=2;activity.tabs[1]="";
+    rejects([&]{Activity::parse(activity.dump());});
+    rejects([]{Activity::parse("{}");});
+    rejects([]{Activity::parse(string(config_limit+1,'x'));});
     fs::remove_all(path.parent_path());
     auto p=render("https://example.org/a/b","<title>Hello</title><p>A &amp; B</p><script>hidden</script><a href='../next'>More</a>");
     require(p.title=="Hello" && p.text.find("hidden")==string::npos && p.text.find("A & B")!=string::npos);

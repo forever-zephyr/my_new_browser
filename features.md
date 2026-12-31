@@ -29,7 +29,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · Windows x64 自编译 [Chromium + CEF SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2) 已通过独立浏览器验收。22 个编译分组和独立链接任务使用标准公开 runner。普通应用发布只消费 ci/source-sdk.json 固定的 SDK。
 
 ## Planned Features
-- planned · P1 历史记录、书签管理、恢复已关闭标签和会话。
+- in progress · P1 历史记录、书签管理、恢复已关闭标签和会话。
 - planned · P2 深色模式、主题设置、后台标签休眠和内存优化。
 - planned · P3 内核增量升级和浏览器自动更新。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。

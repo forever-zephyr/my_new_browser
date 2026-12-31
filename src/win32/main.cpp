@@ -1,4 +1,6 @@
 #include "win.hpp"
+#include "activity.hpp"
+#include "library_resource.h"
 #include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
@@ -10,7 +12,6 @@
 #include "cef_files.hpp"
 #include "extensions.hpp"
 #include "extensions_resource.h"
-extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include <fstream>
 #include "include/cef_app.h"
 #include "include/cef_client.h"
@@ -18,17 +19,19 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include "include/cef_version_info.h"
 #endif
 
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 namespace {
 using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,ActionFirst=150,SelectAt=200,CloseAt=300,FirstBookmark=1000 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ActionFirst=150,SelectAt=200,CloseAt=300 };
 struct Tab {
     int id{};
     unsigned seq{};
     string url,title;
     wstring draft;
+    bool sleeping=false;
 #ifdef MB_CEF
     CefRefPtr<CefBrowser> web;
     bool pending=false;
@@ -79,6 +82,7 @@ void updateBar(){
     InvalidateRect(GetDlgItem(win,Star),nullptr,FALSE);
     retitle();
 }
+#include "library.inl"
 #ifdef MB_CEF
 #include "popup.inl"
 #include "downloads.inl"
@@ -162,6 +166,7 @@ public:
         if(!pages.empty()&&findTab(id)==&current())note("Renderer stopped: "+message.ToString());
     }
     void OnLoadEnd(CefRefPtr<CefBrowser> b,CefRefPtr<CefFrame> f,int code) override{
+        if(f&&f->IsMain()&&findTab(id)&&code>=200&&code<400)visit(f->GetURL().ToString());
         if(f && f->IsMain() && !pages.empty() && findTab(id)==&current()){
             b->GetHost()->SetZoomLevel(std::log(config.zoom/100.0)/std::log(1.2));
             note("HTTP "+std::to_string(code)+"   ·   Chromium");
@@ -179,6 +184,12 @@ public:
 };
 #endif
 void showPage(){
+    if(current().sleeping){
+        auto url=current().url;
+        current().sleeping=false;
+        try{navigate(url,false);}catch(...){current().sleeping=true;current().url=url;throw;}
+    }
+    if(activity.restore)queueActivity();
     updateBar();
     const auto draft=current().draft;
     SetWindowTextW(search,draft.c_str());
@@ -269,6 +280,11 @@ void createTab(string url){
 void eraseTab(int id){
     auto p=findTab(id);if(!p)return;
     if(pages.size()==1){PostMessageW(win,WM_CLOSE,0,0);return;}
+    if(is_url(p->url)){
+        recentlyClosed.push_back(p->url);
+        if(recentlyClosed.size()>20)recentlyClosed.erase(recentlyClosed.begin());
+    }
+    if(activity.restore)queueActivity();
     bool active=p==&current();
     int i=int(p-pages.data());pages.erase(pages.begin()+i);
     if(i<selected||selected>=int(pages.size()))--selected;
@@ -384,24 +400,22 @@ void focusBorder(HWND input){
     else r.bottom=px(92);
     InvalidateRect(win,&r,FALSE);
 }
-void choosePage(bool saved){
-    if(saved&&config.bookmarks.empty()){MessageBoxW(win,L"浏览网页时按 Ctrl+D 添加书签。",L"还没有书签",MB_OK);return;}
+void choosePage(){
     HMENU menu=CreatePopupMenu();
-    if(saved){
-        int n=FirstBookmark;
-        for(auto& url:config.bookmarks)AppendMenuW(menu,MF_STRING,n++,wide(url).substr(0,90).c_str());
-    }else for(int i=0;i<int(pages.size());++i){
+    for(int i=0;i<int(pages.size());++i){
         auto& p=pages[i];wstring title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
         AppendMenuW(menu,MF_STRING|(i==selected?MF_CHECKED:0),SelectAt+i,title.substr(0,90).c_str());
     }
-    RECT rc{};GetWindowRect(GetDlgItem(win,saved?Saved:TabList),&rc);
+    RECT rc{};GetWindowRect(GetDlgItem(win,TabList),&rc);
     TrackPopupMenu(menu,TPM_RIGHTALIGN,rc.right,rc.bottom,0,win,nullptr);DestroyMenu(menu);
 }
 void settingsMenu(){
     HMENU popup=CreatePopupMenu();
     auto item=[&](int id,const wchar_t* label){AppendMenuW(popup,MF_STRING,id,label);};
     item(Add,L"新标签页\tCtrl+T");item(Remove,L"关闭标签页\tCtrl+W");
-    item(Saved,L"书签");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
+    item(Reopen,L"恢复关闭的标签页\tCtrl+Shift+T");
+    item(History,L"历史记录…\tCtrl+H");
+    item(Saved,L"书签管理…\tCtrl+Shift+O");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
     item(SetHome,L"将当前页设为首页");
 #ifdef MB_CEF
     item(Downloads,L"下载管理…\tCtrl+J");
@@ -482,8 +496,12 @@ void command(int id,int change){
     if(id>=SelectAt&&id<SelectAt+int(pages.size())){
         selected=id-SelectAt;showPage();
     }
-    else if(id==TabList)choosePage(false);
-    else if(id==Saved)choosePage(true);
+    else if(id==TabList)choosePage();
+    else if(id==History||id==Saved)Library{id==Saved}.show();
+    else if(id==Reopen){
+        if(!recentlyClosed.empty()){createTab(recentlyClosed.back());recentlyClosed.pop_back();}
+        else note("没有最近关闭的标签页");
+    }
     else if(id==FocusAddress){SetFocus(bar);SendMessageW(bar,EM_SETSEL,0,-1);}
     else if(id==Go||id==SearchSubmit)submitInput(id==Go?bar:search);
 #ifdef MB_CEF
@@ -522,7 +540,6 @@ void command(int id,int change){
         if(i<p.page.links.size())navigate(p.page.links[i]);
     }
 #endif
-    else if(id>=FirstBookmark&&size_t(id-FirstBookmark)<config.bookmarks.size())navigate(config.bookmarks[id-FirstBookmark]);
     else if(syncing)return;
     else if(id==Import||id==Export)importExport(id==Import);
     else if(id==Sync||id==Pull||id==Push)dav(id);
@@ -550,6 +567,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
             if(PtInRect(&sr,{LOWORD(l),HIWORD(l)})){SetFocus(search);return 0;}
         }
         break;
+    case WM_TIMER:
+        if(w==ActivityTimer){
+            try{persistActivity();}catch(const std::exception&){note("无法保存历史或会话。");}
+            return 0;
+        }
+        break;
     case SubmitEdit:
         if(!pages.empty() && current().id==int(w) && ((HWND)l==bar||(HWND)l==search))submitInput((HWND)l);
         return 0;
@@ -575,7 +598,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         }
 #ifndef MB_CEF
         else if(auto* p=findTab(r->id);p && p->seq==r->seq){
-            if(r->error.empty()){p->url=r->url;p->page=std::move(r->page);p->title=p->page.title;}
+            if(r->error.empty()){p->url=r->url;p->page=std::move(r->page);p->title=p->page.title;visit(p->url);}
             else p->page.text=r->error;
             if(p==&current())showPage();else retitle();
         }
@@ -601,6 +624,9 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(downloads&&downloads->busy()&&MessageBoxW(win,L"仍有下载任务，确定取消下载并退出？",L"退出浏览器",
             MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return 0;
 #endif
+        if(activity.restore||KillTimer(win,ActivityTimer)){
+            try{persistActivity();}catch(const std::exception&){note("无法保存历史或会话。");}
+        }
         quitting=true;
 #ifdef MB_CEF
         if(downloads)downloads->cancelAll();
@@ -687,7 +713,7 @@ int run(HINSTANCE instance){
     if(view)SetWindowSubclass(view,controlProc,1,0);
     if(links)SetWindowSubclass(links,controlProc,1,0);
     layout();ShowWindow(win,SW_SHOW);
-    createTab(fs::exists(file)?config.home:"");
+    startSession();
 #ifdef MB_CEF
     CefRunMessageLoop();
 #else

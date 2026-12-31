@@ -13,3 +13,9 @@ P0 沿用 ci/source-sdk.json 固定的 Chromium 150.0.7871.323 及 CEF 150.0.26�
 ## 2026-12-31 00:16 UTC · 下载实现
 
 核对固定版本的 [CEF 下载委托](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/browser/download_manager_delegate_impl.cc)。Continue 传空路径和 true 交给 Chromium 的另存为选择器，取消由内核处理。主界面在 UI 线程保留进度副本和控制回调，关闭来源标签前检查进行中的任务。计划由 tests/windows_downloads.py 通过本机 HTTP 服务发送分段附件，核对暂停、继续、取消、拒绝保存、清除及完整的 2 MiB 内容。
+
+## 2026-12-31 00:20 UTC · 工具栏与弹窗通过
+
+[52868509031](https://github.com/forever-zephyr/my_new_browser/actions/runs/52868509031)，提交 0287fb2。Windows CEF 任务 163667869150 通过。CTest 1/1、十次启动、中文搜索、按钮导航、清单复核和七次扩展状态检查均成功。日志有三条 Extension popup runtime ID matches Chromium path ID。复看 screen-cef 中 extension-action.png，纯色图标位于星标和扩展管理按钮之间。该截图只能证明工具栏绘制，弹窗运行由标题断言验证。
+
+P1 使用单独的 activity.json 保存最近 300 个地址及可选会话，地址只接受 HTTP(S)。计划用两个 Windows 包分别验证管理窗口、关闭后重开、跨进程恢复与延迟加载。保留共享 Config 的五字段格式。
