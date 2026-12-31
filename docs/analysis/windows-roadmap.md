@@ -9,3 +9,7 @@ P0 沿用 ci/source-sdk.json 固定的 Chromium 150.0.7871.323 及 CEF 150.0.26�
 ## 2026-12-31 00:13 UTC · 扩展验证设计
 
 新增 action.cpp、popup.inl、阅读示例和 tests/windows_extensions.py 的浏览器交互。计划在 v0.4.0-cef.1 由 ci/windows.ps1 cef launch 解压启动，临时生成纯色 PNG，tests/window_capture.ps1 核对实际绘制像素。通过独立计算的目录 ID 检查弹窗内 chrome.runtime.id，验证单独关闭和主窗口联动退出。未验证商店、activeTab 或 action.onClicked。
+
+## 2026-12-31 00:16 UTC · 下载实现
+
+核对固定版本的 [CEF 下载委托](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/browser/download_manager_delegate_impl.cc)。Continue 传空路径和 true 交给 Chromium 的另存为选择器，取消由内核处理。主界面在 UI 线程保留进度副本和控制回调，关闭来源标签前检查进行中的任务。计划由 tests/windows_downloads.py 通过本机 HTTP 服务发送分段附件，核对暂停、继续、取消、拒绝保存、清除及完整的 2 MiB 内容。

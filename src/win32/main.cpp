@@ -9,6 +9,8 @@
 #ifdef MB_CEF
 #include "cef_files.hpp"
 #include "extensions.hpp"
+#include "extensions_resource.h"
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include <fstream>
 #include "include/cef_app.h"
 #include "include/cef_client.h"
@@ -79,6 +81,7 @@ void updateBar(){
 }
 #ifdef MB_CEF
 #include "popup.inl"
+#include "downloads.inl"
 class BrowserApp final : public CefApp {
     const wstring folders;
 public:
@@ -96,6 +99,7 @@ class Client final : public CefClient,public CefDisplayHandler,public CefLifeSpa
     int id;
 public:
     explicit Client(int id):id(id){}
+    CefRefPtr<CefDownloadHandler> GetDownloadHandler() override{return downloads;}
     CefRefPtr<CefDisplayHandler> GetDisplayHandler() override{return this;}
     CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override{return this;}
     CefRefPtr<CefLoadHandler> GetLoadHandler() override{return this;}
@@ -306,6 +310,7 @@ void layout(){
     MoveWindow(GetDlgItem(win,Star),w-px(145)+inset,px(53),px(30),px(30),TRUE);
     MoveWindow(GetDlgItem(win,Menu),w-px(44),px(50),px(36),px(36),TRUE);
 #ifdef MB_CEF
+    MoveWindow(GetDlgItem(win,Downloads),w-px(126),px(50),px(36),px(36),TRUE);
     MoveWindow(GetDlgItem(win,Extensions),w-px(86),px(50),px(36),px(36),TRUE);
     constexpr int count=3;
 #else
@@ -399,6 +404,7 @@ void settingsMenu(){
     item(Saved,L"书签");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
     item(SetHome,L"将当前页设为首页");
 #ifdef MB_CEF
+    item(Downloads,L"下载管理…\tCtrl+J");
     item(Extensions,L"本地扩展…\tCtrl+Shift+E");
     for(size_t i=0;i<extensionManager.actions.size();++i)
         item(ActionFirst+int(i),(L"扩展 · "+extensionManager.actions[i].title).c_str());
@@ -482,6 +488,7 @@ void command(int id,int change){
     else if(id==Go||id==SearchSubmit)submitInput(id==Go?bar:search);
 #ifdef MB_CEF
     else if(id>=ActionFirst&&id<ActionFirst+16)openAction(id-ActionFirst);
+    else if(id==Downloads)downloads->show();
     else if(id==Extensions||id==Manage)extensionManager.show(win);
 #endif
     else if(id==Home||id==StartHome)navigate(config.home);
@@ -491,6 +498,9 @@ void command(int id,int change){
     else if(id==Remove||(id>=CloseAt&&id<CloseAt+int(pages.size()))){
         auto& closing=id==Remove?p:pages[id-CloseAt];
 #ifdef MB_CEF
+        if(closing.web&&downloads->busy(closing.web->GetIdentifier())){
+            downloads->show();note("请等待下载完成或先取消下载，再关闭来源标签。");return;
+        }
         if(closing.web){closing.web->GetHost()->CloseBrowser(false);return;}
         if(closing.pending)return;
 #endif
@@ -587,8 +597,13 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
 #endif
     case WM_CLOSE:
         if(quitting)return 0;
+#ifdef MB_CEF
+        if(downloads&&downloads->busy()&&MessageBoxW(win,L"仍有下载任务，确定取消下载并退出？",L"退出浏览器",
+            MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return 0;
+#endif
         quitting=true;
 #ifdef MB_CEF
+        if(downloads)downloads->cancelAll();
         closeAction();
         for(auto& p:pages){
             if(!quitting)break;
@@ -653,6 +668,7 @@ int run(HINSTANCE instance){
         item.decode();
         button(ActionFirst+int(i),item.title.c_str());
     }
+    button(Downloads,L"下载管理");
     button(Extensions,L"本地扩展");
 #endif
     button(Menu,L"菜单");
@@ -715,7 +731,9 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     CefRefPtr<CefApp> app=new BrowserApp(std::move(folders));
     if(!CefInitialize(args,settings,app,sandbox))return CefGetExitCode();
     checkpoint("initialized");
+    downloads=new DownloadManager;
     int statusCode=run(h);
+    downloads=nullptr;
     checkpoint("closing");
     CefShutdown();
     checkpoint("closed");

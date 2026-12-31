@@ -59,6 +59,8 @@ if ($Flavor -eq "cef"){
     catch { $failed+="startup"; Write-Warning $_ }
     try { python -u tests/windows_extensions.py "$another/$name" }
     catch { $failed+="extensions"; Write-Warning $_ }
+    try { python -u tests/windows_downloads.py "$another/$name" }
+    catch { $failed+="downloads"; Write-Warning $_ }
 }
 if ($failed.Count){ throw "Failed browser tests: $failed" }
 if ($Flavor -eq "cef"){ ./tests/cef_files.ps1 "$dest/$name" }

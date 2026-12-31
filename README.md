@@ -154,3 +154,7 @@ unset MB_DAV_PASSWORD
 ### 内核复用与 Android Full
 
 Windows 应用构建已经复用固定 SDK。已启用 [Docker Hub 内核分发](docs/ENGINE_IMAGES.md)，按摘要取回同一份 SDK。Android Lite 继续使用系统 WebView。独立的 Android Full 面向 arm64-v8a，采用 Chromium 的原生 Android 界面，与 Lite 的设置和 WebDAV 分开。构建及验证进度见[专门记录](docs/analysis/android-full.md)。
+
+### Windows 完整版下载
+
+点击工具栏下载箭头或按 **Ctrl+J**，可以查看本次运行的下载、暂停、继续、取消和打开保存目录。下载由系统选择保存位置。清除记录保留磁盘上的文件。下载期间请保留来源标签，退出时会提示确认取消。下载列表不经 WebDAV 同步。

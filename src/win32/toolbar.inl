@@ -125,6 +125,7 @@ void paintButton(const DRAWITEMSTRUCT& d){
 int shortcut(int key,bool ctrl,bool shift,bool alt){
     if(ctrl){
 #ifdef MB_CEF
+        if(key=='J'&&!shift&&!alt)return Downloads;
         if(key=='E'&&shift&&!alt)return Extensions;
 #endif
         if(key=='L')return FocusAddress;

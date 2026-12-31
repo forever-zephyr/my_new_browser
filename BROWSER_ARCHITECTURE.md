@@ -504,3 +504,5 @@ Windows 的复用单位是带头文件、导入库、运行时与资源的 CEF S
 ### Windows 扩展按钮和页面
 
 启动时对已批准的 action 建立快照。action.cpp 解析本地 PNG 与弹窗资源，以 Windows CNG 计算 Chromium 使用的扩展 ID。popup.inl 使用共享配置的独立 CEF 子窗口，主框架只能在该扩展来源内导航。关闭宿主时等待 OnBeforeClose 再退出。宿主没有提供 Chrome 原生工具栏的点击事件和临时权限。实际兼容性通过 tests/windows_extensions.py 在打包版本验证。
+
+下载由所有普通标签共享一个 CefDownloadHandler。downloads.inl 只复制当前回调中的状态，按下载 ID 关联任务，存活期间持有 CefDownloadItemCallback。选择保存路径交给 CEF，宿主不执行附件。列表仅在内存中保留，不提供跨重启续传。
