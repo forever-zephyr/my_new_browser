@@ -32,7 +32,16 @@ public class MainActivity extends Activity {
     private static final int INK=0xff202124, BLUE=0xff185abc, TINT=0xffeaf1fb;
     private static class Tab {
         WebView page;
-        String title(){return page==null?"新标签页":page.getTitle()==null?page.getUrl():page.getTitle();}
+        String resumeUrl,caption,lastUrl;
+        String title(){
+            if(resumeUrl!=null)return "休眠 · "+caption;
+            return page==null?"新标签页":page.getTitle()==null?page.getUrl():page.getTitle();
+        }
+        boolean restorable(){
+            if(page==null||page.getProgress()!=100)return false;
+            String url=page.getUrl();
+            return url!=null&&(url.startsWith("https://")||url.startsWith("http://"));
+        }
     }
     private Tab current;
     private EditText address;
@@ -110,11 +119,29 @@ public class MainActivity extends Activity {
     private void select(Tab t){
         if(current!=null&&current.page!=null)current.page.onPause();
         canvas.removeAllViews();current=t;
+        String pending=t.resumeUrl;
+        t.resumeUrl=null;t.caption=null;
         View child=t.page==null?start:t.page;
         canvas.addView(child);if(t.page!=null)t.page.onResume();
         canvas.requestFocus();address.clearFocus();
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(address.getWindowToken(),0);
+        if(pending!=null)navigate(pending);
         refresh();
+    }
+    private void sleep(Tab tab){
+        if(tab==current||!tab.restorable()||!views.contains(tab))return;
+        String url=tab.page.getUrl();
+        new AlertDialog.Builder(this).setTitle("休眠此标签页")
+            .setMessage("保留网址并释放网页。切回时会重新加载，表单、播放进度和后退记录可能丢失。")
+            .setNegativeButton("取消",null).setPositiveButton("休眠",(d,i)->{
+                if(tab==current||!views.contains(tab)||!tab.restorable()||!url.equals(tab.page.getUrl())){
+                    note("页面已变化，未休眠");return;
+                }
+                tab.caption=tab.title();tab.resumeUrl=url;
+                WebView old=tab.page;tab.page=null;
+                old.destroy();
+                refresh();
+            }).show();
     }
     private void open(){
         if(views.size()>=24){note("请先关闭部分标签");return;}
@@ -122,19 +149,44 @@ public class MainActivity extends Activity {
     }
     private void navigate(String url){
         if(current.page==null){
+            Tab owner=current;
             WebView w=new WebView(this);
+            // Let Android reclaim invisible renderers under memory pressure.
+            w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,prefs.getBoolean("lowerPriority",false));
             WebSettings s=w.getSettings();
             s.setAllowFileAccess(false);s.setAllowContentAccess(false);
             s.setDomStorageEnabled(true);s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             applySettings(w);
             w.setWebViewClient(new WebViewClient(){
+                @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){
+                    if(owner.page!=v)return true;
+                    if(owner==current)canvas.removeView(v);
+                    owner.page=null;
+                    if(owner!=current&&owner.lastUrl!=null){
+                        owner.caption=owner.lastUrl;
+                        owner.resumeUrl=owner.lastUrl;
+                    }
+                    v.destroy();
+                    if(owner==current){
+                        canvas.addView(start);refresh();
+                        if(owner.lastUrl!=null){
+                            address.setText(owner.lastUrl);
+                            note("网页进程已结束，按地址栏前往可重新加载");
+                        }else note("网页进程已结束");
+                    }
+                    return true;
+                }
                 @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                     String scheme=r.getUrl().getScheme();
                     return !"https".equals(scheme)&&!"http".equals(scheme);
                 }
                 @Override public void onPageStarted(WebView v,String u,Bitmap icon){if(current!=null&&v==current.page)refresh();}
-                @Override public void onPageFinished(WebView v,String u){if(current!=null&&v==current.page)refresh();}
+                @Override public void onPageFinished(WebView v,String u){
+                    if(owner.page!=v)return;
+                    if(u!=null&&(u.startsWith("https://")||u.startsWith("http://")))owner.lastUrl=u;
+                    if(owner==current)refresh();
+                }
             });
             w.setWebChromeClient(new WebChromeClient(){
                 @Override public void onReceivedTitle(WebView v,String title){if(current!=null&&v==current.page)refresh();}
@@ -151,7 +203,7 @@ public class MainActivity extends Activity {
             canvas.removeAllViews();current=null;
             if(views.isEmpty())open();else select(views.get(Math.min(index,views.size()-1)));
         }
-        if(tab.page!=null)tab.page.destroy();
+        if(tab.page!=null){WebView old=tab.page;tab.page=null;old.destroy();}
         refresh();
     }
     private void selectTab(){
@@ -166,6 +218,11 @@ public class MainActivity extends Activity {
             TextView title=label(tab.title(),15);title.setGravity(Gravity.CENTER_VERTICAL);
             title.setPadding(dp(14),0,0,0);title.setOnClickListener(v->{dialog.dismiss();select(tab);});
             line.addView(title,new LinearLayout.LayoutParams(0,-1,1));
+            if(tab.resumeUrl!=null)title.setContentDescription("唤醒标签页");
+            if(tab!=current&&tab.restorable()){
+                TextView release=button(line,"Zz","休眠后台标签",v->{dialog.dismiss();sleep(tab);});
+                release.setTextSize(16);release.setTextColor(BLUE);
+            }
             button(line,"×","关闭标签",v->{dialog.dismiss();close(tab);});
         }
         dialog.show();
@@ -251,7 +308,7 @@ public class MainActivity extends Activity {
                     JSONObject c=new JSONObject(config);
                     WebView w=current.page;
                     switch(i){
-                    case 0:if(w!=null&&w.getUrl()!=null){apply(c.put("home",w.getUrl()).toString());note("首页已更新");}
+                    case 0:if(w!=null&&w.getUrl()!=null){apply(c.put("home",w.getUrl()).toString());prefs.edit().putBoolean("startHome",true).apply();note("首页已更新");}
                            else note("请先打开网页");break;
                     case 1:apply(c.put("javascript",!c.getBoolean("javascript")).toString());if(w!=null)w.reload();break;
                     case 2:case 3:apply(c.put("zoom",Math.min(200,Math.max(50,c.getInt("zoom")+(i==2?10:-10)))).toString());break;
@@ -261,6 +318,11 @@ public class MainActivity extends Activity {
                 }catch(Exception e){note("无法应用配置");}
             }).show();
     }
+    private void lowerPriority(boolean enabled){
+        prefs.edit().putBoolean("lowerPriority",enabled).apply();
+        for(Tab t:views)if(t.page!=null)
+            t.page.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,enabled);
+    }
     private void menu(View anchor){
         WebView w=current.page;
         String url=w==null?null:w.getUrl();
@@ -268,6 +330,8 @@ public class MainActivity extends Activity {
         String[] items={"新标签","刷新","前进",bookmarks.contains(url)?"移除书签":"添加书签","书签","打开首页","设置","浏览器内核"};
         for(int i=0;i<items.length;i++)popup.getMenu().add(0,i+1,i,items[i])
             .setEnabled(i==2?w!=null&&w.canGoForward():i==1||i==3?url!=null:true);
+        popup.getMenu().add(0,9,8,"降低后台网页优先级").setCheckable(true)
+            .setChecked(prefs.getBoolean("lowerPriority",false));
         popup.setOnMenuItemClickListener(item->{
             switch(item.getItemId()){
             case 1:open();break;
@@ -281,6 +345,12 @@ public class MainActivity extends Activity {
             case 6:navigate(settings.optString("home"));break;
             case 7:if(busy)note("正在处理配置");else preferences();break;
             case 8:showEngine();break;
+            case 9:
+                if(prefs.getBoolean("lowerPriority",false))lowerPriority(false);
+                else new AlertDialog.Builder(this).setTitle("降低后台网页优先级")
+                    .setMessage("内存紧张时系统可能回收不可见的网页进程，可能丢失表单或中断媒体。")
+                    .setNegativeButton("取消",null).setPositiveButton("开启",(d,i)->lowerPriority(true)).show();
+                break;
             }
             return true;
         });
@@ -322,7 +392,7 @@ public class MainActivity extends Activity {
         base.addView(canvas,new LinearLayout.LayoutParams(-1,0,1));
         address.setOnFocusChangeListener((v,focused)->{if(!focused)refresh();});
         start=startPage();setContentView(base);open();
-        if(prefs.contains("config"))navigate(settings.optString("home"));
+        if(!"https://example.org/".equals(settings.optString("home"))||prefs.getBoolean("startHome",false))navigate(settings.optString("home"));
     }
     @Override public void onBackPressed(){
         if(address.hasFocus()){canvas.requestFocus();refresh();}

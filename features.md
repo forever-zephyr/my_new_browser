@@ -35,7 +35,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## Planned Features
 - in progress · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。已加入本地快捷网站、书签栏和单层文件夹，等待整体验证。
-- planned · v0.7 受保护的后台释放、资源视图、绘制和下载优化。
+- in progress · v0.7 Android WebView 手动释放与可选优先级调整，等待模拟器。后续继续 Windows 受保护的后台释放与资源视图。
 - planned · v0.8 设置中心、临时隐私会话与站点权限。
 - planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。
 - planned · v1.0 内核裁剪、同机性能对照和稳定版发布。

@@ -73,3 +73,7 @@ v0.6.0-desktop.2 的静态截图 18316820067 显示自定义站点和单层书�
 [52933498571](https://github.com/forever-zephyr/my_new_browser/actions/runs/52933498571) 阅读版任务 163881967699 执行 20 次双击与切换后，按钮模拟按下与释放未提交。超时时输入仍在、焦点离开输入框，地址栏为空且没有收到 HTTP 请求。无法据此认定历史上的崩溃已复现。改在按钮子类里按鼠标消息坐标判断落点，和 Enter 共用带标签编号的提交事件。增加拖出按钮释放时不得提交的反向断言。
 
 同轮 CEF 任务 163881967780 完成扩展回归，验证自定义、书签分组和候选不预取。第二次标签拖回原位置的断言失败。拖动目的地原来依赖最后收到的 WM_MOUSEMOVE，在释放之前还可能有别的鼠标位置更新。修订为用 WM_LBUTTONUP 的坐标命中目标，悬停位置仅用于绘制。
+
+## 2026-12-31 08:51 UTC · Android 系统 WebView
+
+android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增加单个后台页的休眠确认，仅允许已加载完成的 HTTP(S) 页面。切回时创建新实例，不能恢复页面内存或表单。系统内存不足时降低不可见渲染进程优先级的偏好默认关闭，明确确认后通过 setRendererPriorityPolicy 应用。onRenderProcessGone 清理不可复用的 WebView，保留上次成功观察的网址。tests/device.py 新增取消、确认、休眠标识、唤醒及切回空白页检查。计划由 Android 标签任务验证，不覆盖 Android Full 和 Compact，不模拟系统强杀或断电。
