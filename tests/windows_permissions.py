@@ -43,7 +43,8 @@ def exercise(restart,primary,other):
             assert ui.SendMessageW(ui.GetDlgItem(main,107),0xc,0,ctypes.addressof(addr))
             send(108)
             c.wait(lambda:len(reports)>before,"Notification.permission")
-            assert reports[-1]==(port,"/state/"+expected),reports
+            assert reports[-1][0]==port
+            if expected:assert reports[-1][1]=="/state/"+expected,reports
             time.sleep(.35)
         def inspect(port,settings=False):
             if settings:
@@ -84,6 +85,25 @@ def exercise(restart,primary,other):
             h=inspect(primary)
             assert all(text(ui.GetDlgItem(h,762+n))=="询问" for n in range(3))
             c.dismiss(h,2)
+            send(171)
+            c.wait(lambda:"临时浏览" in text(main),"temporary permissions")
+            # Chromium can restrict notification prompts in incognito. Exercise
+            # the per-context camera setting without requesting an actual device.
+            visit(other,None)
+            h=inspect(other)
+            assert "临时" in text(ui.GetDlgItem(h,771))
+            c.dismiss(h,767)
+            time.sleep(.3)
+            h=inspect(other)
+            assert text(ui.GetDlgItem(h,764))=="已阻止"
+            c.dismiss(h,2)
+            send(106)
+            c.wait(lambda:"临时浏览" not in text(main),"ordinary permissions")
+            visit(other,"default")
+            h=inspect(other)
+            assert text(ui.GetDlgItem(h,764))=="询问"
+            c.dismiss(h,2)
+            print("Verified temporary permission did not change regular website settings",flush=True)
         assert ui.PostMessageW(main,0x10,0,0)
         assert app.wait(25)==0
         print("Verified CEF content settings, restart",restart,reports,flush=True)

@@ -1,5 +1,11 @@
 ## 本版变化
 
+按 **Ctrl+,** 打开原生设置窗口，集中管理启动、外观、性能、隐私和更新。现在可以保留自定义首页，同时选择从本地新标签页启动。页内查找时按 Shift+Esc 也能打开资源窗口，关闭后回到查找框。
+
+**Windows 完整版新增临时标签。** 按 Ctrl+Shift+N 打开。临时标签共享独立的内存存储，最后一个关闭后结束，浏览器不会把临时网址写入历史、会话和最近关闭列表。两种标签仍在同一个窗口中。手动下载的文件、下载列表和网站端记录可能保留。
+
+**网站权限** 可以查看、阻止或恢复当前 HTTPS 或本地回环来源的通知、麦克风和摄像头设置。授权仍由 Chromium 和系统控制。更改后请刷新网页。实际截图见 windows-settings.png、windows-temporary.png 和 windows-permissions.png。
+
 **Shift+Esc 打开标签页资源窗口**。可查看各页状态、切换页面、保护站点，或确认后释放一个后台标签。完整版按需显示 Chromium 主任务的内存与 CPU，多个标签可能共用进程，读数不能相加。静态阅读版显示已提取的文本大小。
 
 **完整版可选“节省内存，后台链接选中后再加载”**。默认关闭。开启后，中键打开文章只保存链接，首次选中才开始请求。受保护的站点仍按原方式加载。已加载的后台页面不会自动关闭。修正了后台网页可能在前台显示或抢焦点的问题。连续重启扩展测试曾偶发等待，仍在跟踪。
@@ -20,7 +26,7 @@ Windows 完整版继续使用本项目在 GitHub Actions 从源码编译的 Chro
 
 原生 Win32 工具栏和本地新标签页保留，网页子窗口交由 CEF Chrome 运行模式管理。请解压到自己可写的 NTFS 目录。程序为 Chromium 沙箱设置指定运行文件的读取或执行权限，不向配置目录授予该权限。
 
-[同机内存、响应和休眠实测](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/chrome-ux-review.md) 包括 v0.6.0 数据。下方 windows-resources.png、windows-suggestions.png 和 windows-find.png 展示本版 Windows 的实际窗口。
+[同机内存、响应和休眠实测](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/chrome-ux-review.md) 包括 v0.7.0 数据。下方 windows-resources.png、windows-suggestions.png 和 windows-find.png 展示本版 Windows 的实际窗口。
 
 ## 选择一个压缩包
 

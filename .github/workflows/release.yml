@@ -220,6 +220,8 @@ jobs:
           cp windows-preview/find.png out/windows-find.png
           cp windows-preview/resources.png out/windows-resources.png
           cp windows-preview/preferences.png out/windows-settings.png
+          cp windows-preview/temporary.png out/windows-temporary.png
+          cp windows-preview/permissions.png out/windows-permissions.png
           test -s out/licenses.zip
           python3 tests/bundles.py
           python3 ci/package.py

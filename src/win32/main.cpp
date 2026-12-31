@@ -588,6 +588,8 @@ void paintWindow(HWND h,HDC target,RECT dirty){
     box(dc,r,white);
     box(dc,{0,0,w,px(43)},strip);
     int right=w-px(98)+toolbarInset;
+    bool temporary=!pages.empty()&&current().temporary;
+    if(temporary)box(dc,{0,px(42),w,px(45)},dark?RGB(182,146,255):RGB(109,67,186));
     if(GetFocus()==bar)box(dc,{px(158),px(47),right+px(2),px(90)},accent,18);
     box(dc,{px(160),px(49),right,px(88)},field,16);
     box(dc,{0,px(92),w,px(93)},strip);
@@ -597,6 +599,9 @@ void paintWindow(HWND h,HDC target,RECT dirty){
         RECT sr=art::searchRect(w,height);
         if(!desktop.plain&&dirty.bottom>=sr.top+px(136))art::landscape(dc,w,height);
         int y=sr.top-px(58);
+        if(temporary&&sr.top>pageTop()+px(138))
+            label(dc,{0,sr.top-px(138),w,sr.top-px(111)},
+                  L"关闭所有临时标签后清除本次网站数据。下载的文件会保留。",smallFont,muted);
         SIZE size{};auto prev=SelectObject(dc,brand);
         wstring heading=current().temporary?L"临时浏览":L"My Browser";
         GetTextExtentPoint32W(dc,heading.c_str(),int(heading.size()),&size);SelectObject(dc,prev);

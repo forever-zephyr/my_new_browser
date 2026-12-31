@@ -163,3 +163,7 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 计划从打包目录运行 python -u tests/windows_permissions.py <CEF 解压目录>，用两个回环端口和两次启动比较三项状态及真实 Notification.permission 的改变。此测试不会访问麦克风或摄像头，不验证硬件可用性。
 
 10:33 UTC 补记，[52947903152](https://github.com/forever-zephyr/my_new_browser/actions/runs/52947903152) 五个任务通过，完整版 163930130676 通过临时标签存储隔离、同源后台打开、全部关闭后新建、重新打开与会话文件过滤验证。
+
+## 2026-12-31 10:41 UTC · 权限读写结果
+
+[52948768837](https://github.com/forever-zephyr/my_new_browser/actions/runs/52948768837) 在 6c61462 的 Windows 2022 任务 163933049993 完成网站权限测试。端口 51705 的网页回报从 default 改为 denied，端口 51706 仍为 default。重启后 51705 仍回报 denied，恢复默认后变回 default。三个权限的 CEF 状态和按钮均通过断言，未请求录音、录像或真实通知。临时会话的新窗口提示及额外扩展脚本、临时权限与普通页面隔离用例留给正式任务复核。

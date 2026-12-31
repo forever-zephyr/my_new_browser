@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- implemented · v0.8 原生设置中心与独立启动选项，见 src/win32/preferences.inl 和 tests/windows_preferences.py。Windows 完整版增加内存临时标签和当前来源的通知、麦克风与摄像头权限，见 tests/windows_temporary.py 与 tests/windows_permissions.py。已验证软件权限状态，未调用物理设备。
 - implemented · v0.7 Shift+Esc 按需资源窗口与来源保护，两档均验证休眠和重载。完整版可选后台链接首次选中才加载，已验证不同链接与重复链接。见 src/win32/resources.inl 和 tests/windows_navigation.py。
 - implemented · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。已加入本地快捷网站、书签栏和单层文件夹，两档 Windows 解压验证通过。
 - implemented · Android 系统 WebView 后台单页休眠、确认与唤醒通过 API 30 模拟器。可选后台优先级开关默认关闭，未测系统强制回收。
@@ -37,7 +38,6 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v0.8 原生设置中心与独立启动选项，见 src/win32/preferences.inl 和 tests/windows_preferences.py。临时标签隔离等待 tests/windows_temporary.py 验证，站点权限等待 tests/windows_permissions.py 验证。
 - planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。
 - planned · v1.0 内核裁剪、同机性能对照和稳定版发布。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。

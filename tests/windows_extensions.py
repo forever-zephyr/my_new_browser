@@ -1,5 +1,6 @@
 """Prove MV3 execution and removal across real CEF restarts with a local page."""
 import json
+import ctypes
 import os
 import hashlib
 import faulthandler
@@ -96,6 +97,21 @@ def check(expected,action=None):
             h=popup()
             ui.PostMessageW(h,0x10,0,0)
             controls.wait(lambda:not ui.IsWindow(h),"popup close")
+        if expected and action=="disable":
+            # The same local MV3 fixture must run only in the ordinary profile.
+            ready.clear()
+            finished.clear()
+            assert ui.PostMessageW(window,0x111,171,0)
+            controls.wait(lambda:"临时浏览" in text(window),"temporary title")
+            assert not ui.IsWindowVisible(button)
+            url=ctypes.create_unicode_buffer(f"http://127.0.0.1:{server.server_port}/")
+            assert ui.SendMessageW(ui.GetDlgItem(window,107),0xc,0,ctypes.addressof(url))
+            assert ui.PostMessageW(window,0x111,108,0)
+            assert finished.wait(20),"temporary page response"
+            assert not ready.is_set(),"ordinary extension injected into temporary context"
+            assert ui.PostMessageW(window,0x111,106,0)
+            controls.wait(lambda:"临时浏览" not in text(window) and ui.IsWindowVisible(button),"return to normal profile")
+            print("Verified regular MV3 content script absent in temporary profile",flush=True)
         if action:
             manager=Manager(app,window)
             if action=="add":
