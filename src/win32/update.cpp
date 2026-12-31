@@ -192,7 +192,7 @@ json latest(){
 void message(const wchar_t* text){
     MessageBoxW(nullptr,text,L"My Browser · 更新",MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND);
 }
-void run(const fs::path& root,DWORD pid,bool automatic){
+int run(const fs::path& root,DWORD pid,bool automatic){
     auto parent=OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
     require(parent!=nullptr);
     std::unique_ptr<void,decltype(&CloseHandle)> handle(parent,CloseHandle);
@@ -206,15 +206,12 @@ void run(const fs::path& root,DWORD pid,bool automatic){
     files(info,flavor,from);
     auto release=latest();
     string tag=release.at("tag_name");
-    if(semver(tag)<=semver(from)){
-        if(!automatic)message(L"当前已是最新正式版。");
-        return;
-    }
+    if(semver(tag)<=semver(from))return 10;
     auto selected=asset(release,flavor,from);
     if(!automatic){
         auto text=L"下载 "+wide(tag)+L"（"+std::to_wstring((selected.size+1023)/1024)+
             L" KiB）并在退出浏览器后安装？\n将保留 data 目录。";
-        if(MessageBoxW(nullptr,text.c_str(),L"My Browser · 更新",MB_YESNO|MB_DEFBUTTON2|MB_SETFOREGROUND)!=IDYES)return;
+        if(MessageBoxW(nullptr,text.c_str(),L"My Browser · 更新",MB_YESNO|MB_DEFBUTTON2|MB_SETFOREGROUND)!=IDYES)return 0;
     }
     auto suffix=std::to_wstring(std::random_device{}());
     auto temp=root/(L".mb-staging-"+suffix);
@@ -231,9 +228,14 @@ void run(const fs::path& root,DWORD pid,bool automatic){
     require(fs::is_directory(stage));
     if(!automatic)message(L"已下载并验证压缩包。请正常退出浏览器，更新完成后再启动。");
     require(WaitForSingleObject(parent,INFINITE)==WAIT_OBJECT_0);
-    if(automatic&&read(config)!="enabled")return;
-    apply(root,stage,backup,flavor,from,tag);
+    if(automatic&&read(config)!="enabled")return 0;
+    try{apply(root,stage,backup,flavor,from,tag);}
+    catch(const std::exception&){
+        message(L"更新安装未完成。请检查目录权限、文件占用和备份目录，必要时下载完整包。");
+        return 1;
+    }
     message(L"更新已完成。可以重新启动浏览器了。");
+    return 0;
 }
 }
 
@@ -250,15 +252,10 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int){
         auto lock=root/L".mb-update.lock";
         HANDLE file=CreateFileW(lock.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,
             FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,nullptr);
-        if(file==INVALID_HANDLE_VALUE){
-            if(!automatic)message(L"更新正在进行，或当前目录不可写。");
-            return 2;
-        }
+        if(file==INVALID_HANDLE_VALUE)return 11;
         std::unique_ptr<void,decltype(&CloseHandle)> guard(file,CloseHandle);
-        run(root,std::stoul(mode.substr(mode.find(L' ')+1)),automatic);
-        return 0;
+        return run(root,std::stoul(mode.substr(mode.find(L' ')+1)),automatic);
     }catch(const std::exception&){
-        if(!automatic)message(L"更新未完成。请检查网络、目录权限或文件是否被修改。可从项目正式发布页下载完整 ZIP。");
         return 1;
     }
 }

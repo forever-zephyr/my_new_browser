@@ -1,6 +1,5 @@
 """Test library editing and lazy restoration in two separate browser processes."""
 import ctypes
-from ctypes import wintypes as wt
 import json
 import os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -55,21 +54,13 @@ def check(restored):
             assert not preference.exists()
             send(140)
             c.dismiss(c.dialog("自动更新"),7)
+            c.wait(lambda:ui.IsWindowEnabled(main),"return from opt-in prompt")
             assert not preference.exists()
             ref=os.environ.get("GITHUB_REF_NAME","")
             if ref.startswith("v") and "-" not in ref and not os.environ.get("MB_TEST_VERSION"):
                 # This official build is newer than the currently published release.
-                send(139)
-                def shown():
-                    dialog=ui.FindWindowW("#32770","My Browser · 更新")
-                    return dialog if dialog and ui.IsWindowVisible(dialog) and ui.GetDlgItem(dialog,1) else None
-                helper=c.wait(shown,"manual release check")
-                pid=wt.DWORD()
-                ui.GetWindowThreadProcessId(helper,ctypes.byref(pid))
-                assert pid.value and pid.value!=app.pid
-                labels=[text(h) for h in visible(pid.value,helper) if kind(h)=="static"]
-                assert any("最新正式版" in label for label in labels),ascii(labels)
-                c.dismiss(helper,1)
+                ui.SendMessageW(main,0x111,139,0)
+                c.notice("My Browser · 更新","最新正式版")
                 print("Packaged updater reached GitHub and found no newer release",flush=True)
             send(137)
             c.wait(lambda:(folder/"data/theme.txt").is_file(),"persist dark theme")

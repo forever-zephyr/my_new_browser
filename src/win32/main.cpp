@@ -612,6 +612,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         }
         break;
     case WM_TIMER:
+        if(w==UpdateTimer){checkUpdateResult();return 0;}
         if(w==ActivityTimer){
             try{persistActivity();}catch(const std::exception&){note("无法保存历史或会话。");}
             return 0;
@@ -687,6 +688,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
 #endif
         tryExit();return 0;
     case WM_DESTROY:
+        if(updateProcess){CloseHandle(updateProcess);updateProcess=nullptr;}
 #ifdef MB_CEF
         CefQuitMessageLoop();
 #else
