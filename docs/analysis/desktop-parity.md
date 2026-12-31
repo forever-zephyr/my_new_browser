@@ -107,3 +107,7 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 [52937139664](https://github.com/forever-zephyr/my_new_browser/actions/runs/52937139664) 在 7902124 的五个任务均成功。任务 163894185582 记录实际 CEF 主任务 29 MiB。资源截图 18318875796 显示主任务 28 和 29 MiB。两种模式都验证开启保护后批量休眠跳过同源标签，移除保护后可重载。进程树内存与主任务读数不可直接相加比对。
 
 根据第二轮 [同机对照](chrome-ux-review.md)，新增默认关闭的按需加载。只改变新开的后台链接，保留已加载的页面，保护站点仍正常打开。tests/windows_navigation.py 计划对同一个 no-store 链接验证默认中键会请求、开启模式后选中前没有第二次请求、选中后脚本才能回报。
+
+## 2026-12-31 09:27 UTC · 初次导航时序
+
+[52938610934](https://github.com/forever-zephyr/my_new_browser/actions/runs/52938610934) 的回环导航夹具请求列表为空，等待 /hold 超时，尚未触发新的按需加载用例。发现 ShowWindow 早于 startSession，外部能观察到主窗口时首个标签仍可能未初始化。尚不能确认是本次失败的唯一原因。将初始标签、地址和输入框的准备移到可见之前，在测试中断言第一次看到窗口时已有一个标签，输入和提交均被接受。补测两种 Windows 模式。

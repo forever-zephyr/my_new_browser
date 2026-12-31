@@ -15,6 +15,19 @@
 
 [日间首页](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.6.0/windows-home.png) · [夜间首页](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.6.0/windows-night.png) · [本地候选](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.6.0/windows-suggestions.png) · [页内查找](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.6.0/windows-find.png)
 
+### v0.6.0 主要数据
+
+五轮同机中位数如下，详细范围、请求计数与限制见文末的正式包复测。My Browser 主程序和 Chrome 的内核版本分别为 150 和 159。
+
+| 同机场景 | My Browser | Chrome |
+|---|---:|---:|
+| 1 个网页 | 168 MiB | 165 MiB |
+| 1 个网页加 8 个空白标签 | 168 MiB | 329 MiB |
+| 10 个已加载网页 | 585 MiB | 407 MiB |
+| 手动休眠其中 9 页 | 226 MiB | 未做等价操作 |
+
+十页场景要省内存，当前最有效的是先保存内容，再手动休眠未用标签。静态阅读版适用于无需脚本的网页，它没有可直接类比的网页运行环境。
+
 ### 轻量化的取舍
 
 1. 本地页面使用原生控件，不为搜索框、书签栏或设置常驻网页。保留 Chromium 沙箱与站点隔离。

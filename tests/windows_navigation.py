@@ -56,6 +56,9 @@ def exercise(folder,base):
         main=c.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mynewbrowser"),None),"main window")
         address=ui.GetDlgItem(main,107)
         tabs=ui.GetDlgItem(main,104)
+        assert address and tabs and ui.IsWindowVisible(address)
+        assert ui.SendMessageW(tabs,0x1304,0,0)==1
+        assert ui.IsWindowVisible(ui.GetDlgItem(main,124))
         def write(s):
             data=ctypes.create_unicode_buffer(s)
             assert ui.SendMessageW(address,0xc,0,ctypes.addressof(data))
@@ -70,7 +73,9 @@ def exercise(folder,base):
                 assert ui.PostMessageW(target,message,flags,point)
                 time.sleep(.08)
         write(base+"/start")
+        assert text(address)==base+"/start"
         send(108)
+        c.wait(lambda:not ui.IsWindowVisible(ui.GetDlgItem(main,124)),"accepted first navigation")
         c.wait(lambda:"/hold" in requests,"server ready for navigation")
         ui.SendMessageW(main,0x111,130,0)
         write("待提交的中文地址")

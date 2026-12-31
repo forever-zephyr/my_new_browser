@@ -996,8 +996,12 @@ int run(HINSTANCE instance){
 #endif
     if(view)SetWindowSubclass(view,controlProc,1,0);
     if(links)SetWindowSubclass(links,controlProc,1,0);
-    buildBookmarks();layout();ShowWindow(win,SW_SHOW);
+    // Publish the window only after the selected tab and its edit controls
+    // agree. A first keystroke must not race the initial address update.
+    buildBookmarks();layout();
     startSession();
+    ShowWindow(win,SW_SHOW);
+    if(current().url.empty())SetFocus(bar);
     if(automaticUpdates())checkUpdates(true);
 #ifdef MB_CEF
     CefRunMessageLoop();
