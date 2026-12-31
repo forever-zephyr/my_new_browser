@@ -2,7 +2,7 @@
 # Do not change DNS for public sites or add switches to either browser.
 $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
-if ($env:WORKLOAD -ne "domain") {
+if ($env:WORKLOAD -notin @("domain","reuse")) {
     python -u tests/windows_compare.py
     return
 }

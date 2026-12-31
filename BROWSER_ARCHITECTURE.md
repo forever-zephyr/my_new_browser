@@ -546,3 +546,7 @@ src/win32/preferences.inl 按需创建原生对话框，复用工具栏、历史
 src/win32/permissions.inl 从当前主框架读取实际来源与 CefRequestContext，按来源请求 GetContentSetting。只写入 BLOCK 或 DEFAULT，保留 Chromium 自身的授权流程。设置值属于当前普通或临时上下文，不写入同步配置。网页跨来源跳转后需重新打开权限窗口。
 
 登录偏好通过全局 CefRequestContext 的布尔偏好接口管理，写入后重新读取。宿主只触及 credentials_enable_service 与 credentials_enable_autosignin，所有实际密码处理和系统策略仍由 Chromium 管理。独立密码库、导入导出和跨机迁移未实现。
+
+### 同站网页复用实验
+
+Windows 完整版在 CefInitialize 之前读取 desktop.json。只有 reuseSiteProcesses 为 true，BrowserApp 才把 ProcessPerSiteForDSE 加入已有的 disable-features 列表。目标是允许 Chromium 150 把受主框架数和内存限制的同站复用策略用于更多网站。未使用全局单进程或无上限的同站合并。普通与临时浏览使用独立请求上下文。不同标签若共用一个渲染进程，长任务和进程退出也可能影响同组页面。版本升级后需重新核查上游行为和 [同机对照](docs/analysis/chrome-ux-review.md)。

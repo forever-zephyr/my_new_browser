@@ -4,8 +4,8 @@ on:
     inputs:
       workload:
         type: choice
-        description: Compare Chrome using loopback IP or local test domain, or compare background loading
-        options: [chrome, domain, background]
+        description: Compare Chrome using loopback IP or local test domain, or compare background loading or same-site reuse
+        options: [chrome, domain, background, reuse]
         default: chrome
       release:
         description: Released My Browser version

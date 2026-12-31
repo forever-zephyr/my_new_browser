@@ -117,9 +117,32 @@ jobs:
             ${{ runner.temp }}/temporary.png
             ${{ runner.temp }}/permissions.png
             ${{ runner.temp }}/login-preferences.png
+            ${{ runner.temp }}/performance.png
             ${{ runner.temp }}/local-suggestions.png
             ${{ runner.temp }}/shortcuts.png
             ${{ runner.temp }}/site-icon.png
+  reuse-comparison:
+    if: endsWith(github.ref_name, '.compare')
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: windows-cef
+      - name: Compare the candidate with and without same-site reuse
+        env:
+          WORKLOAD: reuse
+        run: ./tests/windows_compare.ps1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: comparison
+          path: comparison.json
+          if-no-files-found: warn
   android:
     if: "!contains(github.ref_name, '-desktop.') && !contains(github.ref_name, '-cef.')"
     runs-on: ubuntu-24.04

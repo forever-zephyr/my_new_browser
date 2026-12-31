@@ -32,9 +32,12 @@ int main(){
     desk.protectedSites={"https://example.org/private"};rejects([&]{desk.dump();});
     desk.protectedSites={"https://example.org"};
     require(!Desktop::parse(desk.dump()).lazyBackground);
+    require(!Desktop::parse(desk.dump()).reuseSiteProcesses);
+    rejects([]{Desktop::parse(R"({"schema":1,"sites":[],"folders":{},"bookmarkBar":false,"showSites":true,"plain":false,"reuseSiteProcesses":"yes"})");});
+    desk.reuseSiteProcesses=true;
     desk.lazyBackground=true;
     auto layout=Desktop::parse(desk.dump());
-    require(layout.protectedSites==desk.protectedSites&&layout.lazyBackground);
+    require(layout.protectedSites==desk.protectedSites&&layout.lazyBackground&&layout.reuseSiteProcesses);
     require(layout.sites.at(0).name=="论坛"&&layout.plain&&layout.folders==desk.folders);
     desk.sites.push_back(desk.sites[0]);rejects([&]{desk.dump();});
     desk.sites[1].url="file:///unsupported";rejects([&]{desk.dump();});

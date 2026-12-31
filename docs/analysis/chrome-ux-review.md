@@ -202,3 +202,13 @@ My Browser 每次新增 8 个空标签不增进程，也没有新增文档请求
 基线 8c1cdee。原有十页负载一直使用回环 IP。Chromium 150 的 [主框架策略](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/content/browser/renderer_host/render_frame_host_manager.cc) 默认排除 IP 与 localhost。桌面版 [同站进程复用阈值](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/content/public/common/content_features.cc) 默认为两个主框架。[进程模型](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/docs/process_model_and_site_isolation.md) 还规定了用户资料、存储分区和站点锁等条件。不能将此前 127.0.0.1 的结果直接外推到普通域名。
 
 新增 tests/windows_compare.ps1，在一次性 Windows 2022 GitHub 托管机器上把保留测试域 articles.browser.test 临时映射到 127.0.0.1，结束后还原原文件。两个浏览器均访问同一回环 HTTP 服务。计划 gh workflow run windows-compare.yml -f release=v0.7.0 -f workload=domain。沿用五轮交替、独立配置、相同页面内容、十个文档及各自输入脚本断言。记录主机名，原有 chrome 选项保留 IP 对照。ChromeDriver 可能影响进程复用，版本与自动化方式的差异仍然存在。
+
+## 2026-12-31 11:10 UTC · 限制同站复用的条件
+
+继续从 bde60d2 复核 Chromium 150 [Chrome 浏览器客户端](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/browser/chrome_content_browser_client.cc)、[桌面功能默认值](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/common/chrome_features.cc) 和 [复用阈值检查](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/content/browser/renderer_host/render_process_host_impl.cc)。普通域名也未必会复用。默认 ProcessPerSiteForDSE 将这条策略限制到默认搜索引擎。全面合并同站页面的 process-per-site 还会放大卡顿影响，故不采用。
+
+实验选项在启动前读取 desktop.json 的 reuseSiteProcesses，仅请求取消默认搜索引擎限制。仍由 Chromium 判断域名、上下文、站点锁、内存、主框架数量与开发者工具等约束。首次安装和旧配置不启用。计划以 .compare 结尾的桌面候选标签使用已通过窗口回归的同一 ZIP 对照五轮，交替默认和启用状态，各打开十个页面。测试须同时验证每个文档和输入脚本仅到达一次，后台链接按需加载保持关闭。另测原生设置切换、重启、恢复默认、阅读版隐藏。不可仅凭配置读回认定已节约资源。
+
+## 2026-12-31 11:12 UTC · 普通域名基线结果
+
+[52953305100](https://github.com/forever-zephyr/my_new_browser/actions/runs/52953305100) 任务 163947991424 运行 bde60d2 的 domain 方案成功。[十次样本](windows-52953305100.json) 来自 comparison 18325012291。五轮中位数 v0.7.0 与 Chrome 159.0.8154.59 分别为单页 170.16 与 157.11 MiB，单页加八个空白标签 169.74 与 313.18 MiB，十个网页 596.22 与 388.17 MiB，十页对应 15 与 17 个进程。两者均请求十个文档和共三十次 HTTP。导航至首个脚本为 1047 与 703 毫秒。原生空标签仍有优势，完整网页占用偏高的问题在域名测试中也存在。

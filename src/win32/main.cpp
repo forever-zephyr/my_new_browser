@@ -156,8 +156,9 @@ void updateBar(){
 #include "navigation.inl"
 class BrowserApp final : public CefApp {
     const wstring folders;
+    const bool reuseSites;
 public:
-    explicit BrowserApp(wstring paths):folders(std::move(paths)){}
+    BrowserApp(wstring paths,bool reuse):folders(std::move(paths)),reuseSites(reuse){}
     void OnBeforeCommandLineProcessing(const CefString& type,CefRefPtr<CefCommandLine> cmd) override{
         if(!type.empty())return;
         // Unbranded Chromium otherwise enables the upstream field trial test suite.
@@ -165,6 +166,13 @@ public:
         // Chromium enables sampled stacks for local builds. This portable
         // host has no consumer for the resulting performance profiles.
         cmd->AppendSwitch("disable-stack-profiler");
+        if(reuseSites){
+            // Extend Chromium's bounded same-site policy beyond search results.
+            // Leave the frame limit, memory checks and process locks intact.
+            auto disabled=cmd->GetSwitchValue("disable-features").ToString();
+            if(!disabled.empty())disabled+=",";
+            cmd->AppendSwitchWithValue("disable-features",disabled+"ProcessPerSiteForDSE");
+        }
         if(!folders.empty())cmd->AppendSwitchWithValue("load-extension",CefString(folders));
     }
     IMPLEMENT_REFCOUNTING(BrowserApp);
@@ -1015,8 +1023,6 @@ int run(HINSTANCE instance){
     init.dwICC|=ICC_WIN95_CLASSES;
     InitCommonControlsEx(&init);
     config=load(file);
-    try{if(fs::exists(root/L"desktop.json"))desktop=Desktop::parse(read(root/L"desktop.json"));}
-    catch(const std::exception&){desktop={};}
     try{if(fs::exists(root/L"theme.txt"))theme(read(root/L"theme.txt")=="dark");}
     catch(const std::exception&){theme(false);}
     paper=CreateSolidBrush(white);
@@ -1115,6 +1121,8 @@ int run(HINSTANCE instance){
 void paths(){
     wchar_t path[32768]={};GetModuleFileNameW(nullptr,path,32768);
     root=fs::path(path).parent_path()/L"data";file=root/L"settings.json";
+    try{if(fs::exists(root/L"desktop.json"))desktop=Desktop::parse(read(root/L"desktop.json"));}
+    catch(const std::exception&){desktop={};}
 }
 }
 #ifdef MB_CEF
@@ -1136,7 +1144,7 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     }
     auto folders=extensionManager.startup(root);
     checkpoint(folders.empty()?"init":"init with extensions");
-    CefRefPtr<CefApp> app=new BrowserApp(std::move(folders));
+    CefRefPtr<CefApp> app=new BrowserApp(std::move(folders),desktop.reuseSiteProcesses);
     if(!CefInitialize(args,settings,app,sandbox))return CefGetExitCode();
     checkpoint("initialized");
     downloads=new DownloadManager;

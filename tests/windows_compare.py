@@ -106,13 +106,19 @@ def workload(row,blank,visit,select):
         ready(i,t)
     sample(row,"ten")
     row["ten_requests"]=len(hits)
-    row["ten_documents"]=sum(p.startswith("/page/") for p,_ in hits)
-    assert row["ten_documents"]==10
+    documents=sorted(p for p,_ in hits if p.startswith("/page/"))
+    assert documents==[f"/page/{n}" for n in range(10)],documents
+    assert sorted(p for p,_ in hits if p.startswith("/ready/"))==[f"/ready/{n}" for n in range(10)]
+    row["ten_documents"]=len(documents)
 
 def native(root,row):
     with ZipFile(folder+".zip") as z:z.extractall(root)
     path=root/folder
     row["version"]=json.loads((path/"BUILDINFO.json").read_bytes())["version"]
+    if row["mode"] in ("default","reuse"):
+        (path/"data").mkdir()
+        (path/"data/desktop.json").write_text(json.dumps(dict(schema=1,sites=[],folders={},
+            bookmarkBar=False,showSites=True,plain=False,reuseSiteProcesses=row["mode"]=="reuse")))
     t=time.monotonic()
     app=subprocess.Popen([path/"mybrowser.exe"],cwd=path)
     try:
@@ -226,13 +232,15 @@ def chrome(root,row):
 
 with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
-    host="articles.browser.test" if os.environ.get("WORKLOAD")=="domain" else "127.0.0.1"
+    host="articles.browser.test" if os.environ.get("WORKLOAD") in ("domain","reuse") else "127.0.0.1"
     assert socket.gethostbyname(host)=="127.0.0.1"
     base=f"http://{host}:{server.server_port}"
     try:
         cases=[("mybrowser",native),("chrome",chrome)]
         if os.environ.get("WORKLOAD")=="background":
             cases=[("immediate",background),("deferred",background)]
+        if os.environ.get("WORKLOAD")=="reuse":
+            cases=[("default",native),("reuse",native)]
         for run in range(5):
             for mode,test in cases[::1 if run%2==0 else -1]:
                 name="chrome" if test==chrome else "mybrowser"

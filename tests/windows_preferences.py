@@ -72,7 +72,12 @@ def exercise(mode,home):
                 assert saved("desktop")["bookmarkBar"]
                 section(703,731)
                 assert bool(ui.IsWindowVisible(ui.GetDlgItem(h,730)))==cef
+                assert bool(ui.IsWindowVisible(ui.GetDlgItem(h,733)))==cef
                 if cef:
+                    assert not check(733)
+                    c.click(h,733)
+                    c.wait(lambda:saved("desktop").get("reuseSiteProcesses"),"save same-site reuse")
+                    capture(h,"performance")
                     c.click(h,730)
                     c.wait(lambda:saved("desktop").get("lazyBackground"),"memory saver")
                 section(704,740)
@@ -101,6 +106,12 @@ def exercise(mode,home):
                 assert text(ui.GetDlgItem(h,714))==home
                 section(702,722)
                 assert check(721) and check(722) and not check(723)
+                if cef:
+                    section(703,733)
+                    assert check(733) and check(730)
+                    c.click(h,733)
+                    c.wait(lambda:"reuseSiteProcesses" not in saved("desktop"),"restore default process policy")
+                    assert saved("desktop")["lazyBackground"]
                 section(704,740)
                 assert not check(740)
                 for field,default in login_defaults.items():

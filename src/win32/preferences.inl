@@ -32,6 +32,7 @@ struct PreferenceCenter {
         check(IDC_PREF_PLAIN,desktop.plain);
         check(IDC_PREF_SITES,desktop.showSites);
         check(IDC_PREF_LAZY,desktop.lazyBackground);
+        check(IDC_PREF_REUSE,desktop.reuseSiteProcesses);
         check(IDC_PREF_SCRIPT,config.javascript);
         check(IDC_PREF_AUTO,automaticUpdates());
 #ifdef MB_CEF
@@ -47,7 +48,7 @@ struct PreferenceCenter {
             L"恢复会话会在本机保存网址和标签顺序。启动时只载入上次选中的网页。首页按钮始终使用上面保存的网址。",
             L"这些选项只保存在本机。新标签页由原生控件绘制，不会预先访问常用网站。",
 #ifdef MB_CEF
-            L"节省内存只影响新开的后台链接。受保护站点照常加载。手动休眠会丢失未保存的内容，请先保存。",
+            L"受保护站点照常加载。复用进程可能节省内存，同站网页也可能互相拖慢。手动休眠前请保存内容。",
 #else
             L"阅读版只显示提取的文字和链接。手动休眠会释放后台文本，切回时重新加载。",
 #endif
@@ -69,7 +70,7 @@ struct PreferenceCenter {
 #endif
             }
 #ifndef MB_CEF
-            if(n==IDC_PREF_PERMISSIONS||n==IDC_PREF_LAZY||n==IDC_PREF_SCRIPT||n==IDC_PREF_DOWNLOADS||n==IDC_PREF_EXTENSIONS)shown=false;
+            if(n==IDC_PREF_PERMISSIONS||n==IDC_PREF_LAZY||n==IDC_PREF_REUSE||n==IDC_PREF_SCRIPT||n==IDC_PREF_DOWNLOADS||n==IDC_PREF_EXTENSIONS)shown=false;
 #endif
 #ifdef MB_CEF
             if(n==IDC_PREF_PERMISSIONS)EnableWindow(control,!SitePermissions::target().empty());
@@ -115,11 +116,12 @@ struct PreferenceCenter {
             save(root/L"theme.txt",dark?"light":"dark");theme(!dark);
             RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
         }else if(id==IDC_PREF_AUTO)toggleUpdates(h);
-        else if(id==IDC_PREF_BAR||id==IDC_PREF_PLAIN||id==IDC_PREF_SITES||id==IDC_PREF_LAZY){
+        else if(id==IDC_PREF_BAR||id==IDC_PREF_PLAIN||id==IDC_PREF_SITES||id==IDC_PREF_LAZY||id==IDC_PREF_REUSE){
             auto next=desktop;
             if(id==IDC_PREF_BAR)next.bookmarkBar=!next.bookmarkBar;
             if(id==IDC_PREF_PLAIN)next.plain=!next.plain;
             if(id==IDC_PREF_SITES)next.showSites=!next.showSites;
+            if(id==IDC_PREF_REUSE)next.reuseSiteProcesses=!next.reuseSiteProcesses;
             if(id==IDC_PREF_LAZY)next.lazyBackground=!next.lazyBackground;
             saveDesktop(std::move(next));buildBookmarks();layout();
         }else{

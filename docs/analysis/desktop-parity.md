@@ -193,3 +193,7 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 [对照 52951996474](https://github.com/forever-zephyr/my_new_browser/actions/runs/52951996474) 用 gh workflow run windows-stability.yml -f release=v0.7.0 在 Windows 2022 校验旧 ZIP 摘要并执行 30 次启动，任务 163943686314 全部成功。[原始样本](windows-52951996474.json) 来自 startup-results 18323454239。全新解压目录、复用目录和自动首页各十次，从创建进程到本地输入框脚本回报中位数分别为 4406.5、953 和 961 毫秒。全新目录仍可能有系统缓存，该测试没有安装扩展，也没有连续开关多个网页，不能排除先前的偶发等待。
 
 查阅 Chromium 150 的 [本地构建采样比例](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/common/profiler/thread_profiler_platform_configuration.cc)、[启动逻辑](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/common/profiler/thread_profiler_configuration.cc) 与 [开关定义](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/common/chrome_switches.cc)。本地构建默认启用栈采样，宿主不消费这些性能指标。候选包请求 disable-stack-profiler，保留沙箱、站点隔离和挂起检测。只作减少诊断开销的实验，不能认定采样器导致卡住。新增不含 URL 的主框架阶段和失败时的线程采样。以 .stress 结尾的 CEF 候选标签在原有完整回归外先用同一 ZIP 运行上述 30 次启动，两项均要求成功。
+
+## 2026-12-31 11:12 UTC · 候选包启动与扩展
+
+[52952776098](https://github.com/forever-zephyr/my_new_browser/actions/runs/52952776098) 在 8c1cdee 的 CEF 任务 163946422340 通过全部启动和界面用例。[30 次样本](windows-52952776098.json) 来自 startup-results 18324837299，三组启动至脚本中位数为 4859、898.5、890.5 毫秒。与 v0.7.0 使用不同机器，不能据此断言有提速或卡住已经根治。权限页回到普通标签后的地址和请求通过。登录偏好重启后读回成功，普通 MV3 内容脚本未注入临时标签，弹窗与 service worker 的往返消息和 storage.local 写入读回均通过。未测试商店、真实网站密码、硬件设备权限或全部扩展 API。
