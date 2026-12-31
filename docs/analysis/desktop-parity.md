@@ -131,3 +131,13 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 10:00 UTC · 查找时打开资源窗口
 
 复查 af461c9 的 inpage::keys 与 Client::OnPreKeyEvent，二者先处理了 Esc，导致焦点在查找框或页面时 Shift+Esc 也可能退出查找。分开判断修饰键，关闭资源窗口后恢复原来的查找框、地址栏或首页搜索焦点。计划在 Windows 2022 隔离桌面上用 tests/windows_activity.py 发送 Shift+Esc，核对查找框保留、焦点复原及普通 Esc 仍可关闭。该补丁在 v0.7.0 标签之后。
+
+## 2026-12-31 10:09 UTC · v0.7.0 发布与升级
+
+[52943556996](https://github.com/forever-zephyr/my_new_browser/actions/runs/52943556996) 对 af461c9 的八项任务全部通过，包括保护站点的后台导航、已解压 ZIP、Android 系统 WebView 模拟器和正式发布。用 gh release view v0.7.0 --json url,assets,isDraft,isPrerelease 与 gh release download v0.7.0 --pattern SHA256SUMS --output - 比对，18 个文件摘要与 GitHub 元数据一致，另有清单本身。[完整版 ZIP](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.7.0/mybrowser-windows-cef-x64.zip) 为 237828826 字节，SHA-256 ad9039f24335ab8574af5bb8bacc4f57981d1adf6a83ed9b6873c3ac3b7cb511。静态阅读版 592402 字节，SHA-256 d12081cba42f0312f3db1ea2b1d18ab09007b7314741a4daea59a06d2156de2c。screen-cef 18321296370 中 resources.png 三列对齐，两行显示 23 MiB。
+
+[52944756369](https://github.com/forever-zephyr/my_new_browser/actions/runs/52944756369) 通过 gh workflow run windows-upgrade.yml -f previous=v0.6.0 触发。任务 163919467556 两个版本分别下载 556421、757820 字节差分包，确认用户文件保留、升级后程序与完整包一致、可重新启动。
+
+[52944223820](https://github.com/forever-zephyr/my_new_browser/actions/runs/52944223820) 验证 e6d2a5c 的两档 Windows 键盘事件和焦点恢复。此提交已进入 main，在 v0.7.0 下载包中仍可通过主菜单打开资源窗口。回归使用隔离桌面的模拟按键，未覆盖所有键盘布局。
+
+[52944714082 首次尝试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52944714082/attempts/1) 的第一组默认加载完成，第二次启动等待 /links-ready 超时，回环日志为空。尚未触发中键操作。保留失败结果，重跑整组，不合并两次的样本。
