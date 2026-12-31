@@ -163,13 +163,13 @@ public:
         if(!type.empty())return;
         // Unbranded Chromium otherwise enables the upstream field trial test suite.
         cmd->AppendSwitch("disable-field-trial-config");
-        if(reuseSites){
-            // Extend Chromium's bounded same-site policy beyond search results.
-            // Leave the frame limit, memory checks and process locks intact.
-            auto disabled=cmd->GetSwitchValue("disable-features").ToString();
-            if(!disabled.empty())disabled+=",";
-            cmd->AppendSwitchWithValue("disable-features",disabled+"ProcessPerSiteForDSE");
-        }
+        // This portable host has no consumer for Chromium's sampled heap reports.
+        auto disabled=cmd->GetSwitchValue("disable-features").ToString();
+        if(!disabled.empty())disabled+=",";
+        disabled+="HeapProfilerReporting";
+        // Leave Chromium's frame limit, memory checks and process locks intact.
+        if(reuseSites)disabled+=",ProcessPerSiteForDSE";
+        cmd->AppendSwitchWithValue("disable-features",disabled);
         if(!folders.empty())cmd->AppendSwitchWithValue("load-extension",CefString(folders));
     }
     IMPLEMENT_REFCOUNTING(BrowserApp);

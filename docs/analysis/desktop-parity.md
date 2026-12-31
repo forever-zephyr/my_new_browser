@@ -229,3 +229,15 @@ v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的�
 纠正此前关于采样开关的推断。[Chromium 启动代码](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/content/app/content_main_runner_impl.cc) 第 826 行创建线程池，随后第 895 行才进入 BasicStartupComplete。[ChromeMainDelegate](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/app/chrome_main_delegate.cc) 在 CreateThreadPool 中已启动主线程采样器，而 [CEF](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/common/chrome/chrome_main_delegate_cef.cc) 到 BasicStartupComplete 才调用 OnBeforeCommandLineProcessing。此前开关对最初的主线程采样来得太晚，移除它。未将早期超时归因于采样。
 
 计划以 v1.0.1 复测。tests/windows_search.py 与 tests/windows.py 改用五秒有界的 SendMessageTimeoutW，超时立即判失败并抓取本次线程与导航阶段。正式 ZIP 的三组启动扩为四组，保留原有 30 次，另外十次在本地首页搜索框点击、输入回环网址、按回车，要求目标文档、输入框脚本各回报一次且正常退出。完整中文搜索、20 次双击、丢弃按下后移出按钮的操作仍分别测试。
+
+## 2026-12-31 11:58 UTC · v1.0.1 首次尝试
+
+[首次尝试 52958835554](https://github.com/forever-zephyr/my_new_browser/actions/runs/52958835554/attempts/1) 在 6f80da8 的任务 163966536849 通过四组各十次启动。[原始样本](windows-52958835554-attempt1.json) 来自 18327996091。全新解压、复用目录、自动首页和搜索框回车的进程启动至脚本回报中位数为 4172、1304.5、1281 和 1304.5 毫秒。两个 Chromium ZIP 均通过中文搜索 URL 检查、连续双击二十次、草稿恢复和箭头导航。完整版还通过 MV3、并发下载、登录偏好等测试。
+
+在权限测试的重启阶段，任务没有收到 /fixture?run=3 文档，进程没有报告退出。启动阶段最后一行是 768625 create foreground tab=1，未到 created。该故障在准备网页时出现，尚未执行本轮权限检查。记录原样保留，gh run rerun 52958835554 --failed 重新验证相同提交。无论重跑结果如何，不能据此认定所有机器上的偶发启动等待已解决。
+
+## 2026-12-31 12:15 UTC · 重复等待与堆采样范围
+
+[第二次尝试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52958835554/attempts/2) 任务 163971767377 通过 Compact 及完整版界面回归，但 [启动样本](windows-52958835554-attempt2.json)（18328665770）仅 37/40。第 1、32、35 次分别为全新解压、搜索、自动首页。进程未退出，30 秒没有到达 created 和回环文档。三次 CDB 的 CrBrowserMain 栈均在 RtlAcquireSRWLockExclusive，libcef 相对最近导出的偏移为 0x262c3ca、0x2622a19、0x279f590，其他线程也有类似栈。SDK 使用 symbol_level=0，不能据导出名判断锁的归属。v1.0.1 不发布。
+
+按 ci/source-sdk.json 的 Chromium 版本核对 [堆采样参数](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/heap_profiling/in_process/heap_profiler_parameters.cc) 和 [启用条件](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/heap_profiling/in_process/heap_profiler_controller.cc)。HeapProfilerReporting 默认可用，UNKNOWN 与稳定桌面渠道默认取 1% 而非非稳定渠道的 50%。不等同于主线程栈采样。基于 6f80da8 移除宿主不消费的堆采样报告，保留既有功能列表与可选的同站复用。没有证据说明采样是根因。tests/windows_startup.py 出现超时时仅打印能读取的子进程数量及是否有采样参数，不留原始命令行。计划以 CEF .stress 标签执行原来的 40 次和独立界面测试，不放宽时限或修改沙箱。

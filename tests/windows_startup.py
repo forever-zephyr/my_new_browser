@@ -16,6 +16,11 @@ def diagnostics(proc, folder):
         $p=Get-Process -Id $env:BROWSER_TEST_PID
         $p | Select-Object Name,Id,CPU,Threads,Responding
         $p.Threads | Select-Object Id,ThreadState,WaitReason,TotalProcessorTime | Format-Table
+        # Keep only aggregate flags, never command lines or profile paths.
+        $children=@(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($p.Id)" |
+            Where-Object { $_.Name -eq "mybrowser.exe" -and $_.CommandLine })
+        $heap=@($children | Where-Object { $_.CommandLine -match '(?:^|\s)--subprocess-heap-profiling(?:\s|$|=)' })
+        Write-Host "Readable children:" $children.Count "Heap sampling switch present:" ($heap.Count -gt 0)
         $cdb="C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe"
         if (Test-Path $cdb) {
             & $cdb -pv -p $p.Id -c '~0k 30;~*k 8;q'
