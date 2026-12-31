@@ -9,7 +9,7 @@ import sys
 import time
 from urllib.request import urlopen
 
-LOCK = json.loads(Path(__file__).with_name("engine.json").read_text())
+from engine_sdk import LOCK, check_profile
 CEF_URL = "https://github.com/chromiumembedded/cef.git"
 CHROMIUM = "https://chromium.googlesource.com/chromium/"
 OUT = Path("engine-output")
@@ -119,6 +119,28 @@ def verify_sources(root):
     require_head(root/"depot_tools", "depot_tools")
 
 
+def generate_projects(src, depot):
+    # CEF 150 adds this debug-only tracer *after* merging GN_DEFINES. Change
+    # just its forced value for the duration of the pinned CEF generation hook.
+    generator = src/"cef/tools/gn_args.py"
+    original = generator.read_bytes()
+    override = LOCK.get("enable_backup_ref_ptr_instance_tracer") is False
+    forced = b"add_args['enable_backup_ref_ptr_instance_tracer'] = True"
+    if override and original.count(forced) != 1:
+        raise ValueError("Review CEF's GN defaults before changing versions")
+    try:
+        if override:
+            generator.write_bytes(original.replace(forced, forced[:-4]+b"False"))
+        run(str(depot/"python3.bat"), "tools/gclient_hook.py", cwd=src/"cef")
+    finally:
+        if override:
+            generator.write_bytes(original)
+    args = (src/"out/Release_GN_x64/args.gn").read_text(encoding="utf-8")
+    check_profile(args)
+    if override:
+        print("Verified Release_GN_x64: enable_backup_ref_ptr_instance_tracer=false")
+
+
 def build_phase(root, phase):
     command = automation(root)
     src = root/"chromium/src"
@@ -130,7 +152,7 @@ def build_phase(root, phase):
         run(*command, "--no-build", "--no-distrib")
         verify_sources(root)
         os.environ["PATH"] = str(depot) + os.pathsep + os.environ["PATH"]
-        run(str(depot/"python3.bat"), "tools/gclient_hook.py", cwd=src/"cef")
+        generate_projects(src, depot)
         return
     verify_sources(root)
     os.environ["PATH"] = str(root) + os.pathsep + str(depot) + os.pathsep + os.environ["PATH"]

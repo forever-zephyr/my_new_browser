@@ -7,7 +7,7 @@
 | [Windows 后续开发与验收](windows-roadmap.md) | v0.4.1 已发布 | 2026-12-31 UTC | 扩展、下载、历史、会话、主题、休眠和增量更新。 |
 | [Windows 搜索、界面与扩展](windows-ui.md) | v0.3.1 已发布 | 2026-12-30 UTC | 已验证管理窗口、系统文件选择、权限确认、重启、脚本生效和移除。 |
 | [Android Full 和 Docker Hub](android-full.md) | 已验收 | 2026-12-30 UTC | 三份公开镜像均已匿名复核。两种 ARM64 预览版在无 WebView 容器通过，未测真机。 |
-| [Windows 内核源码构建](engine.md) | 已验收 | 2026-12-30 UTC | 22 个分组和独立链接任务完成，SDK 经 Win32 应用回归后发布。 |
+| [Windows 内核源码构建](engine.md) | 首版已验收，调整调试选项 | 2026-12-31 UTC | 保持 Chromium 版本和指针保护，单独重编去除指针实例调试记录的 SDK。 |
 | [v0.2.0 发布来源与许可](release-v0.2.0.md) | 部分验证 | 2026-12-29 UTC | 发布标签与 Actions 提交一致。仍需要独立构建复现和传递依赖清单。 |
 
 发布脚本位于 `ci/`，归档检查见 `tests/bundles.py`。每份记录以指定标签为准。

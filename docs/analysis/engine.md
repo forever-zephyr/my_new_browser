@@ -53,3 +53,11 @@
 ### 范围和后续
 
 本次独立内核仅覆盖 Windows x64。Android 使用设备维护的 WebView，APK 使用临时证书，无法保证覆盖安装。Linux 仍为文本 CLI。Windows 完整版需要 NTFS 文件权限及随包 DLL，未测试 FAT/exFAT、只读目录或企业限制环境。未进行独立安全审计，也没有测定相对 Chrome 的提速比例。后续更换内核要重新核对兼容性和图规模，执行编译、链接和真实应用验收，再更新来源清单。
+
+## 2026-12-31 12:32 UTC · Windows 原生指针调试跟踪
+
+基线 30d65b6。对照 [等待样本](desktop-parity.md) 的 [52964559665](https://github.com/forever-zephyr/my_new_browser/actions/runs/52964559665) 在公开 v0.7.0 包验证 libcef.dll 的 SHA-256 为 7646547cd7523be378099ed6e629b0d37f69db45ac6339e79c4ad1bc776fd016。scripts/analysis/desktop-parity/frame_hints.py 输出 RVA 0x98c6029 所在函数中有 mutex lock failed。0x9a4291a 与 0x9a42ba0 对应相邻两个函数，附近为 instance_tracer.cc、owner_id 和 scheduler_loop_quarantine_support.cc。这里提取的是编译时常量，未出现报告锁失败的运行时异常。
+
+[CEF 150 的参数合并](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/tools/gn_args.py#L578-L611) 在非官方 Windows 非组件构建中强制打开实例追踪，覆盖外部 GN_DEFINES。[Chromium 对应实现](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/base/allocator/partition_allocator/src/partition_alloc/pointers/instance_tracer.cc) 的 TraceImpl 与 UntraceImpl 共用全局 std::mutex，记录包括 32 帧栈地址。结合[声明](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/base/allocator/partition_allocator/src/partition_alloc/pointers/instance_tracer.h)，去掉这项额外调试记录会改变 raw_ptr 的布局，需要全量重编。它与 BackupRefPtr 保护、堆采样、栈采样分别实现。此处为工作假设，仍需等量测试。
+
+计划 gh workflow run engine.yml -f mode=hosted，Windows 2025 标准公开机器。仅内核工作流在生成 GN 工程时临时覆盖固定版本生成器的单行调试默认值，随后还原，核对 args.gn、对象身份、SDK 导出与导入，不关闭 BackupRefPtr、沙箱或站点隔离。旧 SDK 维持原来源锁，不能混用。Windows 2022 编译同版宿主并走完整回归和四组共四十次实际启动，之后独立预发布。

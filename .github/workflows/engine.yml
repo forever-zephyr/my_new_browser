@@ -9,6 +9,8 @@ on:
         options: [inspect, graph, hosted]
 permissions:
   contents: read
+env:
+  MB_ENGINE_PROFILE: production
 jobs:
   first:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
@@ -98,7 +100,6 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 35
     env:
-      MB_CEF_TEST_LOG: "1"
       ENGINE_INPUT: engine-output
       MB_TEST_VERSION: engine-${{ github.run_id }}
     steps:
@@ -114,6 +115,17 @@ jobs:
           foreach ($phase in "prepare","compile","link","package","launch") {
             ./ci/windows.ps1 cef $phase
           }
+      - name: Exercise forty launches of the new source-built engine
+        run: |
+          $env:RELEASE=$env:MB_TEST_VERSION
+          Copy-Item out/mybrowser-windows-cef-x64.zip .
+          python -u tests/windows_stability.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: startup-results
+          path: stability.json
+          if-no-files-found: warn
       - name: Report application errors from the disposable test VM
         if: failure()
         run: |

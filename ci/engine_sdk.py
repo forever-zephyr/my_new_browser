@@ -7,6 +7,10 @@ import re
 from zipfile import ZipFile, ZIP_DEFLATED
 
 LOCK = json.loads(Path(__file__).with_name("engine.json").read_text())
+# Keep normal application builds pinned to the previous, validated SDK while
+# a new source profile is built. Never accept an archive from the other profile.
+if os.environ.get("MB_ENGINE_PROFILE") == "production":
+    LOCK["enable_backup_ref_ptr_instance_tracer"] = False
 ARCHIVE = "cef-windows-x64.zip"
 REQUIRED = ("LICENSE.txt", "cmake/FindCEF.cmake", "include/cef_app.h", "include/cef_version.h",
             "Release/libcef.dll", "Release/libcef.lib", "Release/bootstrap.exe",
@@ -18,6 +22,15 @@ EXCLUDED = {"d3dcompiler_47.dll", "dxil.dll", "dxcompiler.dll"}
 def digest(file):
     with file.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_profile(args):
+    if LOCK.get("enable_backup_ref_ptr_instance_tracer") is not False:
+        return
+    switches = re.findall(r"^\s*enable_backup_ref_ptr_instance_tracer\s*=\s*(\w+)\s*$", args, re.M)
+    if switches != ["false"] or re.search(
+            r"^\s*(?:enable_backup_ref_ptr_support|use_raw_ptr_backup_ref_impl|use_allocator_shim|use_partition_alloc_as_malloc)\s*=\s*false", args, re.M):
+        raise ValueError("Unexpected CEF pointer tracking configuration")
 
 
 def validate_sdk(root):
@@ -43,6 +56,7 @@ def verify_metadata(meta):
 
 def export_sdk(sdk, out, args):
     validate_sdk(sdk)
+    check_profile(args.read_text(encoding='utf-8'))
     out.mkdir()
     archive = out/ARCHIVE
     with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=3) as z:
@@ -67,5 +81,6 @@ def install_sdk(archive, meta, dest):
         names = z.namelist()
         if len(names) != len(set(names)) or "args.gn" not in names:
             raise ValueError("Unexpected SDK archive layout")
+        check_profile(z.read('args.gn').decode('utf-8'))
         z.extractall(dest)
     validate_sdk(dest)

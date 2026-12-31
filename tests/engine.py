@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, "ci")
 from engine_build import check_compatibility
-from engine_sdk import ARCHIVE, EXCLUDED, LOCK, digest, export_sdk, install_sdk, validate_sdk, verify_metadata
+from engine_sdk import ARCHIVE, EXCLUDED, LOCK, check_profile, digest, export_sdk, install_sdk, validate_sdk, verify_metadata
 
 
 class EngineTests(TestCase):
@@ -23,13 +23,22 @@ class EngineTests(TestCase):
             with self.assertRaises(ValueError):
                 check_compatibility({**compat, key: "different"})
 
+    def test_profile(self):
+        if LOCK.get("enable_backup_ref_ptr_instance_tracer") is not False:
+            self.skipTest("Original SDK uses the upstream defaults")
+        off = "enable_backup_ref_ptr_instance_tracer = false\n"
+        check_profile(off)
+        for args in ("", off+off, off.replace("false","true"), off+"enable_backup_ref_ptr_support=false"):
+            with self.assertRaisesRegex(ValueError,"pointer tracking"):
+                check_profile(args)
+
     def test_transport(self):
         source = Path("cef")
         validate_sdk(source)
         with TemporaryDirectory() as tmp:
             base = Path(tmp)
             args = base/"args.gn"
-            args.write_text("# SDK transport test only\n", encoding="utf-8")
+            args.write_bytes((source/"args.gn").read_bytes())
             sdk = base/"transport"
             export_sdk(source, sdk, args)
             meta = json.loads((sdk/"source-sdk.json").read_text())
