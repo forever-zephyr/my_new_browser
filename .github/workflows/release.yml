@@ -96,6 +96,7 @@ jobs:
             ${{ runner.temp }}/history.png
             ${{ runner.temp }}/night.png
             ${{ runner.temp }}/find.png
+            ${{ runner.temp }}/resources.png
             ${{ runner.temp }}/local-suggestions.png
             ${{ runner.temp }}/shortcuts.png
             ${{ runner.temp }}/site-icon.png

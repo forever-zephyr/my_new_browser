@@ -26,7 +26,7 @@ void tabMenu(int id,POINT where){
     };
     item(Pin,p->pinned?L"取消固定":L"固定标签页");
     item(Duplicate,L"复制标签页",!p->url.empty());
-    item(Unload,L"休眠此标签页…",p!=&current()&&!p->sleeping&&!p->pinned&&!p->url.empty());
+    item(Unload,L"休眠此标签页…",canDiscard(*p));
 #ifdef MB_CEF
     item(Mute,p->muted?L"取消静音":L"静音此标签页",p->web!=nullptr);
 #endif

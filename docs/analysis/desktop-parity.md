@@ -83,3 +83,7 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 [52934508210](https://github.com/forever-zephyr/my_new_browser/actions/runs/52934508210) 在 6cc5ac7 五项成功，两档均通过首页搜索、释放位置、拖动、查找、会话、书签分组、常用网站和联想。静态截图 18316657842 的 local-suggestions.png 显示选中行、来源与文字分列。完整版也通过扩展、下载和退出取消。此前个别任务卡住没有确定统一原因，不能由单轮成功推断不存在偶发问题。
 
 [52934644404](https://github.com/forever-zephyr/my_new_browser/actions/runs/52934644404) 在 2468f0f 成功编译 Android WebView 应用，并在 API 30 模拟器通过标签休眠取消、确认和唤醒检查。仍未验证物理设备及系统内存压力下的进程回收。下一步从正式标签验证所有压缩包与升级。
+
+## 2026-12-31 09:03 UTC · 资源视图与站点保护
+
+在 7e16d01 上实现 Shift+Esc。参考固定版本 [cef_task_manager.h](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_task_manager.h)、[cef_types.h](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/internal/cef_types.h) 和 [观察器生命周期](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/browser/task_manager_impl.cc)。任务管理器构造时注册观察器，析构时解除。只在窗口打开时持有对象，按标签主任务读取内存和进程 CPU，阅读版只显示正文 UTF-8 大小。单个和批量手动休眠复用同一条件，排除保护来源。拟由 tests/windows_activity.py 先确认被保护的两个同源标签不重载，再解除保护并按原流程真实重载。对于跨进程表单和媒体使用状态，仍不能完整判断，暂不自动关闭。

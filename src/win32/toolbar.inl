@@ -211,6 +211,7 @@ void paintButton(const DRAWITEMSTRUCT& d){
     }
 }
 int shortcut(int key,bool ctrl,bool shift,bool alt){
+    if(key==VK_ESCAPE&&shift&&!ctrl&&!alt)return ResourceView;
     if(key==VK_F3&&!alt&&!ctrl)return shift?FindPreviousPage:FindNextPage;
     if(ctrl){
         if(key=='F'&&!shift&&!alt)return FindPage;

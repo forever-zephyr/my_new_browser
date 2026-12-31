@@ -1,8 +1,4 @@
 // Only fetch an icon announced by this top-level page, using its own profile.
-string siteOf(const string& url){
-    if(!is_url(url))return {};
-    return url.substr(0,url.find_first_of("/?#",url.find("://")+3));
-}
 struct Favicon final : CefDownloadImageCallback {
     int tab;
     string url;

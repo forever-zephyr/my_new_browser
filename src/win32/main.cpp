@@ -17,6 +17,7 @@
 #include "include/cef_app.h"
 #include "include/cef_client.h"
 #include "include/cef_image.h"
+#include "include/cef_task_manager.h"
 #include "include/cef_sandbox_win.h"
 #include "include/cef_version_info.h"
 #endif
@@ -27,7 +28,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ActionFirst=150,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -571,6 +572,15 @@ void choosePage(){
     RECT rc{};GetWindowRect(GetDlgItem(win,TabList),&rc);
     TrackPopupMenu(menu,TPM_RIGHTALIGN,rc.right,rc.bottom,0,win,nullptr);DestroyMenu(menu);
 }
+bool canDiscard(const Tab& t){
+    if(&t==&current()||t.pinned||t.sleeping||t.loading||!is_url(t.url)||
+       desktop.protectedSites.contains(siteOf(t.url)))return false;
+#ifdef MB_CEF
+    return t.web&&!t.pending&&!t.discarding&&!t.web->IsLoading()&&!downloads->busy(t.web->GetIdentifier());
+#else
+    return !t.page.text.empty()||!t.page.title.empty();
+#endif
+}
 void sleepBackground(int only=0){
     if(pages.size()<2)return;
     if(MessageBoxW(win,only?L"释放这个标签页，可能丢失表单和播放进度。继续吗？":L"释放未固定的后台网页并保留网址。切回时将重新加载，可能丢失表单、播放进度和页面状态。继续吗？",
@@ -579,18 +589,17 @@ void sleepBackground(int only=0){
     for(auto& t:pages)if((!only||t.id==only)&&!t.pinned&&!t.sleeping&&is_url(t.url)&& &t!=&current())ids.push_back(t.id);
     for(int id:ids){
         auto p=findTab(id);
-        if(!p||p==&current()||quitting)continue;
+        if(!p||quitting||!canDiscard(*p))continue;
 #ifdef MB_CEF
-        if(!p->web||p->pending||p->discarding||p->web->IsLoading()||downloads->busy(p->web->GetIdentifier()))continue;
         p->discarding=true;
         p->web->GetHost()->CloseBrowser(false);
 #else
-        if(p->page.text.empty()&&p->page.title.empty())continue;
         p->page={};p->sleeping=true;
 #endif
     }
     retitle();
 }
+#include "resources.inl"
 #include "tab_actions.inl"
 void settingsMenu(){
     HMENU popup=CreatePopupMenu();
@@ -603,6 +612,7 @@ void settingsMenu(){
     AppendMenuW(popup,MF_STRING|(desktop.bookmarkBar?MF_CHECKED:0),ToggleBookmarks,L"显示书签栏\tCtrl+Shift+B");
     item(Customize,L"自定义新标签页…");
     item(SetHome,L"将当前页设为首页");
+    item(ResourceView,L"标签页资源…\tShift+Esc");
     item(SleepTabs,L"休眠后台标签…");
     HMENU colors=CreatePopupMenu();
     AppendMenuW(colors,MF_STRING|(!dark?MF_CHECKED:0),ThemeLight,L"浅色 · 晨湖");
@@ -709,6 +719,7 @@ void command(int id,int change){
         resetAddress();navigate(desktop.sites[id-SiteFirst].url);
     }
     else if(id==TabList)choosePage();
+    else if(id==ResourceView)Resources{}.show();
     else if(id==SleepTabs)sleepBackground();
     else if(id==UpdateNow)checkUpdates(false);
     else if(id==UpdateAuto)toggleUpdates();

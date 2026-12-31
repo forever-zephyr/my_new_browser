@@ -36,7 +36,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v0.7 Windows 受保护的后台释放与资源视图。依据五轮同机数据优先处理已访问的标签。
+- in progress · v0.7 Shift+Esc 资源视图与按来源保护，见 src/win32/resources.inl。等待两档真实跳过和重新加载验证。
 - planned · v0.8 设置中心、临时隐私会话与站点权限。
 - planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。
 - planned · v1.0 内核裁剪、同机性能对照和稳定版发布。

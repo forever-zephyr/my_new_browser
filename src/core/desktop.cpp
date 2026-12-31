@@ -4,6 +4,14 @@
 
 namespace mb {
 using json=nlohmann::json;
+string siteOf(const string& url){
+    if(!is_url(url))return {};
+    auto key=url.substr(0,url.find_first_of("/?#",url.find("://")+3));
+    for(char& c:key)if(c>='A'&&c<='Z')c=char(c-'A'+'a');
+    if((key.starts_with("http://")&&key.ends_with(":80"))||
+       (key.starts_with("https://")&&key.ends_with(":443")))key.erase(key.rfind(':'));
+    return key;
+}
 static void checkLabel(const string& s){
     if(s.empty()||s.size()>128||s.find_first_not_of(" ")==string::npos)
         throw Error("Invalid name");
@@ -23,6 +31,10 @@ string Desktop::dump()const{
         if(!is_url(url))throw Error("Invalid bookmark URL");
         checkLabel(name);
     }
+    if(protectedSites.size()>128)throw Error("Too many protected sites");
+    for(const auto& key:protectedSites)
+        if(key.empty()||siteOf(key)!=key)throw Error("Invalid protected site");
+    if(!protectedSites.empty())data["protectedSites"]=protectedSites;
     auto text=data.dump();
     if(text.size()>config_limit)throw Error("Desktop settings too large");
     return text;
@@ -42,6 +54,11 @@ Desktop Desktop::parse(const string& input){
         result.bookmarkBar=data.at("bookmarkBar").get<bool>();
         result.folders=data.at("folders").get<std::map<string,string>>();
         for(auto& site:data.at("sites"))result.sites.push_back({site.at("name").get<string>(),site.at("url").get<string>()});
+        if(data.contains("protectedSites")){
+            auto& keys=data.at("protectedSites");
+            if(!keys.is_array()||keys.size()>128)throw Error("Invalid site list");
+            result.protectedSites=keys.get<std::set<string>>();
+        }
         result.dump();
         return result;
     }catch(const json::exception&){throw Error("Invalid desktop settings JSON");}

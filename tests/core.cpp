@@ -26,7 +26,13 @@ int main(){
     Desktop desk;
     desk.sites={{"论坛","https://example.org/one"}};desk.plain=true;
     desk.folders={{"https://example.org/one","常用"}};
+    require(siteOf("https://EXAMPLE.org:443/path?q=foo")=="https://example.org");
+    require(siteOf("http://[::1]:9090/path")=="http://[::1]:9090");
+    require(siteOf("file:///unsupported").empty());
+    desk.protectedSites={"https://example.org/private"};rejects([&]{desk.dump();});
+    desk.protectedSites={"https://example.org"};
     auto layout=Desktop::parse(desk.dump());
+    require(layout.protectedSites==desk.protectedSites);
     require(layout.sites.at(0).name=="论坛"&&layout.plain&&layout.folders==desk.folders);
     desk.sites.push_back(desk.sites[0]);rejects([&]{desk.dump();});
     desk.sites[1].url="file:///unsupported";rejects([&]{desk.dump();});

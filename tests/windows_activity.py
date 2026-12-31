@@ -145,6 +145,42 @@ def check(restored):
             send(105)
             tabs(3)
             capture(main,"night")
+            # Both fixture URLs share an origin. Protecting it blocks bulk
+            # release and disabling protection restores the normal workflow.
+            def resources():
+                send(149)
+                dialog=c.dialog("标签页资源")
+                listing=ui.GetDlgItem(dialog,631)
+                assert ui.SendMessageW(listing,0x18b,0,0)==3
+                ui.SendMessageW(listing,0x186,1,0)
+                ui.SendMessageW(dialog,0x111,(1<<16)|631,listing)
+                return dialog
+            manager=resources()
+            c.wait(lambda:ui.IsWindowEnabled(ui.GetDlgItem(manager,633)),"background release available")
+            c.click(manager,632)
+            c.wait(lambda:not ui.IsWindowEnabled(ui.GetDlgItem(manager,633)),"protected page blocked")
+            desktop=folder/"data/desktop.json"
+            assert json.loads(desktop.read_bytes())["protectedSites"]==[first.rsplit("/",1)[0]]
+            time.sleep(2)
+            capture(manager,"resources")
+            c.dismiss(manager,2)
+            send(138)
+            c.dismiss(c.dialog("休眠后台标签"),6)
+            time.sleep(.5)
+            send(201)
+            c.wait(lambda:text(ui.GetDlgItem(main,107))==second,"still available without reload")
+            time.sleep(.5)
+            assert requests.count("/second")==1
+            send(202)
+            c.wait(lambda:ui.SendMessageW(ui.GetDlgItem(main,104),0x130b,0,0)==2,"select local tab")
+            manager=resources()
+            assert not ui.IsWindowEnabled(ui.GetDlgItem(manager,633))
+            c.click(manager,632)
+            c.wait(lambda:ui.IsWindowEnabled(ui.GetDlgItem(manager,633)),"remove protection")
+            assert "protectedSites" not in json.loads(desktop.read_bytes())
+            c.dismiss(manager,2)
+            desktop.unlink()
+            print("Verified resource dialog, protected origin and bulk skip",flush=True)
             before=measure()
             send(138)
             c.dismiss(c.dialog("休眠后台标签"),7)
