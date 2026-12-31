@@ -151,7 +151,11 @@ def check_browser(folder, legacy):
                 try:
                     url=f"http://127.0.0.1:{server.server_port}/test"
                     assert write(search,"  "+url+"  ")
-                    click(ui.GetDlgItem(main,129))
+                    arrow=ui.GetDlgItem(main,129)
+                    ui.SendMessageW(arrow,0x201,1,(10<<16)|25)
+                    ui.SendMessageW(arrow,0x202,0,(10<<16)|90)
+                    assert not received.wait(.25) and text(address)==""
+                    click(arrow)
                     wait_for(lambda: text(address)==url and received.is_set(),"Submit URL with arrow and verify HTTP")
                 finally:
                     server.shutdown()

@@ -122,10 +122,12 @@ LRESULT CALLBACK stripProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case WM_MOUSELEAVE:hovered=-1;InvalidateRect(h,nullptr,FALSE);return 0;
     case WM_MBUTTONUP:case WM_LBUTTONUP:{
         auto source=findTab(draggedId);
-        int to=dropAt;
+        bool moving=source&&m==WM_LBUTTONUP&&
+            std::abs(int(short(LOWORD(l))-dragStart.x))>GetSystemMetrics(SM_CXDRAG);
+        int to=hitTab(h,l);
         if(GetCapture()==h)ReleaseCapture();
-        if(source&&to>=0){
-            if(to<int(pages.size())&&source->pinned==pages[to].pinned)moveTab(int(source-pages.data()),to);
+        if(moving){
+            if(to>=0&&to<int(pages.size())&&source->pinned==pages[to].pinned)moveTab(int(source-pages.data()),to);
             return 0;
         }
         RECT r{};GetClientRect(h,&r);
@@ -238,6 +240,31 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
 }
 LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
     bool input=h==bar||h==search;
+    if(GetDlgCtrlID(h)==SearchSubmit){
+        // Use the actual message coordinates, including on remote desktops.
+        // Route submission through the same tab-checked path as Return.
+        static int pressedTab=0;
+        if((m==WM_LBUTTONDOWN||m==WM_LBUTTONDBLCLK)&&!pages.empty()){
+            SetFocus(h);SetCapture(h);pressedTab=current().id;
+            SendMessageW(h,BM_SETSTATE,TRUE,0);return 0;
+        }
+        if(m==WM_CAPTURECHANGED||m==WM_CANCELMODE){
+            pressedTab=0;SendMessageW(h,BM_SETSTATE,FALSE,0);
+        }
+        if(m==WM_LBUTTONUP&&pressedTab){
+            int id=pressedTab;pressedTab=0;
+            RECT bounds{};GetClientRect(h,&bounds);
+            bool inside=PtInRect(&bounds,{short(LOWORD(l)),short(HIWORD(l))});
+            if(GetCapture()==h)ReleaseCapture();
+            SendMessageW(h,BM_SETSTATE,FALSE,0);
+            if(inside)PostMessageW(win,SubmitEdit,id,(LPARAM)search);
+            return 0;
+        }
+        if(m==BM_CLICK){
+            if(!pages.empty()&&IsWindowEnabled(h))SendMessageW(win,SubmitEdit,current().id,(LPARAM)search);
+            return 0;
+        }
+    }
     // The portable launcher may not activate ComCtl32 v6 cue banners.
     if(input && (m==WM_PAINT || m==WM_PRINTCLIENT)){
         auto result=DefSubclassProc(h,m,w,l);
