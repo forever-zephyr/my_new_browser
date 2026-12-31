@@ -1,5 +1,6 @@
 """Run on a clean extracted browser in an isolated Windows Actions job."""
 import ctypes
+import os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from threading import Event,Thread
 from ctypes import wintypes as wt
@@ -15,6 +16,15 @@ ui.GetDlgItem.restype = wt.HWND
 ui.GetDlgItem.argtypes = [wt.HWND, ctypes.c_int]
 ui.SendMessageW.argtypes = ui.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
 ui.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+
+
+def send_checked(hwnd, message, wparam, lparam):
+    """Bound cross-process calls even when a renderer or the UI thread stalls."""
+    result=ctypes.c_size_t()
+    if not ui.SendMessageTimeoutW(wt.HWND(hwnd),wt.UINT(message),wt.WPARAM(wparam),wt.LPARAM(lparam),
+                                  0x2,5000,ctypes.byref(result)):
+        raise TimeoutError(f"Window message {message:#x} failed or timed out")
+    return ctypes.c_ssize_t(result.value).value
 
 
 def check_browser(folder, legacy):
@@ -48,18 +58,18 @@ def check_browser(folder, legacy):
 
     def text(h):
         buf = ctypes.create_unicode_buffer(8193)
-        ui.SendMessageW(h, 0xD, len(buf), ctypes.addressof(buf))
+        send_checked(h, 0xD, len(buf), ctypes.addressof(buf))
         return buf.value
 
     def write(h, value):
         buf = ctypes.create_unicode_buffer(value)
-        return ui.SendMessageW(h, 0xC, 0, ctypes.addressof(buf))
+        return send_checked(h, 0xC, 0, ctypes.addressof(buf))
 
     def click(h):
         assert h and ui.IsWindowVisible(wt.HWND(h))
         point = (10 << 16) | 25
-        ui.SendMessageW(h, 0x201, 1, point)
-        ui.SendMessageW(h, 0x202, 0, point)
+        send_checked(h, 0x201, 1, point)
+        send_checked(h, 0x202, 0, point)
 
     def window():
         h = ui.FindWindowW("MyNewBrowser", None)
@@ -77,7 +87,8 @@ def check_browser(folder, legacy):
         return ui.GetGUIThreadInfo(tid, buf) and wt.HWND.from_buffer(buf, 8+ctypes.sizeof(wt.HWND)).value == h
 
     assert not (folder/"data/settings.json").exists()
-    app = subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
+    (folder/"startup.log").unlink(missing_ok=True)
+    app = subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_STARTUP_TRACE="1"))
     try:
         main = wait_for(window, "Clean first launch")
         address = ui.GetDlgItem(main, 107)
@@ -92,19 +103,19 @@ def check_browser(folder, legacy):
             assert name.value.lower() == "edit"
             # Typing goes to the center field. Escape clears only that field.
             for char in "本地输入":
-                ui.SendMessageW(search,0x102,ord(char),1)
+                send_checked(search,0x102,ord(char),1)
             assert text(search) == "本地输入" and text(address) == ""
             # During IME composition Return belongs to the input method.
-            ui.SendMessageW(search,0x10d,0,0)
-            ui.SendMessageW(search,0x100,13,1)
-            ui.SendMessageW(search,0x10e,0,0)
+            send_checked(search,0x10d,0,0)
+            send_checked(search,0x100,13,1)
+            send_checked(search,0x10e,0,0)
             time.sleep(.3)
             assert window() and text(address)=="" and text(search)=="本地输入"
             print("Composition Return kept the draft",flush=True)
-            ui.SendMessageW(search,0x100,27,1)
+            send_checked(search,0x100,27,1)
             assert text(search) == ""
             assert ui.GetDlgItem(main,129)
-            ui.SendMessageW(ui.GetDlgItem(main,129),0xf5,0,0)
+            send_checked(ui.GetDlgItem(main,129),0xf5,0,0)
             assert window() and focused(search)
         query = "浏览器 test"
         assert write(edit,query)
@@ -123,18 +134,18 @@ def check_browser(folder, legacy):
         if not legacy:
             assert text(search) == ""
             assert write(search,"saved draft")
-            ui.SendMessageW(main,0x111,105,0)
+            send_checked(main,0x111,105,0)
             assert text(search) == ""
-            ui.SendMessageW(main,0x111,106,0)
+            send_checked(main,0x111,106,0)
             assert text(search) == "saved draft"
             for n in range(20):
                 click(search)
-                ui.SendMessageW(search,0x203,1,(10<<16)|25)
-                ui.SendMessageW(search,0x202,0,(10<<16)|25)
+                send_checked(search,0x203,1,(10<<16)|25)
+                send_checked(search,0x202,0,(10<<16)|25)
                 assert focused(search) and text(search)=="saved draft",n
-                ui.SendMessageW(main,0x111,105,0)
+                send_checked(main,0x111,105,0)
                 assert write(search,"temporary")
-                ui.SendMessageW(main,0x111,106,0)
+                send_checked(main,0x111,106,0)
                 assert text(search)=="saved draft",n
             print("20 double clicks with draft restore passed",flush=True)
             received=Event()
@@ -152,8 +163,8 @@ def check_browser(folder, legacy):
                     url=f"http://127.0.0.1:{server.server_port}/test"
                     assert write(search,"  "+url+"  ")
                     arrow=ui.GetDlgItem(main,129)
-                    ui.SendMessageW(arrow,0x201,1,(10<<16)|25)
-                    ui.SendMessageW(arrow,0x202,0,(10<<16)|90)
+                    send_checked(arrow,0x201,1,(10<<16)|25)
+                    send_checked(arrow,0x202,0,(10<<16)|90)
                     assert not received.wait(.25) and text(address)==""
                     click(arrow)
                     wait_for(lambda: text(address)==url and received.is_set(),"Submit URL with arrow and verify HTTP")
@@ -161,6 +172,10 @@ def check_browser(folder, legacy):
                     server.shutdown()
         ui.PostMessageW(main,0x10,0,0)
         assert app.wait(timeout=40) == 0
+    except (TimeoutError, RuntimeError, subprocess.TimeoutExpired):
+        from windows_startup import diagnostics
+        diagnostics(app,folder)
+        raise
     finally:
         if app.poll() is None:
             app.terminate()

@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
 from ctypes import wintypes as wt
+from windows_search import send_checked
 import subprocess, sys, ctypes, time, json, os
 
 requests=[]
@@ -125,7 +126,7 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
         assert sys.argv[1] in title.value
         tabs=ui.GetDlgItem(h,104)
         assert tabs
-        def count():return ui.SendMessageW(tabs,0x1304,0,0)
+        def count():return send_checked(tabs,0x1304,0,0)
         assert count()==1
         time.sleep(2)
         if cef:
@@ -133,7 +134,7 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
             (Path(os.environ["RUNNER_TEMP"])/"new-tab.png").replace(Path(os.environ["RUNNER_TEMP"])/"loaded-page.png")
         start=sample()
         for n in range(2,10):
-            ui.SendMessageW(ui.GetDlgItem(h,105),0xf5,0,0)
+            send_checked(ui.GetDlgItem(h,105),0xf5,0,0)
             wait_for(lambda:count()==n,'open tab')
         time.sleep(3)
         end=sample()
@@ -148,14 +149,14 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
             ui.PostMessageW(h,0x111,106,0)
             wait_for(lambda:count()==n,'close tab')
         subprocess.run(["powershell.exe","-NoProfile","-File","tests/window_capture.ps1",str(h)],check=True)
-        def index():return ui.SendMessageW(tabs,0x130B,0,0)
+        def index():return send_checked(tabs,0x130B,0,0)
         def tab_click(x,button):
             ui.PostMessageW(tabs,button,0,(20<<16)|x)
         tab_click(50,0x202)
         wait_for(lambda:index()==0,'select first tab')
         tab_click(280,0x202)
         wait_for(lambda:index()==1,'select local tab')
-        ui.SendMessageW(ui.GetDlgItem(h,103),0xf5,0,0)
+        send_checked(ui.GetDlgItem(h,103),0xf5,0,0)
         wait_for(lambda:loaded(2),'navigate local tab to homepage')
         tab_click(280,0x208)
         wait_for(lambda:count()==1,'middle-click to close loaded tab')
@@ -164,6 +165,10 @@ with ThreadingHTTPServer(('127.0.0.1',18123),Page) as server:
         print('Verified tabs, bookmark and JS mode:',cef,flush=True)
         ui.PostMessageW(h,0x10,0,0)
         assert proc.wait(25)==0
+    except (TimeoutError,subprocess.TimeoutExpired):
+        from windows_startup import diagnostics
+        diagnostics(proc,folder)
+        raise
     finally:
         if proc.poll() is None:proc.terminate()
         server.shutdown()

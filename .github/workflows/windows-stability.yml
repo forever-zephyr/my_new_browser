@@ -10,7 +10,7 @@ on:
         required: true
       release:
         description: Public Windows CEF release to exercise
-        default: v1.0.0
+        default: v1.0.1
         required: true
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
           $entry=$release.assets | Where-Object name -eq $name
           if ("sha256:"+((Get-FileHash $name).Hash.ToLower()) -ne $entry.digest) { throw "Archive digest mismatch" }
           $entry.digest
-      - name: Verify thirty launches through the first document, script and exit
+      - name: Verify forty launches through the first document, script and exit
         run: python -u tests/windows_stability.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()

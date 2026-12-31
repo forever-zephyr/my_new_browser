@@ -221,3 +221,11 @@ v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的�
 ## 2026-12-31 11:32 UTC · 发布后检查入口
 
 正式构建 [52956573624](https://github.com/forever-zephyr/my_new_browser/actions/runs/52956573624) 使用 2214168。额外在 main 的手动工作流中允许选择 Compact 复测 30 次启动，检查下载摘要和 BUILDINFO.json 中的版本、发行类型。升级复验同时下载 SHA256SUMS，比对该文件与 GitHub 提供的摘要，要求清单与附件一一对应，再对 Windows 各独立 ZIP 重新计算摘要。其他平台的内容由正式任务检查，手动任务只比对这些附件的元数据。计划 gh workflow run windows-stability.yml -f release=v1.0.0 -f edition=compact 与 gh workflow run windows-upgrade.yml -f previous=v0.7.0。
+
+## 2026-12-31 11:46 UTC · 搜索回归超时与启动顺序修正
+
+[52956573624](https://github.com/forever-zephyr/my_new_browser/actions/runs/52956573624) Windows 任务 163959064452 在 11:33:31 UTC 完成 Compact 两次 V8 回报和标签、书签、沙箱权限测试。三次点击首页搜索框后焦点正确，输入法组合期间回车保留草稿。最后可见记录为 11:33:35 的 Submit a UTF-8 search，未打印目标地址，六分钟后 CI 结束该步骤。完整版后续界面通过，但 30 次启动被跳过，v1.0.0 没有发布。其他平台均成功。该日志无法判断是浏览器挂起还是跨进程调用卡住，未观察到进程崩溃证据。
+
+纠正此前关于采样开关的推断。[Chromium 启动代码](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/content/app/content_main_runner_impl.cc) 第 826 行创建线程池，随后第 895 行才进入 BasicStartupComplete。[ChromeMainDelegate](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/app/chrome_main_delegate.cc) 在 CreateThreadPool 中已启动主线程采样器，而 [CEF](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/common/chrome/chrome_main_delegate_cef.cc) 到 BasicStartupComplete 才调用 OnBeforeCommandLineProcessing。此前开关对最初的主线程采样来得太晚，移除它。未将早期超时归因于采样。
+
+计划以 v1.0.1 复测。tests/windows_search.py 与 tests/windows.py 改用五秒有界的 SendMessageTimeoutW，超时立即判失败并抓取本次线程与导航阶段。正式 ZIP 的三组启动扩为四组，保留原有 30 次，另外十次在本地首页搜索框点击、输入回环网址、按回车，要求目标文档、输入框脚本各回报一次且正常退出。完整中文搜索、20 次双击、丢弃按下后移出按钮的操作仍分别测试。

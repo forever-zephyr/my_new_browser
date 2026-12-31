@@ -80,7 +80,7 @@ jobs:
         if: matrix.flavor == 'cef'
         timeout-minutes: 6
         run: ./ci/windows.ps1 cef compact
-      - name: Exercise thirty launches on release and stress builds
+      - name: Exercise forty launches on release and stress builds
         if: matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || !contains(github.ref_name, '-'))
         timeout-minutes: 30
         env:

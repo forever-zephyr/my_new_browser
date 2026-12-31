@@ -163,9 +163,6 @@ public:
         if(!type.empty())return;
         // Unbranded Chromium otherwise enables the upstream field trial test suite.
         cmd->AppendSwitch("disable-field-trial-config");
-        // Chromium enables sampled stacks for local builds. This portable
-        // host has no consumer for the resulting performance profiles.
-        cmd->AppendSwitch("disable-stack-profiler");
         if(reuseSites){
             // Extend Chromium's bounded same-site policy beyond search results.
             // Leave the frame limit, memory checks and process locks intact.

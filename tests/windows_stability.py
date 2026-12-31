@@ -1,6 +1,5 @@
 """Exercise real navigation on each launch of a clean, verified Windows ZIP."""
 import ctypes
-from ctypes import wintypes as wt
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json
 import os
@@ -12,7 +11,7 @@ from threading import Thread
 import time
 from zipfile import ZipFile
 from windows_extension_ui import kind,visible
-from windows_search import ui
+from windows_search import ui,send_checked
 from windows_startup import diagnostics
 
 edition=os.environ.get("EDITION","cef")
@@ -61,13 +60,21 @@ def run(folder,base,row):
                 if h:
                     row["window_ms"]=round((time.monotonic()-started)*1000)
                     if not direct:
-                        phase="address"
-                        addr=ui.GetDlgItem(h,107)
+                        search=row["mode"]=="search"
+                        phase="search" if search else "address"
+                        addr=ui.GetDlgItem(h,124 if search else 107)
+                        assert addr and ui.IsWindowVisible(addr)
+                        if search:
+                            point=(10<<16)|25
+                            send_checked(addr,0x201,1,point)
+                            send_checked(addr,0x202,0,point)
                         buf=ctypes.create_unicode_buffer(url)
-                        copied=ctypes.c_size_t()
-                        assert ui.SendMessageTimeoutW(wt.HWND(addr),0xc,wt.WPARAM(0),
-                            wt.LPARAM(ctypes.addressof(buf)),2,5000,ctypes.byref(copied)) and copied.value
-                        assert ui.PostMessageW(h,0x111,108,0)
+                        assert send_checked(addr,0xc,0,ctypes.addressof(buf))
+                        if search:
+                            assert ui.PostMessageW(addr,0x100,13,1)
+                            assert ui.PostMessageW(addr,0x101,13,1)
+                        else:
+                            assert ui.PostMessageW(h,0x111,108,0)
                     phase="request"
             if h and f"/open/{number}" in events:
                 phase="script"
@@ -82,7 +89,7 @@ def run(folder,base,row):
                 return
             time.sleep(.05)
         raise AssertionError("30 second deadline")
-    except (AssertionError,subprocess.TimeoutExpired) as exc:
+    except (AssertionError,TimeoutError,subprocess.TimeoutExpired) as exc:
         row.update(result="failed",phase=phase,detail=str(exc)[:160])
         try:diagnostics(app,folder)
         except (subprocess.TimeoutExpired,OSError) as e:print("Diagnostic error",type(e).__name__)
@@ -100,14 +107,15 @@ def extract(root):
     assert info["version"]==os.environ["RELEASE"] and info["target"]==edition
     return path
 
+modes=("fresh","reused","home","search")
 rows=[]
 with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as server,tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     Thread(target=server.serve_forever,daemon=True).start()
     try:
         base=f"http://127.0.0.1:{server.server_port}"
-        profiles={mode:extract(Path(tmp)/mode) for mode in ("home","reused")}
+        profiles={mode:extract(Path(tmp)/mode) for mode in modes if mode!="fresh"}
         for iteration in range(10):
-            for mode in ("fresh","reused","home"):
+            for mode in modes:
                 assert not ui.FindWindowW("MyNewBrowser",None)
                 row=dict(edition=edition,version=os.environ["RELEASE"],number=len(rows)+1,mode=mode,round=iteration+1)
                 with tempfile.TemporaryDirectory(dir=tmp,ignore_cleanup_errors=True) as fresh:
@@ -118,7 +126,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as server,tempfile.TemporaryDi
                 print(time.strftime("%Y-%m-%d %H:%M:%S"),"Launch",json.dumps(row),flush=True)
     finally:
         server.shutdown()
-for mode in ("fresh","reused","home"):
+for mode in modes:
     passed=[row["ready_ms"] for row in rows if row["mode"]==mode and row["result"]=="passed"]
     print("Summary",mode,len(passed),"of 10, median launch-to-script ms",median(passed) if passed else None)
-assert len(rows)==30 and all(row["result"]=="passed" for row in rows)
+assert len(rows)==10*len(modes) and all(row["result"]=="passed" for row in rows)
