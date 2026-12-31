@@ -155,3 +155,11 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 计划通过 Windows Actions 执行 python -u tests/windows_temporary.py <CEF 解压目录>，用随机端口回环页写测试标记，检查普通与临时 Cookie 和 localStorage 互相独立、临时中键子页和 Ctrl+T 共享、最后一个临时标签关闭后新会话为空，并检查 activity.json 的顺序和选择索引。未声称能消除操作系统、站点、网络或人工下载留下的记录。
 
 10:26 UTC 补记，52946954227 的 Windows 完整版任务 163927005139 也已成功。设置窗口五个分区、无效输入、取消自动更新、三次启动与回环首页请求均通过。
+
+## 2026-12-31 10:33 UTC · 当前来源权限
+
+在 c99b633 上复核固定 [CEF 请求接口](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_request_context.h) 和 [实现](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/browser/request_context_impl.cc)，对照 Chromium [权限注册表](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/content_settings/core/browser/content_settings_registry.cc) 与 [来源匹配](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/content_settings/core/browser/host_content_settings_map.cc)。通知按请求源，摄像头与麦克风按顶层来源，均支持阻止和恢复默认。本次只处理当前已加载、已确认来源的 HTTPS 或回环页。设置前复查标签 ID、来源和 CEF 上下文，两个 URL 均显式传入同一来源，避免意外更改全局默认。
+
+计划从打包目录运行 python -u tests/windows_permissions.py <CEF 解压目录>，用两个回环端口和两次启动比较三项状态及真实 Notification.permission 的改变。此测试不会访问麦克风或摄像头，不验证硬件可用性。
+
+10:33 UTC 补记，[52947903152](https://github.com/forever-zephyr/my_new_browser/actions/runs/52947903152) 五个任务通过，完整版 163930130676 通过临时标签存储隔离、同源后台打开、全部关闭后新建、重新打开与会话文件过滤验证。

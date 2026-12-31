@@ -75,6 +75,8 @@ catch { $failed+="preferences"; Write-Warning $_ }
 if ($Flavor -eq "cef"){
     try { python -u tests/windows_temporary.py "$another/$name" }
     catch { $failed+="temporary"; Write-Warning $_ }
+    try { python -u tests/windows_permissions.py "$another/$name" }
+    catch { $failed+="permissions"; Write-Warning $_ }
 }
 if ($failed.Count){ throw "Failed browser tests: $failed" }
 if ($Flavor -eq "cef"){ ./tests/cef_files.ps1 "$dest/$name" }

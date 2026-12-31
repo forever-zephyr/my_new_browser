@@ -29,7 +29,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -661,6 +661,9 @@ void sleepBackground(int only=0){
 }
 #include "resources.inl"
 #include "tab_actions.inl"
+#ifdef MB_CEF
+#include "permissions.inl"
+#endif
 #include "preferences.inl"
 void settingsMenu(){
     HMENU popup=CreatePopupMenu();
@@ -682,6 +685,7 @@ void settingsMenu(){
     item(SleepTabs,L"休眠后台标签…");
 #ifdef MB_CEF
     item(Downloads,L"下载管理…\tCtrl+J");
+    if(!SitePermissions::target().empty())item(SiteAccess,L"当前网站权限…");
     if(current().temporary||extensionManager.actions.empty())item(Extensions,L"本地扩展…\tCtrl+Shift+E");
     else{
         HMENU actions=CreatePopupMenu();
@@ -804,6 +808,7 @@ void command(int id,int change){
     else if(id==FocusAddress){SetFocus(bar);SendMessageW(bar,EM_SETSEL,0,-1);}
     else if(id==Go||id==SearchSubmit)submitInput(id==Go?bar:search);
 #ifdef MB_CEF
+    else if(id==SiteAccess)SitePermissions{}.show();
     else if(id==PrivateTab)createTab("",false,true);
     else if(id==NormalTab)createTab("");
     else if(id>=ActionFirst&&id<ActionFirst+16&&!p.temporary)openAction(id-ActionFirst);

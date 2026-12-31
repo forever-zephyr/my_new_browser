@@ -35,7 +35,10 @@ struct PreferenceCenter {
             auto control=GetDlgItem(h,n);if(!control)continue;
             bool shown=(n-IDC_PREF_LOCAL)/10==id-IDC_PREF_START;
 #ifndef MB_CEF
-            if(n==IDC_PREF_LAZY||n==IDC_PREF_SCRIPT||n==IDC_PREF_DOWNLOADS||n==IDC_PREF_EXTENSIONS)shown=false;
+            if(n==IDC_PREF_PERMISSIONS||n==IDC_PREF_LAZY||n==IDC_PREF_SCRIPT||n==IDC_PREF_DOWNLOADS||n==IDC_PREF_EXTENSIONS)shown=false;
+#endif
+#ifdef MB_CEF
+            if(n==IDC_PREF_PERMISSIONS)EnableWindow(control,!SitePermissions::target().empty());
 #endif
             ShowWindow(control,shown?SW_SHOWNA:SW_HIDE);
         }
@@ -83,7 +86,7 @@ struct PreferenceCenter {
             if(id==IDC_PREF_LAZY)next.lazyBackground=!next.lazyBackground;
             saveDesktop(std::move(next));buildBookmarks();layout();
         }else{
-            int action=id==IDC_PREF_TASKS?ResourceView:id==IDC_PREF_SLEEP?SleepTabs:
+            int action=id==IDC_PREF_PERMISSIONS?SiteAccess:id==IDC_PREF_TASKS?ResourceView:id==IDC_PREF_SLEEP?SleepTabs:
                 id==IDC_PREF_EDIT?Customize:id==IDC_PREF_HISTORY?History:id==IDC_PREF_DOWNLOADS?Downloads:
                 id==IDC_PREF_EXTENSIONS?Extensions:id==IDC_PREF_UPDATE?UpdateNow:0;
             if(action)EndDialog(h,action);
