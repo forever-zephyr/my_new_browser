@@ -45,6 +45,23 @@ if ($Flavor -eq "cef"){
 }
 python ci/bundle.py $Flavor
 python -u tests/windows_update.py $Flavor
+} elseif ($Phase -eq "compact") {
+    python ci/bundle.py compact
+    python -u tests/windows_compact.py
+    python -u tests/windows_update.py compact
+    $name="mybrowser-windows-compact-x64"
+    $dest=Join-Path $env:RUNNER_TEMP "Compact Browser"
+    Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath $dest
+    $originalTemp=$env:RUNNER_TEMP
+    try {
+        $env:RUNNER_TEMP=$dest
+        python -u tests/windows.py $version "$dest/$name" compact
+        ./tests/cef_files.ps1 "$dest/$name"
+        Expand-Archive -LiteralPath "out/$name.zip" -DestinationPath "$dest/search"
+        python -u tests/windows_search.py "$dest/search/$name"
+    } finally {
+        $env:RUNNER_TEMP=$originalTemp
+    }
 } elseif ($Phase -eq "launch") {
 $name="mybrowser-windows-$Flavor-x64"
 $dest=Join-Path $env:RUNNER_TEMP "Portable Browser"

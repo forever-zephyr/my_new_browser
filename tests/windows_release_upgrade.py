@@ -117,5 +117,8 @@ def rehearse(parent,name):
             worker.wait(10)
 
 with tempfile.TemporaryDirectory() as d:
-    for mode in ("static","cef"):
+    modes=["static","cef"]
+    if any(a["name"]=="mybrowser-windows-compact-x64.zip" for a in previous["assets"]):
+        modes.append("compact")
+    for mode in modes:
         rehearse(Path(d),"mybrowser-windows-"+mode+"-x64")

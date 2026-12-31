@@ -550,3 +550,7 @@ src/win32/permissions.inl 从当前主框架读取实际来源与 CefRequestCont
 ### 同站网页复用实验
 
 Windows 完整版在 CefInitialize 之前读取 desktop.json。只有 reuseSiteProcesses 为 true，BrowserApp 才把 ProcessPerSiteForDSE 加入已有的 disable-features 列表。目标是允许 Chromium 150 把受主框架数和内存限制的同站复用策略用于更多网站。未使用全局单进程或无上限的同站合并。普通与临时浏览使用独立请求上下文。不同标签若共用一个渲染进程，长任务和进程退出也可能影响同组页面。版本升级后需重新核查上游行为和 [同机对照](docs/analysis/chrome-ux-review.md)。
+
+### Windows Compact 归档
+
+ci/windows.ps1 从同一次编译形成的 stage 创建 cef 和 compact 两份 ZIP。后者只删除额外语言包，内核 UI 保留 en-US、zh-CN、zh-TW，网页文字仍使用原有 ICU 数据。tests/windows_compact.py 比对 SHA-256，除语言包外只允许启动说明和构建清单不同。更新器按 BUILDINFO.json 的 target 选择同名 ZIP 或增量文件。首次 Compact 发行跳过没有来源包的差分生成。此裁剪针对分发和解压体积，不推断运行内存的变化。

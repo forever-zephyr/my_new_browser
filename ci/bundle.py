@@ -12,6 +12,7 @@ OUT = Path("out")
 DOCUMENTS = ["README.md", "THIRD_PARTY.md", "settings.example.json"]
 NAMES = {
     "cef": "mybrowser-windows-cef-x64",
+    "compact": "mybrowser-windows-compact-x64",
     "static": "mybrowser-windows-static-x64",
     "linux": "mybrowser-linux-x64",
     "android": "mybrowser-android-webview-universal",
@@ -40,10 +41,22 @@ mybrowser-glibc 是可选常规版，适用于带 libcurl 的 Ubuntu 24.04 兼�
 支持 arm64-v8a、armeabi-v7a、x86_64。
 {preview}请确保系统 WebView 可用并保持更新。APK 不内置独立 Chromium。
 打开菜单，点“浏览器内核”可查看当前 WebView 提供程序和版本。"""
-    shutil.copytree("stage", root, dirs_exist_ok=True)
+    if target == "compact":
+        keep = {"en-US.pak", "zh-CN.pak", "zh-TW.pak"}
+        def filter_locales(folder, filenames):
+            if Path(folder) != Path("stage/locales"):
+                return set()
+            if not keep.issubset(filenames):
+                raise ValueError("Missing compact CEF language resources")
+            return {name for name in filenames if name.endswith(".pak") and name not in keep}
+        shutil.copytree("stage", root, dirs_exist_ok=True, ignore=filter_locales)
+    else:
+        shutil.copytree("stage", root, dirs_exist_ok=True)
     mode = ("完整网页模式，内含 Chromium、V8、CEF 运行库和资源。请保留整个目录。"
-            if target == "cef" else "静态阅读版，适合阅读 HTML 文本和链接，不执行网页脚本。")
-    if target == "cef":
+            if target in ("cef","compact") else "静态阅读版，适合阅读 HTML 文本和链接，不执行网页脚本。")
+    if target == "compact":
+        mode += " Compact 仅保留英语、简体中文、繁体中文的内核界面资源。网页语言不受限。"
+    if target in ("cef","compact"):
         engine = json.loads((root/"ENGINE.json").read_text(encoding="utf-8"))
         if engine["origin"] != "source-build":
             raise ValueError("Expected the verified source SDK")

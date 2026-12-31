@@ -40,7 +40,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## Planned Features
 - in progress · v0.9 Windows 完整版试验同站有上限的进程复用，默认关闭，待 settings 窗口与同一程序的五轮开关对照。
-- planned · v1.0 内核裁剪、同机性能对照和稳定版发布。
+- in progress · v1.0 Windows Compact 保留三种界面语言，等待两份 ZIP 差异、实际启动、更新和同机性能复验。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
 

@@ -113,7 +113,9 @@ Files files(const json& info,const string& flavor,const string& tag){
     require(info.at("repository")==repository&&info.at("target")==flavor&&info.at("version")==tag);
     auto list=info.at("sha256").get<Files>();
     require(list.contains("mybrowser.exe")&&list.contains("mb-update.exe")&&list.size()<4096);
-    if(flavor=="cef")require(list.contains("libcef.dll")&&list.contains("mybrowser.dll")&&list.contains("ENGINE.json"));
+    if(flavor=="cef"||flavor=="compact")require(list.contains("libcef.dll")&&list.contains("mybrowser.dll")&&list.contains("ENGINE.json"));
+    if(flavor=="compact")require(list.contains("locales/en-US.pak")&&list.contains("locales/zh-CN.pak")&&
+                                  list.contains("locales/zh-TW.pak"));
     std::set<string> unique;
     for(auto& [key,digest]:list){
         require(!key.empty()&&key.size()<240&&key.front()!='/'&&key.back()!='/'&&key.find("//")==string::npos&&
@@ -202,7 +204,7 @@ int run(const fs::path& root,DWORD pid,bool automatic){
     if(automatic)require(read(config)=="enabled");
     auto info=json::parse(read(root/L"BUILDINFO.json"));
     string from=info.at("version"),flavor=info.at("target");
-    require((flavor=="cef"||flavor=="static")&&from=="v"+string(version()));
+    require((flavor=="cef"||flavor=="compact"||flavor=="static")&&from=="v"+string(version()));
     files(info,flavor,from);
     auto release=latest();
     string tag=release.at("tag_name");

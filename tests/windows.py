@@ -23,7 +23,7 @@ ui.GetDlgItem.argtypes=[wt.HWND,ctypes.c_int]
 ui.SendMessageW.argtypes=[wt.HWND,wt.UINT,wt.WPARAM,wt.LPARAM]
 ui.PostMessageW.argtypes=[wt.HWND,wt.UINT,wt.WPARAM,wt.LPARAM]
 folder=Path(sys.argv[2]).resolve()
-cef=sys.argv[3]=="cef"
+cef=sys.argv[3] in ("cef","compact")
 assert (folder/"mybrowser.dll").exists()==cef
 assert (folder/"libcef.dll").exists()==cef
 if cef:

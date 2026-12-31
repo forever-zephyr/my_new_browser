@@ -28,7 +28,7 @@ def check(target, prefix, files, open_file):
     assert set(manifest["sha256"]) == paths-{"BUILDINFO.json"}
     for name,checksum in manifest["sha256"].items():
         assert digest(open_file(prefix+"/"+name)).hex() == checksum, name
-    if target in ("static","cef"):
+    if target in ("static","cef","compact"):
         assert "mb-update.exe" in paths
     originals = {}
     if target == "linux":
@@ -38,7 +38,7 @@ def check(target, prefix, files, open_file):
     elif target == "android":
         apk, = OUT.glob("my_new_browser*.apk")
         originals = {apk.name: apk.name}
-    elif target == "cef":
+    elif target in ("cef","compact"):
         pin = json.loads(Path("ci/source-sdk.json").read_bytes())
         assert json.loads(open_file(prefix+"/ENGINE.json").read()) == {"origin":"source-build", **pin}
         assert {"examples/reading/manifest.json","examples/reading/reading.css"} <= paths
@@ -49,6 +49,9 @@ def check(target, prefix, files, open_file):
         assert example["content_scripts"] == [{"matches":["https://example.org/*"],"css":["reading.css"]}]
         assert {"ENGINE.json","mybrowser.exe","mybrowser.dll","libcef.dll","icudtl.dat","resources.pak",
                 "v8_context_snapshot.bin","locales/en-US.pak","locales/zh-CN.pak"} <= paths
+        if target == "compact":
+            assert {n for n in paths if n.startswith("locales/") and n.endswith(".pak")} == {
+                "locales/en-US.pak", "locales/zh-CN.pak", "locales/zh-TW.pak"}
     for entry, raw in originals.items():
         assert digest(open_file(prefix+"/"+entry)) == digest((OUT/raw).open("rb")), entry
     print(target, len(paths), "files, version and contents verified")

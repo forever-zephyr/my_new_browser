@@ -197,3 +197,9 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 11:12 UTC · 候选包启动与扩展
 
 [52952776098](https://github.com/forever-zephyr/my_new_browser/actions/runs/52952776098) 在 8c1cdee 的 CEF 任务 163946422340 通过全部启动和界面用例。[30 次样本](windows-52952776098.json) 来自 startup-results 18324837299，三组启动至脚本中位数为 4859、898.5、890.5 毫秒。与 v0.7.0 使用不同机器，不能据此断言有提速或卡住已经根治。权限页回到普通标签后的地址和请求通过。登录偏好重启后读回成功，普通 MV3 内容脚本未注入临时标签，弹窗与 service worker 的往返消息和 storage.local 写入读回均通过。未测试商店、真实网站密码、硬件设备权限或全部扩展 API。
+
+## 2026-12-31 11:17 UTC · Windows Compact 运行资源
+
+基线 9d893e1，保留 Windows 完整版的全部语言。新增独立 Compact ZIP，ci/bundle.py 仅筛除 locales 目录中三种指定语言以外的 .pak，保留字体与国际化数据、V8 快照、软件绘制、沙箱、MV3 和许可文件。两包使用同一个 stage 和相同的 ZIP 压缩级别。内核 DLL 未重新编译，无内存优化承诺。
+
+计划在 Windows 2022 执行 ./ci/windows.ps1 cef compact，以 tests/windows_compact.py 核对所有包内文件摘要和两版差异，检查解压前后字节数。两个隔离目录分别执行 tests/windows.py 与 tests/windows_search.py，另运行 tests/cef_files.ps1 和 tests/windows_update.py compact。首次发布没有同档旧包，之后只从同档升级。源码 SDK、Docker Hub 与原完整版更新路径不变。

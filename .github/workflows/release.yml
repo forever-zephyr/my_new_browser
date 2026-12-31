@@ -76,6 +76,10 @@ jobs:
       - name: Package and inspect DLL imports
         id: packaged
         run: ./ci/windows.ps1 ${{ matrix.flavor }} package
+      - name: Build and exercise the three-language Compact ZIP
+        if: matrix.flavor == 'cef'
+        timeout-minutes: 6
+        run: ./ci/windows.ps1 cef compact
       - name: Exercise thirty launches on a Windows CEF stress candidate
         if: matrix.flavor == 'cef' && endsWith(github.ref_name, '.stress')
         timeout-minutes: 30

@@ -44,6 +44,10 @@ def make(old,new,output):
         return patch
 
 if __name__=="__main__":
-    for flavor in ("static","cef"):
+    for flavor in ("static","cef","compact"):
         name=f"mybrowser-windows-{flavor}-x64.zip"
-        make(Path(sys.argv[1])/name,Path("out")/name,Path("out"))
+        previous=Path(sys.argv[1])/name
+        if flavor=="compact" and not previous.exists():
+            print("No previous Compact archive, publishing its full ZIP only")
+            continue
+        make(previous,Path("out")/name,Path("out"))
