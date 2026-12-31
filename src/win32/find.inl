@@ -75,7 +75,9 @@ LRESULT CALLBACK keys(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
     if(m==WM_IME_STARTCOMPOSITION)composing=h;
     if((m==WM_IME_ENDCOMPOSITION||m==WM_KILLFOCUS)&&composing==h)composing=nullptr;
     if(composing!=h&&m==WM_KEYDOWN){
-        if(w==VK_ESCAPE){dismiss(true);return 0;}
+        if(w==VK_ESCAPE&&GetKeyState(VK_SHIFT)>=0&&GetKeyState(VK_CONTROL)>=0&&GetKeyState(VK_MENU)>=0){
+            dismiss(true);return 0;
+        }
         if(w==VK_F3||(w==VK_RETURN&&GetDlgCtrlID(h)==IDC_FIND_INPUT)){
             searchFor(GetKeyState(VK_SHIFT)>=0,true);return 0;
         }

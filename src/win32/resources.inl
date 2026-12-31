@@ -1,6 +1,6 @@
 // Hold the CEF task observer only while the resource dialog is open.
 struct Resources {
-    HWND h{};
+    HWND h{},returnFocus{};
     std::vector<int> ids;
     std::vector<wstring> rows;
     ULONGLONG opened{};
@@ -71,6 +71,9 @@ struct Resources {
         EnableWindow(win,TRUE);
         DestroyWindow(dialog);
         SetForegroundWindow(win);
+        if(returnFocus&&IsChild(win,returnFocus)&&IsWindowVisible(returnFocus)&&IsWindowEnabled(returnFocus)){
+            SetFocus(returnFocus);return;
+        }
 #ifdef MB_CEF
         if(!quitting&&!pages.empty()&&current().web)current().web->GetHost()->SetFocus(true);
 #endif
@@ -149,6 +152,8 @@ struct Resources {
     }catch(const std::exception& e){MessageBoxW(hwnd,wide(e.what()).c_str(),L"标签页资源",MB_ICONWARNING);return TRUE;}
     void show(){
         if(h){SetForegroundWindow(h);return;}
+        auto focused=GetFocus();
+        returnFocus=focused==bar||focused==search||(inpage::strip&&IsChild(inpage::strip,focused))?focused:nullptr;
         // A modal Win32 message loop can starve Chromium's sampling work.
         if(!CreateDialogParamW(reinterpret_cast<HINSTANCE>(&__ImageBase),MAKEINTRESOURCEW(IDD_RESOURCES),
                                win,proc,(LPARAM)this))throw Error("Cannot open resources");

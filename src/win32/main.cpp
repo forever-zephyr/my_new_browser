@@ -204,7 +204,10 @@ public:
     CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override{return this;}
     bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent& event,CefEventHandle,bool*) override{
         if(event.type!=KEYEVENT_RAWKEYDOWN)return false;
-        if(event.windows_key_code==VK_ESCAPE&&inpage::owner==id){inpage::dismiss(true);return true;}
+        if(event.windows_key_code==VK_ESCAPE&&inpage::owner==id&&
+           !(event.modifiers&(EVENTFLAG_SHIFT_DOWN|EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN))){
+            inpage::dismiss(true);return true;
+        }
         int id=shortcut(event.windows_key_code,event.modifiers&EVENTFLAG_CONTROL_DOWN,
                         event.modifiers&EVENTFLAG_SHIFT_DOWN,event.modifiers&EVENTFLAG_ALT_DOWN);
         if(!id)return false;

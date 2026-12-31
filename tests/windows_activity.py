@@ -67,6 +67,28 @@ def check(restored):
             c.click(find,563)
             result("1 / 2")
             capture(main,"find")
+            # Use keyboard input on this disposable Actions desktop, with the
+            # find field focused. A plain Escape must still dismiss it later.
+            send(143)
+            field_handle=ui.GetDlgItem(find,561)
+            def focused():
+                buf=ctypes.create_string_buffer(128)
+                ctypes.c_ulong.from_buffer(buf).value=8+6*ctypes.sizeof(ctypes.c_void_p)+16
+                tid=ui.GetWindowThreadProcessId(main,None)
+                return ui.GetGUIThreadInfo(tid,buf) and ctypes.c_void_p.from_buffer(buf,8+ctypes.sizeof(ctypes.c_void_p)).value==field_handle
+            ui.SetForegroundWindow(ctypes.c_void_p(main))
+            c.wait(focused,"find field focus")
+            try:
+                ui.keybd_event(0x10,0,0,0)
+                ui.keybd_event(0x1b,0,0,0)
+            finally:
+                ui.keybd_event(0x1b,0,2,0)
+                ui.keybd_event(0x10,0,2,0)
+            manager=c.dialog("标签页资源")
+            assert ui.IsWindowVisible(find) and text(field_handle)=="needle"
+            c.dismiss(manager,2)
+            c.wait(focused,"restore find field focus")
+            print("Verified Shift+Escape while finding and restored focus",flush=True)
             field(find,561,"absent-word")
             result("无匹配")
             ui.SendMessageW(ui.GetDlgItem(find,561),0x100,27,1)

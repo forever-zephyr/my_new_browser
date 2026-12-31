@@ -127,3 +127,7 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 [52942483959](https://github.com/forever-zephyr/my_new_browser/actions/runs/52942483959) 在 5e99e9f 的 SDK 与 CEF 任务均通过。任务 163911996701 的 Windows ZIP 回归记录 7 次 MV3 启动，第三和第四个标签分别于 457937 和 461062 毫秒进入待加载状态，至 459015 和 462156 毫秒才创建前台实例。不同链接与重复链接各自新增一次请求和一次脚本回报，切换前后均只有一个可见网页窗口。取消退出后编辑器保留。一次通过未能确定先前偶发等待的根因。
 
 新一轮将保护站点例外加入相同的中键导航测试，资源列表使用原生制表位，读数和标签都未变化时跳过重建。正式包加入资源截图。测试脚本和下一轮性能方案见 [Chrome 评审](chrome-ux-review.md)。
+
+## 2026-12-31 10:00 UTC · 查找时打开资源窗口
+
+复查 af461c9 的 inpage::keys 与 Client::OnPreKeyEvent，二者先处理了 Esc，导致焦点在查找框或页面时 Shift+Esc 也可能退出查找。分开判断修饰键，关闭资源窗口后恢复原来的查找框、地址栏或首页搜索焦点。计划在 Windows 2022 隔离桌面上用 tests/windows_activity.py 发送 Shift+Esc，核对查找框保留、焦点复原及普通 Esc 仍可关闭。该补丁在 v0.7.0 标签之后。
