@@ -24,7 +24,16 @@ class Page(BaseHTTPRequestHandler):
         pass
     def do_GET(self):
         hits.append((self.path,time.monotonic()))
-        if self.path.startswith("/page/"):
+        if self.path=="/links":
+            body=("<!doctype html><style>body{margin:0}a{display:block;height:48px}</style>"+
+                  "".join(f'<a href="/article/{i}">Article {i}</a>' for i in range(1,10))+
+                  "<script>onload=()=>fetch('/links-ready')</script>").encode()
+        elif self.path.startswith("/article/"):
+            n=int(self.path.rsplit("/",1)[1])
+            body=("<!doctype html><title>Article</title><main>"+
+                  "<p>A short paragraph of local reading material.</p>"*400+
+                  f"</main><script>onload=()=>fetch('/loaded/{n}')</script>").encode()
+        elif self.path.startswith("/page/"):
             n=int(self.path.rsplit("/",1)[1])
             body=("<!doctype html><title>Input test</title><input autofocus><main>"+
                   "<p>A short paragraph of local reading material.</p>"*400+
@@ -131,6 +140,55 @@ def native(root,row):
     finally:
         if app.poll() is None:app.terminate();app.wait(10)
 
+def background(root,row):
+    """Same public binary, same links, new profile each time. Only the preference changes."""
+    with ZipFile(folder+".zip") as z:z.extractall(root)
+    path=root/folder
+    row["version"]=json.loads((path/"BUILDINFO.json").read_bytes())["version"]
+    lazy=row["mode"]=="deferred"
+    (path/"data").mkdir(exist_ok=True)
+    (path/"data/desktop.json").write_text(json.dumps(dict(schema=1,sites=[],folders={},
+        bookmarkBar=False,showSites=True,plain=False,lazyBackground=lazy)))
+    app=subprocess.Popen([path/"mybrowser.exe"],cwd=path)
+    try:
+        c=Controls(app,None)
+        h=c.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mynewbrowser"
+                         and ui.IsWindowVisible(ui.GetDlgItem(h,124))),None),"native home")
+        tabs=ui.GetDlgItem(h,104)
+        addr=ui.GetDlgItem(h,107)
+        value=ctypes.create_unicode_buffer(base+"/links")
+        assert ui.SendMessageW(addr,0xc,0,ctypes.addressof(value))
+        assert ui.PostMessageW(h,0x111,108,0)
+        wait(lambda:any(p=="/links-ready" for p,_ in hits),"link page")
+        sample(row,"before")
+        def documents():
+            return sorted(p for p,_ in hits if p.startswith("/article/"))
+        for i in range(1,10):
+            widgets=[w for w in visible(app.pid,h) if kind(w).startswith("chrome_widgetwin")]
+            assert len(widgets)==1,widgets
+            point=((i*48-24)<<16)|120
+            for msg,flags in [(0x200,0),(0x207,16),(0x208,0)]:
+                assert ui.PostMessageW(widgets[0],msg,flags,point)
+                time.sleep(.08)
+            wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==i+1,f"middle click {i}")
+            assert ui.SendMessageW(tabs,0x130b,0,0)==0 and text(addr)==base+"/links"
+            if not lazy:wait(lambda:any(p==f"/loaded/{i}" for p,_ in hits),f"background script {i}")
+        sample(row,"nine")
+        row["extra_MiB"]=round(row["nine_MiB"]-row["before_MiB"],2)
+        row["background_documents"]=len(documents())
+        assert documents()==([] if lazy else [f"/article/{i}" for i in range(1,10)]),hits
+        t=time.monotonic()
+        assert ui.PostMessageW(h,0x111,201,0)
+        wait(lambda:text(addr)==base+"/article/1","selected address")
+        if lazy:
+            at=wait(lambda:next((at for p,at in hits if p=="/loaded/1" and at>=t),None),"selected document")
+            row["first_activation_ms"]=round((at-t)*1000)
+            assert documents()==["/article/1"],hits
+        assert ui.PostMessageW(h,0x10,0,0)
+        assert app.wait(30)==0
+    finally:
+        if app.poll() is None:app.terminate();app.wait(10)
+
 def chrome(root,row):
     with socket.socket() as local:
         local.bind(("127.0.0.1",0))
@@ -170,12 +228,16 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     base=f"http://127.0.0.1:{server.server_port}"
     try:
+        cases=[("mybrowser",native),("chrome",chrome)]
+        if os.environ.get("WORKLOAD")=="background":
+            cases=[("immediate",background),("deferred",background)]
         for run in range(5):
-            for name,test in ([("mybrowser",native),("chrome",chrome)][::1 if run%2==0 else -1]):
+            for mode,test in cases[::1 if run%2==0 else -1]:
+                name="chrome" if test==chrome else "mybrowser"
                 # Abort rather than accidentally include any unrelated process.
                 assert counters(name)[0]==0
                 hits.clear()
-                row={"round":run+1,"exe":name}
+                row={"round":run+1,"exe":name,"mode":mode}
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
                     test(Path(root),row)
                 measurements.append(row)
@@ -184,8 +246,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
                 time.sleep(1)
     finally:
         server.shutdown()
-for name in ("mybrowser","chrome"):
-    rows=[r for r in measurements if r["exe"]==name]
-    for metric in sorted(set.intersection(*(set(r) for r in rows))-{"version","round","exe"}):
+for name,_ in cases:
+    rows=[r for r in measurements if r["mode"]==name]
+    for metric in sorted(set.intersection(*(set(r) for r in rows))-{"version","round","exe","mode"}):
         values=[r[metric] for r in rows]
         print("Summary",name,rows[0]["version"],metric,median(values),min(values),max(values),flush=True)

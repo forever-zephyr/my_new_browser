@@ -133,8 +133,24 @@ def exercise(folder,base):
         deferred(720,"/deferred","/deferred-ready",0)
         assert requests.count("/other")==1
         deferred(240,"/other","/editor-ready",1)
+        # A protected origin bypasses deferred loading, even for a fresh link.
+        def protect(enabled):
+            send(149)
+            manager=c.dialog("标签页资源")
+            c.click(manager,632)
+            expected="解除站点保护" if enabled else "保护此站点"
+            c.wait(lambda:text(ui.GetDlgItem(manager,632))==expected,"site protection")
+            c.dismiss(manager,2)
+            time.sleep(.8)
+        protect(True)
+        click_page(True,720)
+        c.wait(lambda:requests.count("/deferred-ready")==2,"protected background document")
+        assert ui.SendMessageW(tabs,0x130b,0,0)==0 and requests.count("/deferred")==2
+        send(302)
+        c.wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==2,"close protected background tab")
+        protect(False)
         lazy(False)
-        print("Verified no background request until tab selection",flush=True)
+        print("Verified deferred links, repeated navigation and protected origin bypass",flush=True)
         send(201)
         c.wait(lambda:text(address)==base+"/other","activate middle-clicked page")
         time.sleep(.8)  # allow the newly visible renderer to publish its hit-test surface

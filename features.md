@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- implemented · v0.7 Shift+Esc 按需资源窗口与来源保护，两档均验证休眠和重载。完整版可选后台链接首次选中才加载，已验证不同链接与重复链接。见 src/win32/resources.inl 和 tests/windows_navigation.py。
 - implemented · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。已加入本地快捷网站、书签栏和单层文件夹，两档 Windows 解压验证通过。
 - implemented · Android 系统 WebView 后台单页休眠、确认与唤醒通过 API 30 模拟器。可选后台优先级开关默认关闭，未测系统强制回收。
 - implemented · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。新增按需页内查找和下载进度合并，验证见 tests/windows_activity.py 和 tests/windows_downloads.py。
@@ -36,7 +37,6 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v0.7 Shift+Esc 资源视图与按来源保护，见 src/win32/resources.inl。两档均验证跳过和重新加载，完整版按需后台导航等待验证。
 - planned · v0.8 设置中心、临时隐私会话与站点权限。
 - planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。
 - planned · v1.0 内核裁剪、同机性能对照和稳定版发布。

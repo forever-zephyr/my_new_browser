@@ -1,5 +1,11 @@
 ## 本版变化
 
+**Shift+Esc 打开标签页资源窗口**。可查看各页状态、切换页面、保护站点，或确认后释放一个后台标签。完整版按需显示 Chromium 主任务的内存与 CPU，多个标签可能共用进程，读数不能相加。静态阅读版显示已提取的文本大小。
+
+**完整版可选“节省内存，后台链接选中后再加载”**。默认关闭。开启后，中键打开文章只保存链接，首次选中才开始请求。受保护的站点仍按原方式加载。已加载的后台页面不会自动关闭。修正了后台网页可能在前台显示或抢焦点的问题。连续重启扩展测试曾偶发等待，仍在跟踪。
+
+## 常用功能
+
 Windows 新标签页可以保存 6 个常用网站、隐藏快捷方式或使用纯色背景。地址栏从打开的标签、书签和允许记录的历史中给出本地建议，输入时不会请求候选网站。按 **Ctrl+Shift+A** 搜索标签，**Ctrl+Shift+B** 切换书签栏。文件夹和新标签页偏好只保存在本机的 data/desktop.json。
 
 两档 Windows 支持 **Ctrl+F** 页内查找、F3 跳转、拖动排序和标签右键菜单。固定的标签不会被批量关闭或休眠。地址栏保留每个标签的未提交内容，按 Esc 恢复当前网址。可以直接输入 localhost:端口。
@@ -14,7 +20,7 @@ Windows 完整版继续使用本项目在 GitHub Actions 从源码编译的 Chro
 
 原生 Win32 工具栏和本地新标签页保留，网页子窗口交由 CEF Chrome 运行模式管理。请解压到自己可写的 NTFS 目录。程序为 Chromium 沙箱设置指定运行文件的读取或执行权限，不向配置目录授予该权限。
 
-[同机内存、响应和休眠实测](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/chrome-ux-review.md) 使用 v0.5.0。下方 windows-suggestions.png 和 windows-find.png 展示本版 Windows 的实际窗口。
+[同机内存、响应和休眠实测](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/chrome-ux-review.md) 包括 v0.6.0 数据。下方 windows-resources.png、windows-suggestions.png 和 windows-find.png 展示本版 Windows 的实际窗口。
 
 ## 选择一个压缩包
 

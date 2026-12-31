@@ -168,6 +168,7 @@ def check(restored):
                     assert 0<size<32768
                     line=ctypes.create_unicode_buffer(size+1)
                     ui.SendMessageW(listing,0x189,1,ctypes.addressof(line))
+                    assert len(line.value.split("\t"))==3,ascii(line.value)
                     if " MiB " not in line.value:return False
                     return int(line.value.split(" MiB ")[0].split()[-1])
                 size=c.wait(measured,"positive CEF main task memory")

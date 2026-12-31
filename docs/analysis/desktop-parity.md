@@ -121,3 +121,9 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 [52940764641](https://github.com/forever-zephyr/my_new_browser/actions/runs/52940764641) 在 a435aa3 上两次中键都只见一个 262750 前台窗口。第三个标签创建后没有额外请求，切换时也未收到第二个 /other 或脚本回报。任务 163906257830 同时在扩展第六次启动卡住，CefInitialize 后主线程在等 SRW 锁，不能仅凭调用栈判定锁的来源。
 
 保留重复链接，另加不同目标的用例，分别等待选中、地址、请求、脚本和唯一可见窗口。扩展七次启动改用 MB_STARTUP_TRACE 记录宿主阶段和标签编号，保留日常 Chromium 日志级别。MB_CEF_TEST_LOG 仍可单独开启详细诊断。结果待 Windows Actions 验证。
+
+## 2026-12-31 09:55 UTC · 两种目标导航通过
+
+[52942483959](https://github.com/forever-zephyr/my_new_browser/actions/runs/52942483959) 在 5e99e9f 的 SDK 与 CEF 任务均通过。任务 163911996701 的 Windows ZIP 回归记录 7 次 MV3 启动，第三和第四个标签分别于 457937 和 461062 毫秒进入待加载状态，至 459015 和 462156 毫秒才创建前台实例。不同链接与重复链接各自新增一次请求和一次脚本回报，切换前后均只有一个可见网页窗口。取消退出后编辑器保留。一次通过未能确定先前偶发等待的根因。
+
+新一轮将保护站点例外加入相同的中键导航测试，资源列表使用原生制表位，读数和标签都未变化时跳过重建。正式包加入资源截图。测试脚本和下一轮性能方案见 [Chrome 评审](chrome-ux-review.md)。

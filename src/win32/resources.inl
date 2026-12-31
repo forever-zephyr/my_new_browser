@@ -2,6 +2,7 @@
 struct Resources {
     HWND h{};
     std::vector<int> ids;
+    std::vector<wstring> rows;
     ULONGLONG opened{};
 #ifdef MB_CEF
     CefRefPtr<CefTaskManager> manager;
@@ -12,15 +13,15 @@ struct Resources {
     }
     wstring measurement(Tab& p){
 #ifdef MB_CEF
-        if(!manager||!p.web)return L"";
+        if(!manager||!p.web)return L"—";
         auto key=manager->GetTaskIdForBrowserId(p.web->GetIdentifier());
         CefTaskInfo info;
         if(key<0||!manager->GetTaskInfo(key,info)||info.memory<=0)
-            return GetTickCount64()-opened<5000?L"采样中    ":L"暂无数据    ";
+            return GetTickCount64()-opened<5000?L"采样中":L"暂无数据";
         return std::to_wstring(info.memory/1048576)+L" MiB    CPU "+
-               std::to_wstring(int(std::round(info.cpu_usage)))+L"%    ";
+               std::to_wstring(int(std::round(info.cpu_usage)))+L"%";
 #else
-        return std::to_wstring((p.page.text.size()+1023)/1024)+L" KiB 文本    ";
+        return std::to_wstring((p.page.text.size()+1023)/1024)+L" KiB 文本";
 #endif
     }
     void describe(){
@@ -43,17 +44,23 @@ struct Resources {
         auto list=GetDlgItem(h,IDC_TASKS);
         int index=selected,top=int(SendMessageW(list,LB_GETTOPINDEX,0,0));
         if(auto p=chosen())index=int(p-pages.data());
-        SendMessageW(list,WM_SETREDRAW,FALSE,0);
-        SendMessageW(list,LB_RESETCONTENT,0,0);ids.clear();
+        std::vector<int> nextIds;
+        std::vector<wstring> nextRows;
         for(auto& tab:pages){
-            ids.push_back(tab.id);
+            nextIds.push_back(tab.id);
             wstring state=&tab==&current()?L"当前":tab.deferred?L"待加载":tab.sleeping?L"已休眠":tab.url.empty()?L"本地":L"后台";
             if(tab.pinned)state+=L" · 固定";
             if(desktop.protectedSites.contains(siteOf(tab.url)))state+=L" · 保护";
             if(tab.loading)state+=L" · 加载中";
-            auto line=state+L"    "+measurement(tab)+wide(tab.url.empty()?"新标签页":tab.title.empty()?tab.url:tab.title);
-            SendMessageW(list,LB_ADDSTRING,0,(LPARAM)line.c_str());
+            auto title=wide(tab.url.empty()?"新标签页":tab.title.empty()?tab.url:tab.title);
+            for(auto& ch:title)if(ch<' ')ch=L' ';
+            nextRows.push_back(state+L"\t"+measurement(tab)+L"\t"+title);
         }
+        if(nextIds==ids&&nextRows==rows){describe();return;}
+        SendMessageW(list,WM_SETREDRAW,FALSE,0);
+        SendMessageW(list,LB_RESETCONTENT,0,0);
+        rows.swap(nextRows);ids.swap(nextIds);
+        for(const auto& line:rows)SendMessageW(list,LB_ADDSTRING,0,(LPARAM)line.c_str());
         SendMessageW(list,LB_SETCURSEL,index,0);SendMessageW(list,LB_SETTOPINDEX,top,0);
         SendMessageW(list,WM_SETREDRAW,TRUE,0);InvalidateRect(list,nullptr,TRUE);
         describe();
@@ -86,6 +93,8 @@ struct Resources {
             auto self=reinterpret_cast<Resources*>(l);
             self->h=hwnd;SetWindowLongPtrW(hwnd,DWLP_USER,l);
             self->opened=GetTickCount64();
+            int stops[]={112,222};
+            SendDlgItemMessageW(hwnd,IDC_TASKS,LB_SETTABSTOPS,2,(LPARAM)stops);
             for(int id:{IDC_TASKS,IDC_DISCARD,IDC_PROTECT,IDC_LAZY_BACKGROUND,IDOK,IDCANCEL})
                 SetWindowSubclass(GetDlgItem(hwnd,id),keys,1,0);
 #ifdef MB_CEF
@@ -103,7 +112,7 @@ struct Resources {
 #ifdef MB_CEF
             self->manager=nullptr;
 #endif
-            self->ids.clear();self->h=nullptr;return FALSE;
+            self->ids.clear();self->rows.clear();self->h=nullptr;return FALSE;
         }
         if(m==WM_TIMER&&w==1){self->refresh();return TRUE;}
         if(m==WM_CLOSE||(m==WM_COMMAND&&LOWORD(w)==IDCANCEL)){self->close();return TRUE;}
