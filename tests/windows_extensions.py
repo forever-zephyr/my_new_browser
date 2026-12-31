@@ -2,6 +2,7 @@
 import json
 import os
 import hashlib
+import faulthandler
 import struct
 import zlib
 import subprocess
@@ -63,6 +64,7 @@ class Page(BaseHTTPRequestHandler):
 
 def check(expected,action=None):
     print(time.strftime("%Y-%m-%d %H:%M:%S"),"MV3 expected",expected,"next action",action,flush=True)
+    faulthandler.dump_traceback_later(45,repeat=True)
     ready.clear()
     finished.clear()
     app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_CEF_TEST_LOG="1"))
@@ -88,7 +90,9 @@ def check(expected,action=None):
             print("Extension popup runtime ID matches Chromium path ID",flush=True)
             return h
         if expected:
+            print("Checking action pixels",flush=True)
             capture(window,"extension-action")
+            print("Opening action popup",flush=True)
             h=popup()
             ui.PostMessageW(h,0x10,0,0)
             controls.wait(lambda:not ui.IsWindow(h),"popup close")
@@ -116,6 +120,7 @@ def check(expected,action=None):
                 print(ascii(line),flush=True)
         raise
     finally:
+        faulthandler.cancel_dump_traceback_later()
         if app.poll() is None:
             app.terminate()
             app.wait(10)

@@ -63,3 +63,7 @@ v0.6.0-desktop.2 的静态截图 18316820067 显示自定义站点和单层书�
 运行 gh workflow run windows-compare.yml -f release=v0.5.0，输入为校验过的公开完整 ZIP、windows-2022 预安装 Chrome 与 ChromeDriver，使用 tests/windows_compare.py。5 轮交替先后顺序，隔离新配置，统一回环网页、400 个段落和脚本输入框。通过 Get-Process 比较同名进程的 PrivateMemorySize64、进程数及采样区间累计 CPU 时间差。每轮启动前要求不存在同名进程。输出 comparison.json、Sample 与 Summary 行（中位数、最小值、最大值）。
 
 明确边界：Chrome 使用 WebDriver 的空标签，My Browser 使用原生新标签。首个文档毫秒数从发出导航到脚本成功设置输入框并回报服务器，不含应用启动，不能替代真人首次按键延迟。ChromeDriver 不计入 Chrome 进程。CPU 仅汇总采样前后进程数一致且差值非负的样本，进程更替仍可能影响结果。请求计数只覆盖本地测试站点。手动休眠与唤醒仅针对 My Browser，不推断 Chrome 的节能模式。本次结果不应推广到视频、大型站点或其他硬件。
+
+## 2026-12-31 08:42 UTC · v0.6.0-desktop.2 失败记录
+
+[52931957770](https://github.com/forever-zephyr/my_new_browser/actions/runs/52931957770) Linux、静态版、打包和 SDK 成功。完整版的窗口步骤六分钟超时。最后一条请求为第一次 /extension-ready，不能确定是窗口截图、界面操作还是应用本身停止响应。为跨进程读取标题、截图分别增加五秒和三十秒超时，并在扩展测试启用定时调用栈诊断。保留所有断言与总超时。

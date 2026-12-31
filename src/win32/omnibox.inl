@@ -8,6 +8,21 @@ bool contains(const wstring& text,const wstring& query){
     return query.empty()||FindStringOrdinal(FIND_FROMSTART,text.data(),int(text.size()),
                                              query.data(),int(query.size()),TRUE)>=0;
 }
+void draw(const DRAWITEMSTRUCT& d){
+    auto r=d.rcItem;
+    bool active=(d.itemState&ODS_SELECTED)!=0;
+    box(d.hDC,r,white);
+    if(d.itemID>=rows.size())return;
+    auto& row=rows[d.itemID];
+    if(active){
+        box(d.hDC,r,dark?RGB(39,67,103):RGB(223,236,255));
+        box(d.hDC,{r.left,r.top+px(5),r.left+px(3),r.bottom-px(5)},accent);
+    }
+    auto split=row.line.find(L"    ");
+    int divider=r.left+px(124);
+    label(d.hDC,{r.left+px(14),r.top,divider-px(6),r.bottom},row.line.substr(0,split),smallFont,accent,DT_LEFT);
+    label(d.hDC,{divider,r.top,r.right-px(12),r.bottom},row.line.substr(split+4),font,ink,DT_LEFT);
+}
 void hide(){
     if(list)ShowWindow(list,SW_HIDE);
     rows.clear();
@@ -48,19 +63,19 @@ void update(){
     if(activity.record)for(auto& url:activity.history){if(rows.size()==6)break;add(0,url,L"历史记录    ",{});}
     if(rows.empty())return;
     if(!list){
-        list=CreateWindowExW(0,L"LISTBOX",L"本地建议",WS_CHILD|WS_CLIPSIBLINGS|WS_BORDER|LBS_NOINTEGRALHEIGHT,
+        list=CreateWindowExW(0,L"LISTBOX",L"本地建议",WS_CHILD|WS_CLIPSIBLINGS|WS_BORDER|LBS_NOINTEGRALHEIGHT|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS,
             0,0,0,0,win,(HMENU)(INT_PTR)ListId,GetModuleHandleW(nullptr),nullptr);
         if(!list){rows.clear();return;}
         SetWindowSubclass(list,mouse,1,0);
         SendMessageW(list,WM_SETFONT,(WPARAM)font,FALSE);
-        SendMessageW(list,LB_SETITEMHEIGHT,0,px(30));
+        SendMessageW(list,LB_SETITEMHEIGHT,0,px(38));
     }
     SendMessageW(list,LB_RESETCONTENT,0,0);
     for(auto& row:rows)SendMessageW(list,LB_ADDSTRING,0,(LPARAM)row.line.c_str());
     SendMessageW(list,LB_SETCURSEL,-1,0);
     RECT r{};GetWindowRect(bar,&r);
-    SetWindowPos(list,HWND_TOP,px(160),px(90),r.right-r.left+px(68),
-        int(rows.size())*px(30)+2,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    SetWindowPos(list,HWND_TOP,px(160),px(90),r.right-r.left+px(70),
+        int(rows.size())*px(38)+2,SWP_NOACTIVATE|SWP_SHOWWINDOW);
 }
 bool key(int k){
     if(rows.empty()||!list)return false;

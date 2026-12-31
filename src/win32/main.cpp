@@ -806,7 +806,13 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case SubmitEdit:
         if(!pages.empty() && current().id==int(w) && ((HWND)l==bar||(HWND)l==search))submitInput((HWND)l);
         return 0;
-    case WM_DRAWITEM:paintButton(*(DRAWITEMSTRUCT*)l);return TRUE;
+    case WM_MEASUREITEM:
+        if(w==suggestions::ListId){reinterpret_cast<MEASUREITEMSTRUCT*>(l)->itemHeight=px(38);return TRUE;}
+        break;
+    case WM_DRAWITEM:
+        if(w==suggestions::ListId)suggestions::draw(*reinterpret_cast<DRAWITEMSTRUCT*>(l));
+        else paintButton(*reinterpret_cast<DRAWITEMSTRUCT*>(l));
+        return TRUE;
     case WM_CTLCOLORLISTBOX:
         if((HWND)l==suggestions::list){
             SetBkColor((HDC)w,white);SetTextColor((HDC)w,ink);SetDCBrushColor((HDC)w,white);

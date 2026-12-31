@@ -25,7 +25,7 @@ void layoutBookmarks(int width){
         auto b=GetDlgItem(win,id);
         if(!desktop.bookmarkBar||n>count){if(b)ShowWindow(b,SW_HIDE);continue;}
         if(!b){
-            b=widget(win,L"BUTTON",id,L"",BS_OWNERDRAW|WS_TABSTOP,0,0,0,0);
+            b=widget(win,L"BUTTON",id,L"",BS_OWNERDRAW|WS_TABSTOP|WS_CLIPSIBLINGS,0,0,0,0);
             SetWindowSubclass(b,controlProc,1,0);
         }
         if(n==count){

@@ -23,7 +23,11 @@ def kind(hwnd):
 
 def text(hwnd):
     buf=ctypes.create_unicode_buffer(8192)
-    ui.SendMessageW(hwnd,0xd,len(buf),ctypes.addressof(buf))
+    copied=ctypes.c_size_t()
+    if not ui.SendMessageTimeoutW(wt.HWND(hwnd),0xd,wt.WPARAM(len(buf)),wt.LPARAM(ctypes.addressof(buf)),
+                                  0x2,5000,ctypes.byref(copied)):
+        if not ui.IsWindow(hwnd):return ""
+        raise AssertionError(("WM_GETTEXT timeout",kind(hwnd)))
     return buf.value
 
 
@@ -44,7 +48,7 @@ def visible(pid,parent=None):
 
 
 def capture(h,name):
-    subprocess.run(["powershell.exe","-NoProfile","-File","tests/window_capture.ps1",str(h),name],check=True)
+    subprocess.run(["powershell.exe","-NoProfile","-File","tests/window_capture.ps1",str(h),name],check=True,timeout=30)
 
 
 class Controls:
