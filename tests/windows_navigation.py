@@ -37,7 +37,10 @@ class Page(BaseHTTPRequestHandler):
             <script>onload=()=>fetch('/ready')</script>"""
         elif self.path=="/other":
             data=b"""<title>Editor</title><input style="position:fixed;inset:0;width:100%;height:100%">
-            <script>onclick=()=>{onbeforeunload=e=>{e.preventDefault();e.returnValue='';};fetch('/edited')}
+            <script>window.addEventListener('mousedown',()=>{
+              if(!navigator.userActivation.hasBeenActive)return;
+              window.onbeforeunload=e=>{e.preventDefault();e.returnValue='';};fetch('/edited')
+            })
             onload=()=>fetch('/editor-ready')</script>"""
         self.send_response(200)
         self.send_header("Content-Type","image/png" if data==icon else "text/html")
@@ -62,9 +65,10 @@ def exercise(folder,base):
             widgets=[(kind(h),h) for h in visible(app.pid,main) if kind(h).startswith("chrome_")]
             print("Visible page windows",widgets,flush=True)
             target=next(h for name,h in widgets if name.startswith("chrome_widgetwin"))
-            point=(140<<16)|240
+            point=(140<<16)|240 if middle else (190<<16)|300
             for message,flags in [(0x200,0),(0x207,16),(0x208,0)] if middle else [(0x200,0),(0x201,1),(0x202,0)]:
                 assert ui.PostMessageW(target,message,flags,point)
+                time.sleep(.08)
         write(base+"/start")
         send(108)
         c.wait(lambda:"/hold" in requests,"server ready for navigation")
@@ -85,6 +89,7 @@ def exercise(folder,base):
         assert text(address)==base+"/landing"
         send(201)
         c.wait(lambda:text(address)==base+"/other","activate middle-clicked page")
+        time.sleep(.8)  # allow the newly visible renderer to publish its hit-test surface
         click_page()
         c.wait(lambda:"/edited" in requests,"user activation")
         def close(confirm):

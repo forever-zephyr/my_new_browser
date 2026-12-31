@@ -19,3 +19,11 @@
 ## 2026-12-31 08:09 UTC · 导航回归设计
 
 新增 tests/windows_navigation.py，由 ci/windows.ps1 launch 在完整 Windows ZIP 上运行。回环 HTTP 页面通过门控请求触发跳转，断言草稿、选区和 Esc。tests/window_capture.ps1 检查标签栏内预设的 PNG 色块。再向 Chromium 的窗口发送中键打开及左键激活，要求第二个页面收到请求、选中项不变。编辑页注册 beforeunload，第一次拒绝，验证第一个页签可以重载且第二页未重载，第二次同意后检查进程退出。尚待 CI 核对桌面环境是否接收鼠标消息。
+
+## 2026-12-31 08:13 UTC · 查找与下载
+
+[52928321752](https://github.com/forever-zephyr/my_new_browser/actions/runs/52928321752) 的静态阅读版通过，完整版本在首次查找收到 0 / 2，预期 1 / 2。比对固定代码 [CEF 实现](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/browser/browser_host_base.cc) 和 [Chromium FindTabHelper](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/find_in_page/find_tab_helper.cc)，末参传入 find_match，搜索词改变会自动开启新会话。修改首次请求为选择匹配项，保留原测试。静态版 find.png 显示状态提示与下拉控件重叠，调整其位置及查找条配色。
+
+提前处理下载的高频刷新，普通进度只在对话框可见时合并，完成、暂停、失败立即更新。按下载 ID 保留选中行，工具栏显示最新活动任务进度，开始下载不弹管理窗口。tests/windows_downloads.py 将主动打开管理器，验证系统另存为对话框、字节一致、暂停、继续、取消和清除。
+
+[52928718433](https://github.com/forever-zephyr/my_new_browser/actions/runs/52928718433) 在修正查找之前发起，复现 0 / 2。真实重定向后的草稿、选区、Esc、同源 PNG 图标像素、中键在后台打开均通过。切换至原后台页后立即点击未收到 /edited。下轮等待可见页完成合成，用 mousedown 和 navigator.userActivation.hasBeenActive 同时要求真实用户激活。增加两个并发下载的选中行、暂停和取消对象断言。

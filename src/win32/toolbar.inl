@@ -7,6 +7,7 @@ int px(int v){return MulDiv(v,dpi,96);}
 HFONT brand{},smallFont{},searchFont{};
 HWND composing{};
 bool marked=false;
+int downloadLevel=-1;
 #include "art.inl"
 void theme(bool night){
     dark=night;
@@ -177,6 +178,10 @@ void paintButton(const DRAWITEMSTRUCT& d){
         r.left=px(41);label(dc,r,value(d.hwndItem),smallFont,ink,DT_LEFT);
     }else art::icon(dc,id==Reload&&!pages.empty()&&current().loading?StopPage:id,d.rcItem.right/2,cy,px(id==SearchSubmit?23:19),
                      (d.itemState&ODS_DISABLED)?muted:id==SearchSubmit?white:id==Star&&marked?accent:ink);
+    if(id==Downloads&&downloadLevel>=0){
+        box(dc,{px(6),cy+px(12),px(30),cy+px(15)},strip);
+        box(dc,{px(6),cy+px(12),px(6)+std::max(px(3),MulDiv(px(24),downloadLevel,100)),cy+px(15)},accent);
+    }
 }
 int shortcut(int key,bool ctrl,bool shift,bool alt){
     if(key==VK_F3&&!alt&&!ctrl)return shift?FindPreviousPage:FindNextPage;

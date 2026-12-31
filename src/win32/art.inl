@@ -85,6 +85,7 @@ void icon(HDC dc,int id,int x,int y,int size,COLORREF color){
                       {7.5f,14.5f},{2,9.5f},{9,9}};
         g.path(pts,10);break;}
     case Add:line({{4,12},{20,12}});line({{12,4},{12,20}});break;
+    case IDC_FIND_PREV:line({{5,15},{12,8},{19,15}});break;
     case TabList:line({{5,9},{12,16},{19,9}});break;
     case Menu:
         SelectObject(g.dc,GetStockObject(NULL_PEN));

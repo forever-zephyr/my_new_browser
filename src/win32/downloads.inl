@@ -6,11 +6,30 @@ class DownloadManager final : public CefDownloadHandler {
         wstring name,path,progress;
         CefRefPtr<CefDownloadItemCallback> control;
         bool active=true,paused=false,complete=false,announced=false;
+        int percent=-1;
+        bool dirty=false;
     };
     std::vector<Transfer> jobs;
     HWND dialog{};
+    bool scheduled=false;
     int selection(){
         return dialog?int(SendDlgItemMessageW(dialog,IDC_DL_LIST,LB_GETCURSEL,0,0)):-1;
+    }
+    int selectedJob(){
+        int i=selection();
+        return i>=0&&i<int(jobs.size())?int(jobs[i].id):-1;
+    }
+    int indexOf(int job){
+        for(int n=0;n<int(jobs.size());++n)if(int(jobs[n].id)==job)return n;
+        return 0;
+    }
+    void badge(){
+        int level=-1;
+        for(auto& t:jobs)if(t.active){level=std::max(0,t.percent);break;}
+        if(level!=downloadLevel){
+            downloadLevel=level;
+            if(auto b=GetDlgItem(win,Downloads))InvalidateRect(b,nullptr,FALSE);
+        }
     }
     void details(){
         int i=selection();
@@ -23,15 +42,21 @@ class DownloadManager final : public CefDownloadHandler {
         SetDlgItemTextW(dialog,IDC_DL_PAUSE,job&&job->paused?L"继续":L"暂停");
         SetDlgItemTextW(dialog,IDC_DL_INFO,job?(job->progress+L"\r\n"+job->path).c_str():L"暂无下载记录。清除记录会保留磁盘上的文件。");
     }
-    void refresh(int index){
+    void refresh(int index,bool rebuild=true){
+        badge();
         if(!dialog)return;
+        if(scheduled){KillTimer(dialog,1);scheduled=false;}
         HWND list=GetDlgItem(dialog,IDC_DL_LIST);
         int top=int(SendMessageW(list,LB_GETTOPINDEX,0,0));
         SendMessageW(list,WM_SETREDRAW,FALSE,0);
-        SendMessageW(list,LB_RESETCONTENT,0,0);
-        for(const auto& t:jobs){
+        if(rebuild)SendMessageW(list,LB_RESETCONTENT,0,0);
+        for(int n=0;n<int(jobs.size());++n){
+            auto& t=jobs[n];
+            if(!rebuild&&!t.dirty)continue;
             auto line=t.progress+L"    "+t.name;
-            SendMessageW(list,LB_ADDSTRING,0,(LPARAM)line.c_str());
+            if(!rebuild)SendMessageW(list,LB_DELETESTRING,n,0);
+            SendMessageW(list,LB_INSERTSTRING,n,(LPARAM)line.c_str());
+            t.dirty=false;
         }
         if(!jobs.empty()){
             SendMessageW(list,LB_SETTOPINDEX,top,0);
@@ -46,8 +71,9 @@ class DownloadManager final : public CefDownloadHandler {
         if(id==IDC_DL_LIST){details();return;}
         int i=selection();
         if(id==IDC_DL_CLEAR){
+            int job=selectedJob();
             std::erase_if(jobs,[](const auto& t){return !t.active;});
-            refresh(i);return;
+            refresh(indexOf(job));return;
         }
         if(i<0||i>=int(jobs.size()))return;
         const auto& t=jobs[i];
@@ -72,7 +98,8 @@ class DownloadManager final : public CefDownloadHandler {
         auto self=reinterpret_cast<DownloadManager*>(GetWindowLongPtrW(h,DWLP_USER));
         if(!self)return FALSE;
         if(m==WM_CLOSE){DestroyWindow(h);return TRUE;}
-        if(m==WM_NCDESTROY)self->dialog=nullptr;
+        if(m==WM_NCDESTROY){self->dialog=nullptr;self->scheduled=false;}
+        if(m==WM_TIMER&&w==1){self->refresh(self->selection(),false);return TRUE;}
         if(m==WM_COMMAND){self->command(LOWORD(w));return TRUE;}
         return FALSE;
     }
@@ -100,9 +127,10 @@ public:
     bool OnBeforeDownload(CefRefPtr<CefBrowser> b,CefRefPtr<CefDownloadItem> item,const CefString& suggested,
                           CefRefPtr<CefBeforeDownloadCallback> callback) override{
         if(quitting||!item->IsValid())return true;
+        int previous=selectedJob();
         if(jobs.size()>=100)std::erase_if(jobs,[](const auto& t){return !t.active;});
         jobs.insert(jobs.begin(),Transfer{item->GetId(),b->GetIdentifier(),suggested.ToWString(),{},L"选择保存位置"});
-        refresh(0);
+        refresh(indexOf(previous));
         // Chromium supplies a sanitized filename and handles Save As cancellation.
         callback->Continue(CefString(),true);
         return true;
@@ -112,6 +140,7 @@ public:
         if(!item->IsValid())return;
         auto t=lookup(item->GetId());
         if(!t)return; // May be notified before OnBeforeDownload or after clearing.
+        bool immediate=t->paused!=item->IsPaused()||!item->IsInProgress()||!t->announced;
         t->active=item->IsInProgress();
         t->paused=item->IsPaused();
         t->complete=item->IsComplete();
@@ -121,14 +150,21 @@ public:
         t->progress=t->complete?L"已完成":item->IsCanceled()?L"已取消":item->IsInterrupted()?L"已中断":
                     t->paused?L"已暂停":t->path.empty()?L"等待保存":L"下载中";
         int pct=item->GetPercentComplete();
+        t->percent=pct;
         if(pct>=0)t->progress+=L"  "+std::to_wstring(pct)+L"%";
         t->progress+=L"  "+std::to_wstring(item->GetReceivedBytes())+L" B";
         if(t->active&&!t->paused)t->progress+=L"  "+std::to_wstring(item->GetCurrentSpeed()/1024)+L" KiB/s";
         if(!quitting&&!t->announced&&(!t->path.empty()||t->complete)){
             t->announced=true;
-            PostMessageW(win,WM_COMMAND,Downloads,0);
+            note(t->complete?"下载完成":"下载已开始，可按 Ctrl+J 查看进度");
         }
-        refresh(selection());
+        t->dirty=true;
+        if(!dialog){badge();return;}
+        if(immediate)refresh(selection(),false);
+        else if(!scheduled){
+            scheduled=SetTimer(dialog,1,250,nullptr)!=0;
+            if(!scheduled)refresh(selection(),false);
+        }
     }
     IMPLEMENT_REFCOUNTING(DownloadManager);
 };

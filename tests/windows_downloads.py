@@ -12,7 +12,7 @@ from windows_extension_ui import Controls, visible, kind, text, capture
 
 payload=bytes(range(256))*8192
 started=Event()
-gates={url:Event() for url in ("/save","/cancel","/decline")}
+gates={url:Event() for url in ("/save","/cancel","/decline","/parallel")}
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -72,6 +72,9 @@ def exercise(folder,base):
         target=folder/"下载 sample.txt"
         canceled=folder/"not-saved.txt"
         start("/save",target)
+        time.sleep(.5)
+        assert not any(text(h)=="下载管理" for h in visible(app.pid))
+        c.click(main,133)
         h=c.dialog("下载管理")
         status("下载中")
         c.click(h,523)
@@ -80,6 +83,27 @@ def exercise(folder,base):
         capture(h,"downloads")
         c.click(h,523)
         status("下载中")
+        # A newly inserted row must not redirect the user's pause/cancel action.
+        parallel=folder/"second-active.txt"
+        start("/parallel",parallel)
+        c.wait(lambda:count()==2,"second active row")
+        c.wait(lambda:ui.SendMessageW(ui.GetDlgItem(h,521),0x188,0,0)==1,"retain selection by download id")
+        assert str(target) in text(ui.GetDlgItem(h,522))
+        c.click(h,523)
+        status("已暂停")
+        assert str(target) in text(ui.GetDlgItem(h,522))
+        c.click(h,523)
+        status("下载中")
+        ui.SendMessageW(ui.GetDlgItem(h,521),0x186,0,0)
+        ui.SendMessageW(h,0x111,(1<<16)|521,ui.GetDlgItem(h,521))
+        c.wait(lambda:str(parallel) in text(ui.GetDlgItem(h,522)),"second file selected")
+        c.click(h,524)
+        status("已取消")
+        gates["/parallel"].set()
+        c.click(h,526)
+        c.wait(lambda:count()==1 and str(target) in text(ui.GetDlgItem(h,522)),"remaining download")
+        assert not parallel.exists()
+        print("Verified stable selection and cancel across concurrent downloads",flush=True)
         gates["/save"].set()
         status("已完成")
         result=text(ui.GetDlgItem(h,522))
@@ -91,6 +115,7 @@ def exercise(folder,base):
         assert ui.IsWindowEnabled(ui.GetDlgItem(h,525))
         c.dismiss(h,1)
         start("/cancel",canceled)
+        c.click(main,133)
         h=c.dialog("下载管理")
         status("下载中")
         c.click(h,526)

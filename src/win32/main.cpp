@@ -94,7 +94,8 @@ void note(const string& s){
     auto old=SelectObject(dc,smallFont);
     SIZE size{};GetTextExtentPoint32W(dc,line.c_str(),int(line.size()),&size);
     SelectObject(dc,old);ReleaseDC(status,dc);
-    SetWindowPos(status,HWND_TOP,0,r.bottom-px(24),std::min(int(r.right),int(size.cx)+px(22)),px(24),
+    int bottom=r.bottom-(links&&IsWindowVisible(links)?px(46):0);
+    SetWindowPos(status,HWND_TOP,0,bottom-px(24),std::min(int(r.right),int(size.cx)+px(22)),px(24),
                  SWP_NOACTIVATE|SWP_SHOWWINDOW);
     SetTimer(win,StatusTimer,3500,nullptr);
 }
@@ -154,8 +155,11 @@ public:
         if(final||ordinal>0)inpage::result(id,ordinal,count);
     }
     void OnStatusMessage(CefRefPtr<CefBrowser>,const CefString& message) override{
-        if(!quitting&&!pages.empty()&&findTab(id)==&current()&&is_url(message.ToString()))
-            note(message.ToString());
+        if(!quitting&&!pages.empty()&&findTab(id)==&current()){
+            auto url=message.ToString();
+            if(is_url(url))note(url);
+            else if(url.empty()&&is_url(utf8(value(status))))note("");
+        }
     }
     CefRefPtr<CefDownloadHandler> GetDownloadHandler() override{return downloads;}
     CefRefPtr<CefDisplayHandler> GetDisplayHandler() override{return this;}
@@ -310,7 +314,7 @@ void showPage(){
     }
     EnableWindow(GetDlgItem(win,Back),p.web&&p.web->CanGoBack());
     EnableWindow(GetDlgItem(win,Next),p.web&&p.web->CanGoForward());
-    if(host&&!(p.editing&&GetFocus()==bar))host->SetFocus(true);
+    if(host&&!(p.editing&&GetFocus()==bar)&&!inpage::strip)host->SetFocus(true);
 #else
     EnableWindow(GetDlgItem(win,Back),!p.history.empty());
     EnableWindow(GetDlgItem(win,Next),!p.future.empty());
@@ -326,7 +330,7 @@ void showPage(){
         SendMessageW(links,CB_ADDSTRING,0,(LPARAM)line.c_str());
     }
     SendMessageW(links,CB_SETCURSEL,0,0);
-    note(std::to_string(i)+" links   ·   Reader");
+    if(i)note(std::to_string(i)+" links   ·   Reader");
 #endif
 }
 template<class F> void asyncJob(F job){
