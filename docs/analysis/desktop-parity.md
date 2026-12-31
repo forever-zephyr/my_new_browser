@@ -171,3 +171,9 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 10:43 UTC · 启动稳定性
 
 从 a5c5923 的发布构建开始另设 Windows 2022 手动任务 .github/workflows/windows-stability.yml。针对先前 52944714082 中本地首页可见但首个网页未到达的问题，不能只重复原来的空窗启动。计划用 gh workflow run windows-stability.yml -f release=v0.8.0 下载公开 ZIP，比对 GitHub 摘要与包内版本。tests/windows_stability.py 按轮交替运行全新解压目录、复用配置手动导航、复用配置自动打开首页三种场景，各十次。每次使用不同的回环路径，要求真实输入框脚本回报与正常退出，记录从创建进程到主窗口、HTTP、脚本的时间。MB_STARTUP_TRACE 只输出宿主阶段，不输出地址。失败保留阶段与诊断，任何一轮失败都使任务失败。结果存于 startup-results 中的 stability.json，不上传 Chromium 配置或转储。
+
+## 2026-12-31 10:47 UTC · 扩展兼容性与密码管理评估
+
+基线 17c879b。对照固定 Chromium 150 [密码管理偏好定义](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/password_manager/core/common/password_manager_pref_names.h)、[浏览器客户端](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/chrome/browser/password_manager/chrome_password_manager_client.cc) 和 [CEF 偏好接口](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_preference.h)。保存提示与自动登录分开，关闭保存提示不会清除旧密码，也不能保证关闭填充。实际保存界面还受 Chromium 的资料类型、存储服务、策略和页面条件影响。
+
+当前选择复用普通配置中的内核布尔偏好，按类型及 CanSetPreference 检查是否可改。临时标签和阅读版不提供这些开关。浏览器壳不收集、显示或导出网页密码，不把密码加入便携 JSON 或 WebDAV。暂不实现独立密码库，跨机迁移、登录填充与真实保存提示均未验证。计划由 tests/windows_preferences.py 在隔离的新配置中切换两项偏好、重启复核并还原，不提交或读取登录资料。扩展测试用本地夹具声明 storage，经用户界面重新批准，使用弹窗向 service worker 发消息，由后者写入固定示例值，弹窗读回并报告。

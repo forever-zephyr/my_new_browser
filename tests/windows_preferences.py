@@ -14,6 +14,7 @@ folder=Path(sys.argv[1]).resolve()
 cef=sys.argv[2]=="cef"
 data=folder/"data"
 hits=[]
+login_defaults={}
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
         hits.append(self.path)
@@ -76,6 +77,14 @@ def exercise(mode,home):
                     c.wait(lambda:saved("desktop").get("lazyBackground"),"memory saver")
                 section(704,740)
                 assert bool(ui.IsWindowVisible(ui.GetDlgItem(h,741)))==cef
+                for field in (744,745):
+                    assert bool(ui.IsWindowVisible(ui.GetDlgItem(h,field)))==cef
+                    if cef:
+                        assert ui.IsWindowEnabled(ui.GetDlgItem(h,field))
+                        login_defaults[field]=check(field)
+                        c.click(h,field)
+                        c.wait(lambda:check(field)!=login_defaults[field],"change Chromium boolean")
+                if cef:capture(h,"login-preferences")
                 c.click(h,740)
                 c.wait(lambda:not saved("activity")["record"],"disable history")
                 section(705,750)
@@ -94,6 +103,12 @@ def exercise(mode,home):
                 assert check(721) and check(722) and not check(723)
                 section(704,740)
                 assert not check(740)
+                for field,default in login_defaults.items():
+                    assert check(field)!=default,("preference did not survive restart",field)
+                    c.click(h,field)
+                    c.wait(lambda:check(field)==default,"restore Chromium boolean")
+                assert set(saved("settings"))=={"schema","bookmarks","javascript","zoom","home"}
+                if cef:print("Verified login preference toggles persist outside shared settings",flush=True)
                 section(701,711)
                 c.click(h,711)
                 c.wait(lambda:saved("activity").get("startup")=="home","choose home")

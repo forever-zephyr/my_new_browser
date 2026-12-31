@@ -544,3 +544,5 @@ src/win32/preferences.inl 按需创建原生对话框，复用工具栏、历史
 临时标签仅在 CEF 版提供。第一个临时标签按空 cache_path 创建 CefRequestContext，拒绝全局或共享普通资料的上下文。其他临时标签共同持有它，休眠时保留，关闭最后一页后释放。异步链接按来源标签 ID 继承模式，来源已关闭时放弃导航。历史回调按真实来源过滤，activity.json 跳过临时项并重算普通标签的索引。临时页面不会进入最近关闭列表。只有会话存储隔离，同一主窗口仍能列出两类标签。
 
 src/win32/permissions.inl 从当前主框架读取实际来源与 CefRequestContext，按来源请求 GetContentSetting。只写入 BLOCK 或 DEFAULT，保留 Chromium 自身的授权流程。设置值属于当前普通或临时上下文，不写入同步配置。网页跨来源跳转后需重新打开权限窗口。
+
+登录偏好通过全局 CefRequestContext 的布尔偏好接口管理，写入后重新读取。宿主只触及 credentials_enable_service 与 credentials_enable_autosignin，所有实际密码处理和系统策略仍由 Chromium 管理。独立密码库、导入导出和跨机迁移未实现。

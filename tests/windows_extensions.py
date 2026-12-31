@@ -149,9 +149,27 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
         check(False,"add")
         check(True,"disable")
         check(False,"enable")
-        path.write_text(json.dumps(dict(manifest,permissions=["storage"])))
+        (directory/"worker.js").write_text("""
+          chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+            if(message!=='fixture'||sender.id!==chrome.runtime.id)return;
+            chrome.storage.local.set({example:'ok'}).then(()=>reply('stored'));
+            return true;
+          });
+        """)
+        (directory/"popup.js").write_text("""
+          async function probe(){
+            if(chrome.runtime.id!==location.host)throw Error('runtime');
+            const result=await chrome.runtime.sendMessage('fixture');
+            const row=await chrome.storage.local.get('example');
+            if(result!=='stored'||row.example!=='ok')throw Error('storage');
+            document.title='MV3 ready '+chrome.runtime.id;
+          }
+          probe().catch(e=>document.title='Probe failed '+e.message);
+        """)
+        path.write_text(json.dumps(dict(manifest,permissions=["storage"],background={"service_worker":"worker.js"})))
         check(False,"review")
         check(True,"remove")
+        print("Verified MV3 service worker, runtime messaging and storage.local",flush=True)
         check(False)
         # An older registry entry cannot opt a V2 manifest into loading.
         legacy=dict(manifest,manifest_version=2)

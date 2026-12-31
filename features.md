@@ -38,7 +38,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v0.9 启动稳定性验证，tests/windows_stability.py 比较新目录、复用配置与自动首页。扩展兼容性和密码管理评估仍待完成。
+- in progress · v0.9 启动稳定性验证，tests/windows_stability.py 比较新目录、复用配置与自动首页。扩展消息、工作线程、storage.local 和登录偏好等待重启回归。
 - planned · v1.0 内核裁剪、同机性能对照和稳定版发布。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
