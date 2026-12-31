@@ -93,15 +93,23 @@ class Controls:
         dlg=self.dialog("选择已解压扩展的 manifest.json")
         self.select_file(dlg,path)
 
-    def select_file(self,dlg,path):
+    def select_file(self,dlg,path,suggested=None):
         def edit():
             for c in visible(self.app.pid,dlg):
                 if kind(c)=="edit" and (kind(ui.GetParent(c))=="combobox" or ui.GetDlgCtrlID(wt.HWND(c))==1152):
                     return c
         field=self.wait(edit,"filename edit")
-        filename=ctypes.create_unicode_buffer(str(path))
-        assert ui.SendMessageW(field,0xc,0,ctypes.addressof(filename))
-        assert text(field)==str(path)
+        if suggested:
+            # IFileSaveDialog initializes the suggested name asynchronously.
+            self.wait(lambda:text(field) in (suggested,Path(suggested).stem),"suggested Save As name")
+            ui.SendMessageW(field,0xb1,0,-1)
+            for char in str(path):
+                ui.SendMessageW(field,0x102,ord(char),1)
+            time.sleep(.4)
+        else:
+            filename=ctypes.create_unicode_buffer(str(path))
+            assert ui.SendMessageW(field,0xc,0,ctypes.addressof(filename))
+        assert text(field)==str(path),ascii(text(field))
         self.click(dlg,1)
         self.wait(lambda:not ui.IsWindow(dlg),"accept selected file")
 

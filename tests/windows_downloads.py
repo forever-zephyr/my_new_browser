@@ -54,7 +54,7 @@ def exercise(folder,base):
             picker=c.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="#32770"
                 and ui.IsWindowEnabled(h) and text(h)!="下载管理" and ui.GetDlgItem(h,1)),None),"Save As")
             if target:
-                c.select_file(picker,target)
+                c.select_file(picker,target,"fixture.txt")
             else:
                 c.dismiss(picker,2)
         def status(label):
@@ -82,6 +82,10 @@ def exercise(folder,base):
         status("下载中")
         gates["/save"].set()
         status("已完成")
+        result=text(ui.GetDlgItem(h,522))
+        print("Completed download",ascii(result),flush=True)
+        assert Path(result.splitlines()[-1])==target,ascii(result)
+        c.wait(target.is_file,"committed destination")
         assert target.read_bytes()==payload
         assert not ui.IsWindowEnabled(ui.GetDlgItem(h,524))
         assert ui.IsWindowEnabled(ui.GetDlgItem(h,525))
