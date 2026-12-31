@@ -203,3 +203,17 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 基线 9d893e1，保留 Windows 完整版的全部语言。新增独立 Compact ZIP，ci/bundle.py 仅筛除 locales 目录中三种指定语言以外的 .pak，保留字体与国际化数据、V8 快照、软件绘制、沙箱、MV3 和许可文件。两包使用同一个 stage 和相同的 ZIP 压缩级别。内核 DLL 未重新编译，无内存优化承诺。
 
 计划在 Windows 2022 执行 ./ci/windows.ps1 cef compact，以 tests/windows_compact.py 核对所有包内文件摘要和两版差异，检查解压前后字节数。两个隔离目录分别执行 tests/windows.py 与 tests/windows_search.py，另运行 tests/cef_files.ps1 和 tests/windows_update.py compact。首次发布没有同档旧包，之后只从同档升级。源码 SDK、Docker Hub 与原完整版更新路径不变。
+
+## 2026-12-31 11:22 UTC · 设置页与临时标签的界面复查
+
+[52954279858](https://github.com/forever-zephyr/my_new_browser/actions/runs/52954279858) 的 Windows 完整版任务 163951415263 与阅读版 163951415247 已成功。查看 screen-cef 18326555125 里的 performance.png、login-preferences.png 和 temporary.png。性能页两项开关和说明可见，隐私页两项偏好并排，空白标签下的网站权限禁用。临时标签有文字标识、紫色横线和下载提示。静态阅读版 screen-static 18324373740 的 new-tab.png 中，搜索框和快捷按钮无遮挡。仅复核 Actions 默认尺寸，没有实测高 DPI、多屏或物理键盘。
+
+## 2026-12-31 11:27 UTC · Compact 差异与下载回归
+
+[52954921112](https://github.com/forever-zephyr/my_new_browser/actions/runs/52954921112) 的 Windows 2022 任务 163953523388 在 28c9fe6 上核对 228 个语言资源文件与保留的 3 个文件。ZIP 从 237842763 减到 223487326 字节，解压从 544661462 减到 493172391 字节。相同文件除启动说明及构建清单外逐一核对内容。Compact ZIP 从独立目录验证 V8、导航、点击搜索框、连续双击、文件权限、损坏包、锁定回滚和更新成功。完整版 [30 次启动](windows-52954921112.json) 也通过，artifact 18325537735，三组中位数 4023.5、688 和 680 毫秒。
+
+完整版在随后 tests/windows_downloads.py 第 45 行超时，25 秒内没有等到首页请求，还没开始下载测试。该轮工作流失败，未发布。前面的七次扩展重启、后面的登录与临时权限用例成功。当前证据不足以区分启动卡住和进程退出，不能认为关闭采样就已解决问题。补充实际进程、阶段记录与失败时诊断，保持相同的 25 秒和所有下载断言，沿用前面测试的同一个用户目录。
+
+## 2026-12-31 11:30 UTC · 正式版验收计划
+
+v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的运行程序基础上以 v1.0.0 统一发布。正式版也必须通过 30 次启动、Compact 两份解压目录、原有全部 Windows、Linux、Android 和发布归档检查。首次 Compact 不生成差分包。下载脚本保留原断言和超时时间，追加失败诊断。发布后需复验 v0.7.0 到新版的公开升级、正式 ZIP 的五轮域名对照与同站复用对照，并核对 SHA256SUMS。

@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- implemented · Windows 完整版和 Compact 共用同站进程复用设置，重启后生效，默认关闭。五轮开关对照与适用边界见 [评审](docs/analysis/chrome-ux-review.md)。
 - implemented · v0.9 候选版的三组启动、登录偏好和扩展回归通过。见 tests/windows_stability.py、tests/windows_preferences.py 和 tests/windows_extensions.py。尚不能断言已解决全部偶发等待。
 - implemented · v0.8 原生设置中心与独立启动选项，见 src/win32/preferences.inl 和 tests/windows_preferences.py。Windows 完整版增加内存临时标签和当前来源的通知、麦克风与摄像头权限，见 tests/windows_temporary.py 与 tests/windows_permissions.py。已验证软件权限状态，未调用物理设备。
 - implemented · v0.7 Shift+Esc 按需资源窗口与来源保护，两档均验证休眠和重载。完整版可选后台链接首次选中才加载，已验证不同链接与重复链接。见 src/win32/resources.inl 和 tests/windows_navigation.py。
@@ -39,7 +40,6 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v0.9 Windows 完整版试验同站有上限的进程复用，默认关闭，待 settings 窗口与同一程序的五轮开关对照。
 - in progress · v1.0 Windows Compact 保留三种界面语言，等待两份 ZIP 差异、实际启动、更新和同机性能复验。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。

@@ -116,6 +116,8 @@ def native(root,row):
     path=root/folder
     row["version"]=json.loads((path/"BUILDINFO.json").read_bytes())["version"]
     if row["mode"] in ("default","reuse"):
+        # Older releases ignore this preference, which would invalidate the comparison.
+        assert tuple(map(int,row["version"].split("-")[0].removeprefix("v").split(".")))>=(0,9,0),"Unsupported build"
         (path/"data").mkdir()
         (path/"data/desktop.json").write_text(json.dumps(dict(schema=1,sites=[],folders={},
             bookmarkBar=False,showSites=True,plain=False,reuseSiteProcesses=row["mode"]=="reuse")))

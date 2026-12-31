@@ -14,6 +14,7 @@ Windows 完整版使用本项目从源码构建的 **Chromium 150.0.7871.323 和
 
 | 压缩包 | 解压后如何使用 | 网页能力 |
 |---|---|---|
+| [Windows x64 Compact](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-compact-x64.zip) | 完整解压后启动 mybrowser.exe，适合使用中英文界面 | 与完整版使用相同内核和扩展，精简界面翻译资源 |
 | [Windows x64 完整版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-cef-x64.zip) | 解压到本人可写的 NTFS 目录，保留 DLL、资源和 locales，双击 mybrowser.exe | 自带 Chromium、Blink、V8 和 CEF 沙箱 |
 | [Windows x64 静态阅读版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-static-x64.zip) | 双击 mybrowser.exe，只依赖 Windows 系统 DLL | 文本和链接，不执行脚本 |
 | [Linux x64 CLI](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-linux-x64.tar.gz) | 用 tar 解压，进入目录后执行 ./mybrowser -i https://example.org/ | 文本和链接，含静态与常规两个构建 |
@@ -74,7 +75,7 @@ cd mybrowser-linux-x64
 
 直接点中央搜索框即可输入，按 Enter 或点击右侧箭头提交。要改用地址栏，按 Ctrl+L。Esc 清除首页草稿或恢复当前网址。每个空白标签页保留独立草稿，关闭后不写入磁盘。输入搜索词并提交会访问 DuckDuckGo，单击和输入不会发起搜索。
 
-### Windows 完整版加载本地 Chrome 扩展
+### Windows 完整版和 Compact 加载本地 Chrome 扩展
 
 [查看扩展管理窗口截图](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-extensions.png)
 
@@ -87,7 +88,7 @@ cd mybrowser-linux-x64
 
 只加载自己信任的来源。扩展脚本有能力读取和更改匹配的网站。清单复核无法防止脚本文件单独被替换。请同时保护扩展目录和 `data/extensions.json`。该文件不会通过 WebDAV 同步。程序目录下的扩展使用相对路径，迁移时一并带上对应子目录。外部目录使用绝对路径。
 
-已启用且声明 action 的扩展会显示工具栏图标。点击可打开 default_popup 本地页面，按 Esc 关闭。窗口较窄时可从菜单打开。随包阅读示例包含弹窗。尚未模拟 action.onClicked 或 activeTab 授权。
+已启用且声明 action 的扩展会显示工具栏图标。点击可打开 default_popup 本地页面，按 Esc 关闭。窗口较窄时可从菜单打开。随包阅读示例包含弹窗。隔离测试还验证了 service worker、runtime.sendMessage 和 storage.local 读写。尚未模拟 action.onClicked 或 activeTab 授权。
 
 支持范围以本项目 CEF 的扩展 API 为准。尚未接入 Chrome 网上应用店、CRX 安装和扩展自动更新。管理窗口显示的是下次启动的配置，单个扩展是否实际生效还取决于 Chromium 的校验和策略。静态阅读版不运行扩展。
 
@@ -207,7 +208,7 @@ Windows 完整版的“标签页资源”窗口可选“节省内存，后台链
 
 v0.7.0 五轮测试中，中键打开九个后台链接后，默认立即加载占用 567 MiB，选中后加载占用 158 MiB。后者此时尚未访问九个目标页面。首次选中到本地测试页脚本回报约 734 毫秒。实际等待时间随网站和网络变化。
 
-### Windows 设置中心（v0.8）
+### Windows 设置中心
 
 使用菜单 → 设置或按 Ctrl+, 打开启动与首页、外观、性能、隐私与网站、工具与更新。启动时可选择本地新标签页、首页或恢复上次标签。填写完整的 HTTP(S) 网址后点“保存网址”，保留首页按钮的目标。其他开关更改时立即保存。关闭历史记录只影响后续记录和历史联想，已保存的历史、会话和网站数据仍可能保留。
 
@@ -215,14 +216,16 @@ Windows 完整版使用 Ctrl+Shift+N 打开临时标签。标题和标签会有�
 
 完整版加载 HTTPS 或本地回环网页后，可从菜单 → 当前网站权限，或设置 → 隐私与网站进入。可查看通知、麦克风和摄像头状态，选择阻止或恢复默认。更改后刷新网页。恢复默认会清除此来源的对应例外，系统和企业策略仍可能限制权限。
 
-### 登录偏好（开发版）
+### 登录偏好
 
 Windows 完整版普通标签下的“设置 → 隐私与网站”提供 Chromium 的保存密码提示和自动登录偏好。内核或系统策略不允许修改时，相关选项不可用。关闭保存提示不会清除已经保存的密码，也不会关闭填充。请勿将浏览器的便携数据目录作为跨机密码备份。
 
-### 已加载的同站标签（实验功能，开发版）
+### 已加载的同站标签（实验功能）
 
 Windows 完整版在 **Ctrl+, → 性能** 下可以勾选“尝试复用同站网页进程”，重启后生效。适合经常打开同一网站多篇文章时试用。它默认关闭，不会推迟加载或主动休眠页面。内核仍会决定是否复用。共用进程的页面可能互相拖慢或一起停止响应，重度网页建议保留默认设置。只想先收集链接时可以单独选“后台链接选中后再加载”。
 
-### Windows Compact（候选版）
+在 [同一份 Windows 候选包的五轮对照](docs/analysis/chrome-ux-review.md) 中，十个同站网页都已加载时，进程总数从 15 降至 10，私有内存中位数从 597 降至 445 MiB。不同网站或重脚本网页的表现还需要单独测试。
+
+### Windows Compact
 
 mybrowser-windows-compact-x64.zip 包含与完整版相同的 Chromium、V8、沙箱和扩展功能，内核的界面语言包只保留英语、简体中文、繁体中文。完整解压到新目录后打开 mybrowser.exe。需要其他界面语言资源请选 cef 包。两种包分别升级，不要把一个版本直接覆盖解压到另一个版本的目录。

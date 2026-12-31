@@ -80,8 +80,8 @@ jobs:
         if: matrix.flavor == 'cef'
         timeout-minutes: 6
         run: ./ci/windows.ps1 cef compact
-      - name: Exercise thirty launches on a Windows CEF stress candidate
-        if: matrix.flavor == 'cef' && endsWith(github.ref_name, '.stress')
+      - name: Exercise thirty launches on release and stress builds
+        if: matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || !contains(github.ref_name, '-'))
         timeout-minutes: 30
         env:
           RELEASE: ${{ github.ref_name }}
@@ -89,7 +89,7 @@ jobs:
           Copy-Item out/mybrowser-windows-cef-x64.zip .
           python -u tests/windows_stability.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always() && matrix.flavor == 'cef' && endsWith(github.ref_name, '.stress')
+        if: always() && matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || !contains(github.ref_name, '-'))
         with:
           name: startup-results
           path: stability.json
@@ -264,6 +264,7 @@ jobs:
           cp windows-preview/find.png out/windows-find.png
           cp windows-preview/resources.png out/windows-resources.png
           cp windows-preview/preferences.png out/windows-settings.png
+          cp windows-preview/performance.png out/windows-performance.png
           cp windows-preview/temporary.png out/windows-temporary.png
           cp windows-preview/permissions.png out/windows-permissions.png
           test -s out/licenses.zip

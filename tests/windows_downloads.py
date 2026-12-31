@@ -1,6 +1,7 @@
 """Exercise Chromium's real Save As dialog, native manager and downloaded bytes."""
 import ctypes
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -8,6 +9,7 @@ import sys
 from threading import Thread, Event
 import time
 from windows_search import ui
+from windows_startup import diagnostics
 from windows_extension_ui import Controls, visible, kind, text, capture
 
 payload=bytes(range(256))*8192
@@ -40,11 +42,18 @@ def exercise(folder,base):
     settings=folder/"data/settings.json"
     assert not settings.exists()
     settings.write_text(json.dumps(dict(schema=1,bookmarks=[],javascript=True,zoom=100,home=base+"/")))
-    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
+    trace=folder/"startup.log"
+    trace.unlink(missing_ok=True)
+    app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_STARTUP_TRACE="1"))
     try:
-        assert started.wait(25)
-        main=ui.FindWindowW("MyNewBrowser",None)
-        c=Controls(app,main)
+        deadline=time.monotonic()+25
+        while not started.wait(.1):
+            if app.poll() is not None or time.monotonic()>=deadline:
+                diagnostics(app,folder)
+                raise AssertionError(("download fixture home request",app.poll()))
+        c=Controls(app,None)
+        main=c.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mynewbrowser"),None),"download window")
+        c.main=main
         def start(route,target):
             print(time.strftime("%Y-%m-%d %H:%M:%S"),"Request",route,flush=True)
             address=ui.GetDlgItem(main,107)
@@ -140,6 +149,9 @@ def exercise(folder,base):
         ui.PostMessageW(main,0x10,0,0)
         assert app.wait(25)==0
         print("Save As, pause/resume, 2 MiB byte comparison, cancel, decline and clear passed",flush=True)
+    except BaseException:
+        if trace.exists():print("Download navigation stages",trace.read_text(),flush=True)
+        raise
     finally:
         for gate in gates.values():
             gate.set()
