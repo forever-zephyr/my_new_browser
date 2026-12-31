@@ -4,8 +4,8 @@ on:
     inputs:
       workload:
         type: choice
-        description: Chrome comparison or same-browser background links
-        options: [chrome, background]
+        description: Compare Chrome using loopback IP or local test domain, or compare background loading
+        options: [chrome, domain, background]
         default: chrome
       release:
         description: Released My Browser version
@@ -38,7 +38,7 @@ jobs:
       - name: Compare alternating clean sessions against the same fixture
         env:
           WORKLOAD: ${{ inputs.workload }}
-        run: python -u tests/windows_compare.py
+        run: ./tests/windows_compare.ps1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

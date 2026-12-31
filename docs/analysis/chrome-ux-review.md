@@ -196,3 +196,9 @@ My Browser 每次新增 8 个空标签不增进程，也没有新增文档请求
 两组总私有内存中位数相差 409.09 MiB，按需加载低约 72.2%。首次选中到新页面脚本回报为 734 毫秒（734–750），只有被选中的文章发出请求。两组入口页初始内存存在波动，故另列每轮前后增量的中位数。立即加载组已在后台运行脚本，没有测量其切换到可交互的延迟。两组没有同时完成相同数量的网页工作。这个选项适合先收集再阅读，不能保证所有网页都打开后仍有同等收益。
 
 后续补丁 e6d2a5c 在 [52944223820](https://github.com/forever-zephyr/my_new_browser/actions/runs/52944223820) 验证查找输入框焦点下 Shift+Esc 打开资源窗口、关闭后保留关键字及焦点、普通 Esc 关闭查找。当前 v0.7.0 正式包还没有这项键盘修正，查找期间可从菜单进入“标签页资源”。
+
+## 2026-12-31 11:05 UTC · 复查同站页面的测试方法
+
+基线 8c1cdee。原有十页负载一直使用回环 IP。Chromium 150 的 [主框架策略](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/content/browser/renderer_host/render_frame_host_manager.cc) 默认排除 IP 与 localhost。桌面版 [同站进程复用阈值](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/content/public/common/content_features.cc) 默认为两个主框架。[进程模型](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/docs/process_model_and_site_isolation.md) 还规定了用户资料、存储分区和站点锁等条件。不能将此前 127.0.0.1 的结果直接外推到普通域名。
+
+新增 tests/windows_compare.ps1，在一次性 Windows 2022 GitHub 托管机器上把保留测试域 articles.browser.test 临时映射到 127.0.0.1，结束后还原原文件。两个浏览器均访问同一回环 HTTP 服务。计划 gh workflow run windows-compare.yml -f release=v0.7.0 -f workload=domain。沿用五轮交替、独立配置、相同页面内容、十个文档及各自输入脚本断言。记录主机名，原有 chrome 选项保留 IP 对照。ChromeDriver 可能影响进程复用，版本与自动化方式的差异仍然存在。

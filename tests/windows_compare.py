@@ -226,7 +226,9 @@ def chrome(root,row):
 
 with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
-    base=f"http://127.0.0.1:{server.server_port}"
+    host="articles.browser.test" if os.environ.get("WORKLOAD")=="domain" else "127.0.0.1"
+    assert socket.gethostbyname(host)=="127.0.0.1"
+    base=f"http://{host}:{server.server_port}"
     try:
         cases=[("mybrowser",native),("chrome",chrome)]
         if os.environ.get("WORKLOAD")=="background":
@@ -237,7 +239,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
                 # Abort rather than accidentally include any unrelated process.
                 assert counters(name)[0]==0
                 hits.clear()
-                row={"round":run+1,"exe":name,"mode":mode}
+                row={"host":host,"round":run+1,"exe":name,"mode":mode}
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
                     test(Path(root),row)
                 measurements.append(row)
@@ -248,6 +250,6 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
         server.shutdown()
 for name,_ in cases:
     rows=[r for r in measurements if r["mode"]==name]
-    for metric in sorted(set.intersection(*(set(r) for r in rows))-{"version","round","exe","mode"}):
+    for metric in sorted(set.intersection(*(set(r) for r in rows))-{"version","round","exe","mode","host"}):
         values=[r[metric] for r in rows]
         print("Summary",name,rows[0]["version"],metric,median(values),min(values),max(values),flush=True)
