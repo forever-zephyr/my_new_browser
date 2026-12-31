@@ -45,3 +45,21 @@
 [52930844505](https://github.com/forever-zephyr/my_new_browser/actions/runs/52930844505) 两档都通过 tests/windows_local.py。Windows CEF 的另一个测试在 HTTP 服务收到 /second 后未及时读到历史文件中的条目。没有证据表明是地址联想引起。可能的文件占用由 UI 计时器在保存失败时限次重试，补充超时诊断，不放宽断言。
 
 新增 desktop.json，限制 6 个 HTTP(S) 快捷方式、单层本机书签分组与纯色背景。tests/core.cpp 验证序列化与错误输入。tests/windows_local.py 拟验证编辑与删除、仅点击才加载、分组不写进同步配置。历史与书签、站点的访问范围互相独立。当前测试未覆盖系统高对比度和不同 DPI 切换。
+
+## 2026-12-31 08:35 UTC · v0.5.0 发布验收
+
+[正式发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.5.0) 对应 37df9b4，[52931216416](https://github.com/forever-zephyr/my_new_browser/actions/runs/52931216416) 八项任务成功。Windows CEF 任务 163874395988 通过跳转与选区、图标、中键后台打开、退出取消和编辑页保留、并发下载、查找及会话。新增 8 个本地标签前后进程数均为 6，私有字节从 172101632 变为 172720128，增加 0.59 MiB，新增主页请求为 0。另一场景中两个回环网页手动休眠，7 → 5 个进程，201986048 → 138764288 私有字节，下降约 31.3%。两个场景都没有 Chrome 对照。Android 为系统 WebView 预览签名版。
+
+使用 gh release view v0.5.0 --json url,assets,isDraft,isPrerelease 与 gh release download v0.5.0 --pattern SHA256SUMS --output - 交叉复核 15 个附件的 SHA-256，均匹配。完整版 ZIP 237786145 字节，0f4d4808d0d4feab59d0abf6d3c40a1c6283403ed3c1fca9089a8551ad9c525e。阅读版 ZIP 551264 字节，a39f334ea45d2d0b1d763f6f440441fdb6404e1e7510f9d66c202eb5fed8899b。用 gh workflow run windows-upgrade.yml -f previous=v0.4.1 触发本次真实升级演练。
+
+## 2026-12-31 08:37 UTC · 公开更新验证
+
+[52932231177](https://github.com/forever-zephyr/my_new_browser/actions/runs/52932231177) 任务 163877633902 实际使用 v0.4.1 自带助手升级至 v0.5.0。阅读版与完整版分别取到 515283 和 715139 字节的差分，摘要与发布记录相同。退出前旧版保持不变，更新后受管文件与整包一致，保留用户文件，重新启动通过。
+
+v0.6.0-desktop.2 的静态截图 18316820067 显示自定义站点和单层书签分组。建议列表的系统蓝底和上方留白不足，调整为主题色、自绘分栏和 38 逻辑像素行高。
+
+## 2026-12-31 08:41 UTC · 同机基准设计
+
+运行 gh workflow run windows-compare.yml -f release=v0.5.0，输入为校验过的公开完整 ZIP、windows-2022 预安装 Chrome 与 ChromeDriver，使用 tests/windows_compare.py。5 轮交替先后顺序，隔离新配置，统一回环网页、400 个段落和脚本输入框。通过 Get-Process 比较同名进程的 PrivateMemorySize64、进程数及采样区间累计 CPU 时间差。每轮启动前要求不存在同名进程。输出 comparison.json、Sample 与 Summary 行（中位数、最小值、最大值）。
+
+明确边界：Chrome 使用 WebDriver 的空标签，My Browser 使用原生新标签。首个文档毫秒数从发出导航到脚本成功设置输入框并回报服务器，不含应用启动，不能替代真人首次按键延迟。ChromeDriver 不计入 Chrome 进程。CPU 仅汇总采样前后进程数一致且差值非负的样本，进程更替仍可能影响结果。请求计数只覆盖本地测试站点。手动休眠与唤醒仅针对 My Browser，不推断 Chrome 的节能模式。本次结果不应推广到视频、大型站点或其他硬件。

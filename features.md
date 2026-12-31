@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- implemented · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。新增按需页内查找和下载进度合并，验证见 tests/windows_activity.py 和 tests/windows_downloads.py。
 - implemented · P0 Windows 完整版扩展工具栏图标、独立弹窗和下载管理器。验证见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 - implemented · Win32 扩展管理窗口支持快捷键、来源及权限复核、下次启动状态和移除确认。tests/windows_extension_ui.py 驱动系统文件选择器与权限对话框，验证结果见 [Windows 回归](docs/analysis/windows-ui.md)。
 - implemented · Windows 首页和地址栏独立输入，支持键盘与箭头提交、分标签草稿和原生 GDI 工具栏。见 [Windows 回归](docs/analysis/windows-ui.md)。
@@ -33,7 +34,6 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。新增按需页内查找和下载进度合并，验证见 tests/windows_activity.py 和 tests/windows_downloads.py。
 - in progress · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。已加入本地快捷网站、书签栏和单层文件夹，等待整体验证。
 - planned · v0.7 受保护的后台释放、资源视图、绘制和下载优化。
 - planned · v0.8 设置中心、临时隐私会话与站点权限。
@@ -49,6 +49,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2026-12-31 [v0.5.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.5.0) 八项任务成功，核对 15 个摘要，见 [验证记录](docs/analysis/desktop-parity.md)。
 - 2026-12-31 新增本地地址联想和 Ctrl+Shift+A 标签检索，等待两档 Windows 解压验证。
 - 2026-12-31 开始 [轻量浏览器开发与验证](docs/analysis/desktop-parity.md)，沿用原生窗口和按需创建的网页后端。
 - 2026-12-31 [公开差分复验](https://github.com/forever-zephyr/my_new_browser/actions/runs/52874449710) 两档 Windows 的临时旧版副本补充迁移助手后，升级、文件校验、保留用户数据和重新启动均通过。
