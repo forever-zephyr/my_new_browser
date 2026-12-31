@@ -167,3 +167,7 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 10:41 UTC · 权限读写结果
 
 [52948768837](https://github.com/forever-zephyr/my_new_browser/actions/runs/52948768837) 在 6c61462 的 Windows 2022 任务 163933049993 完成网站权限测试。端口 51705 的网页回报从 default 改为 denied，端口 51706 仍为 default。重启后 51705 仍回报 denied，恢复默认后变回 default。三个权限的 CEF 状态和按钮均通过断言，未请求录音、录像或真实通知。临时会话的新窗口提示及额外扩展脚本、临时权限与普通页面隔离用例留给正式任务复核。
+
+## 2026-12-31 10:43 UTC · 启动稳定性
+
+从 a5c5923 的发布构建开始另设 Windows 2022 手动任务 .github/workflows/windows-stability.yml。针对先前 52944714082 中本地首页可见但首个网页未到达的问题，不能只重复原来的空窗启动。计划用 gh workflow run windows-stability.yml -f release=v0.8.0 下载公开 ZIP，比对 GitHub 摘要与包内版本。tests/windows_stability.py 按轮交替运行全新解压目录、复用配置手动导航、复用配置自动打开首页三种场景，各十次。每次使用不同的回环路径，要求真实输入框脚本回报与正常退出，记录从创建进程到主窗口、HTTP、脚本的时间。MB_STARTUP_TRACE 只输出宿主阶段，不输出地址。失败保留阶段与诊断，任何一轮失败都使任务失败。结果存于 startup-results 中的 stability.json，不上传 Chromium 配置或转储。

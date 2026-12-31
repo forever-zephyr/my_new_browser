@@ -1,0 +1,39 @@
+name: Windows startup stability
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Public Windows CEF release to exercise
+        default: v0.8.0
+        required: true
+permissions:
+  contents: read
+jobs:
+  stability:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Download and verify the official Windows ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:RELEASE -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected vMAJOR.MINOR.PATCH' }
+          $name="mybrowser-windows-cef-x64.zip"
+          gh release download $env:RELEASE --pattern $name
+          $release=gh release view $env:RELEASE --json assets | ConvertFrom-Json
+          $entry=$release.assets | Where-Object name -eq $name
+          if ("sha256:"+((Get-FileHash $name).Hash.ToLower()) -ne $entry.digest) { throw "Archive digest mismatch" }
+          $entry.digest
+      - name: Verify thirty launches through the first document, script and exit
+        run: python -u tests/windows_stability.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: startup-results
+          path: stability.json
+          if-no-files-found: warn
