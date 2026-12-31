@@ -25,7 +25,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ActionFirst=150,SelectAt=200,CloseAt=300 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,ActionFirst=150,SelectAt=200,CloseAt=300 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -34,7 +34,7 @@ struct Tab {
     bool sleeping=false;
 #ifdef MB_CEF
     CefRefPtr<CefBrowser> web;
-    bool pending=false;
+    bool pending=false,discarding=false;
 #else
     std::vector<string> history,future;
     Page page;
@@ -121,7 +121,10 @@ public:
                               CefRefPtr<CefJSDialogCallback> callback) override{
         const bool leave=MessageBoxW(win,L"此页面可能有尚未保存的内容。确定离开？",caption.c_str(),
                                       MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)==IDYES;
-        if(!leave)quitting=false;
+        if(!leave){
+            quitting=false;
+            if(auto p=findTab(id))p->discarding=false;
+        }
         callback->Continue(leave,CefString());
         return true;
     }
@@ -178,7 +181,10 @@ public:
         if(visibleWeb==b->GetHost()->GetWindowHandle())visibleWeb=nullptr;
         p->web=nullptr;
         if(quitting){tryExit();return;}
-        PostMessageW(win,WM_APP+2,id,0);
+        if(p->discarding){
+            p->discarding=false;p->sleeping=true;
+            PostMessageW(win,WM_APP+7,id,0);
+        }else PostMessageW(win,WM_APP+2,id,0);
     }
     IMPLEMENT_REFCOUNTING(Client);
 };
@@ -234,6 +240,7 @@ void navigate(string url,bool remember){
     bool fromStart=p.url.empty();
     note("Loading…");
 #ifdef MB_CEF
+    if(p.discarding)throw Error("Tab is going to sleep");
     if(p.web){
         auto frame=p.web->GetMainFrame();
         if(!frame || !frame->IsValid())throw Error("Tab is closing");
@@ -384,8 +391,8 @@ void paintWindow(HWND h,HDC target,RECT dirty){
         art::icon(dc,Tabs,left+px(25),y+px(2),px(54),accent);
         label(dc,{left+px(67),y-px(34),w,y+px(34)},L"My Browser",brand,ink,DT_LEFT);
         RECT shadow=sr;InflateRect(&shadow,px(3),px(3));OffsetRect(&shadow,0,px(5));
-        box(dc,shadow,RGB(230,239,252),29);
-        box(dc,sr,GetFocus()==search?accent:RGB(193,212,238),26);
+        box(dc,shadow,dark?RGB(12,21,35):RGB(230,239,252),29);
+        box(dc,sr,GetFocus()==search?accent:dark?RGB(60,83,118):RGB(193,212,238),26);
         int edge=px(GetFocus()==search?2:1);
         InflateRect(&sr,-edge,-edge);box(dc,sr,white,25);
         art::icon(dc,SearchBox,sr.left+px(29),(sr.top+sr.bottom)/2,px(23),muted);
@@ -409,6 +416,26 @@ void choosePage(){
     RECT rc{};GetWindowRect(GetDlgItem(win,TabList),&rc);
     TrackPopupMenu(menu,TPM_RIGHTALIGN,rc.right,rc.bottom,0,win,nullptr);DestroyMenu(menu);
 }
+void sleepBackground(){
+    if(pages.size()<2)return;
+    if(MessageBoxW(win,L"释放后台网页并保留网址。切回时将重新加载，可能丢失表单、播放进度和页面状态。继续吗？",
+            L"休眠后台标签",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
+    std::vector<int> ids;
+    for(auto& t:pages)if(!t.sleeping&&is_url(t.url) && &t!=&current())ids.push_back(t.id);
+    for(int id:ids){
+        auto p=findTab(id);
+        if(!p||p==&current()||quitting)continue;
+#ifdef MB_CEF
+        if(!p->web||p->pending||p->discarding||p->web->IsLoading()||downloads->busy(p->web->GetIdentifier()))continue;
+        p->discarding=true;
+        p->web->GetHost()->CloseBrowser(false);
+#else
+        if(p->page.text.empty()&&p->page.title.empty())continue;
+        p->page={};p->sleeping=true;
+#endif
+    }
+    retitle();
+}
 void settingsMenu(){
     HMENU popup=CreatePopupMenu();
     auto item=[&](int id,const wchar_t* label){AppendMenuW(popup,MF_STRING,id,label);};
@@ -417,6 +444,11 @@ void settingsMenu(){
     item(History,L"历史记录…\tCtrl+H");
     item(Saved,L"书签管理…\tCtrl+Shift+O");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
     item(SetHome,L"将当前页设为首页");
+    item(SleepTabs,L"休眠后台标签…");
+    HMENU colors=CreatePopupMenu();
+    AppendMenuW(colors,MF_STRING|(!dark?MF_CHECKED:0),ThemeLight,L"浅色 · 晨湖");
+    AppendMenuW(colors,MF_STRING|(dark?MF_CHECKED:0),ThemeDark,L"深色 · 星夜");
+    AppendMenuW(popup,MF_POPUP,(UINT_PTR)colors,L"外观");
 #ifdef MB_CEF
     item(Downloads,L"下载管理…\tCtrl+J");
     item(Extensions,L"本地扩展…\tCtrl+Shift+E");
@@ -497,6 +529,11 @@ void command(int id,int change){
         selected=id-SelectAt;showPage();
     }
     else if(id==TabList)choosePage();
+    else if(id==SleepTabs)sleepBackground();
+    else if(id==ThemeDark||id==ThemeLight){
+        save(root/L"theme.txt",id==ThemeDark?"dark":"light");
+        theme(id==ThemeDark);
+    }
     else if(id==History||id==Saved)Library{id==Saved}.show();
     else if(id==Reopen){
         if(!recentlyClosed.empty()){createTab(recentlyClosed.back());recentlyClosed.pop_back();}
@@ -585,7 +622,8 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         }break;
     case WM_SIZE:layout();return 0;
     case WM_CTLCOLORSTATIC:
-        SetBkColor((HDC)w,RGB(255,255,255));SetTextColor((HDC)w,RGB(35,60,76));return (LRESULT)paper;
+        SetBkColor((HDC)w,white);SetTextColor((HDC)w,ink);SetDCBrushColor((HDC)w,white);
+        return (LRESULT)GetStockObject(DC_BRUSH);
     case WM_COMMAND:command(LOWORD(w),HIWORD(w));return 0;
     case DONE:{
         std::unique_ptr<Result> r((Result*)l);
@@ -611,6 +649,10 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(!quitting)createTab(*target);
         return 0;}
 #ifdef MB_CEF
+    case WM_APP+7:
+        if(!quitting&&!pages.empty()&&findTab(int(w))==&current()&&current().sleeping)showPage();
+        else retitle();
+        return 0;
     case WM_APP+6:
         if(actionWindow && !actionBrowser){
             DestroyWindow(actionWindow);actionWindow=nullptr;actionClosing=false;
@@ -651,7 +693,9 @@ int run(HINSTANCE instance){
     INITCOMMONCONTROLSEX init{sizeof(init),ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&init);
     config=load(file);
-    paper=CreateSolidBrush(RGB(255,255,255));
+    try{if(fs::exists(root/L"theme.txt"))theme(read(root/L"theme.txt")=="dark");}
+    catch(const std::exception&){theme(false);}
+    paper=CreateSolidBrush(white);
     HDC screen=GetDC(nullptr);dpi=GetDeviceCaps(screen,LOGPIXELSX);ReleaseDC(nullptr,screen);
     auto face=[](int size,const wchar_t* family,int weight=FW_NORMAL){
         return CreateFontW(-px(size),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,family);

@@ -92,7 +92,7 @@ void icon(HDC dc,int id,int x,int y,int size,COLORREF color){
     }
     SelectObject(g.dc,old);DeleteObject(pen);
 }
-constexpr COLORREF sky=RGB(241,247,255);
+COLORREF sky=RGB(241,247,255);
 int centerY(int h){return std::max(px(194),(h+px(35))/2);}
 RECT searchRect(int w,int h){
     int half=std::min(px(305),w/2-px(32)),y=centerY(h);
@@ -103,17 +103,24 @@ void landscape(HDC dc,int width,int height){
     int top=std::max(centerY(height)+px(136),height*65/100);
     if(top>=height)return;
     Canvas g(dc,0,top,width,height-top,width>2000?1:2,1200,250);
-    SetDCBrushColor(g.dc,RGB(255,211,150));
+    if(dark){
+        SetDCBrushColor(g.dc,RGB(143,172,212));
+        for(int i=0;i<35;++i){
+            int x=g.X((i*317+93)%1200),y=g.Y((i*i*19+11)%77);
+            Ellipse(g.dc,x-1,y-1,x+2,y+2);
+        }
+    }
+    SetDCBrushColor(g.dc,dark?RGB(231,236,255):RGB(255,211,150));
     int radius=std::min(g.X(46),g.Y(47)),cx=g.X(905),cy=g.Y(81);
     Ellipse(g.dc,cx-radius,cy-radius,cx+radius,cy+radius);
-    shape(g,RGB(216,231,248),{{0,40},{82,67},{157,50},{260,102},{377,78},{448,107},{590,67},
+    shape(g,dark?RGB(42,59,88):RGB(216,231,248),{{0,40},{82,67},{157,50},{260,102},{377,78},{448,107},{590,67},
         {728,110},{782,87},{861,109},{980,69},{1050,90},{1200,36},{1200,250},{0,250}});
-    shape(g,RGB(193,217,243),{{0,25},{47,38},{135,88},{237,68},{384,124},{486,107},{672,151},
+    shape(g,dark?RGB(51,75,110):RGB(193,217,243),{{0,25},{47,38},{135,88},{237,68},{384,124},{486,107},{672,151},
         {830,105},{957,127},{1042,85},{1132,103},{1200,69},{1200,250},{0,250}});
-    shape(g,RGB(156,195,232),{{0,56},{62,93},{131,86},{188,121},{311,134},{436,162},{611,186},
+    shape(g,dark?RGB(59,91,132):RGB(156,195,232),{{0,56},{62,93},{131,86},{188,121},{311,134},{436,162},{611,186},
         {807,139},{941,146},{1079,107},{1131,112},{1200,76},{1200,250},{0,250}});
-    shape(g,RGB(183,218,248),{{0,166},{1200,166},{1200,250},{0,250}});
-    SetDCBrushColor(g.dc,RGB(231,245,255));
+    shape(g,dark?RGB(33,61,98):RGB(183,218,248),{{0,166},{1200,166},{1200,250},{0,250}});
+    SetDCBrushColor(g.dc,dark?RGB(77,111,152):RGB(231,245,255));
     for(int i=0;i<16;++i){
         int x=410+(i*191)%430,y=171+i*5;
         Rectangle(g.dc,g.X(x),g.Y(y),g.X(x+16+(i*17)%79),g.Y(y+2)+1);
@@ -137,10 +144,10 @@ void landscape(HDC dc,int width,int height){
                            {p+h*.07f,y-h*.57f},{p+h*.14f,y-h*.53f}});
         }
     };
-    shore(RGB(106,163,209),119,153,485,17);
-    shore(RGB(55,117,171),161,112,307,31);
+    shore(dark?RGB(32,54,82):RGB(106,163,209),119,153,485,17);
+    shore(dark?RGB(17,38,60):RGB(55,117,171),161,112,307,31);
     g.flip=true;
-    shore(RGB(107,169,210),117,138,378,29);
-    shore(RGB(47,108,160),153,115,278,11);
+    shore(dark?RGB(36,57,85):RGB(107,169,210),117,138,378,29);
+    shore(dark?RGB(16,35,56):RGB(47,108,160),153,115,278,11);
 }
 }

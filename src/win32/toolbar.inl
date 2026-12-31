@@ -1,5 +1,6 @@
 // Native controls preserve keyboard focus and accessible button names.
-constexpr COLORREF ink=RGB(22,44,77),accent=RGB(34,96,220),strip=RGB(222,233,249),
+bool dark=false;
+COLORREF ink=RGB(22,44,77),accent=RGB(34,96,220),strip=RGB(222,233,249),
     field=RGB(241,245,251),white=RGB(255,255,255),muted=RGB(75,96,124);
 int dpi=96,firstTab=0;
 int px(int v){return MulDiv(v,dpi,96);}
@@ -7,6 +8,17 @@ HFONT brand{},smallFont{},searchFont{};
 HWND composing{};
 bool marked=false;
 #include "art.inl"
+void theme(bool night){
+    dark=night;
+    ink=dark?RGB(229,237,252):RGB(22,44,77);
+    accent=dark?RGB(111,176,255):RGB(34,96,220);
+    strip=dark?RGB(18,26,41):RGB(222,233,249);
+    field=dark?RGB(42,55,76):RGB(241,245,251);
+    white=dark?RGB(29,40,58):RGB(255,255,255);
+    muted=dark?RGB(168,189,217):RGB(75,96,124);
+    art::sky=dark?RGB(18,28,46):RGB(241,247,255);
+    if(win)RedrawWindow(win,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
+}
 HWND visibleWeb{};
 int tabWidth(int w){return std::clamp(w/std::max(1,int(pages.size())),px(120),px(232));}
 int tabSlots(int w){return std::max(1,w/tabWidth(w));}
@@ -50,7 +62,7 @@ void paintTabs(HWND h,HDC dc){
         if(i==selected){
             box(mem,cell,white,12);box(mem,{x,px(26),cell.right,r.bottom},white);
         }else if(PtInRect(&cell,mouse))box(mem,cell,field,12);
-        else box(mem,{cell.right-px(1),px(13),cell.right,px(32)},RGB(185,198,217));
+        else box(mem,{cell.right-px(1),px(13),cell.right,px(32)},dark?RGB(51,68,92):RGB(185,198,217));
         if(p.sleeping)label(mem,{x+px(4),cell.top,x+px(37),r.bottom},L"Zz",smallFont,muted);
         else art::icon(mem,Tabs,x+px(21),px(24),px(18),accent);
         auto title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
@@ -96,11 +108,11 @@ void paintButton(const DRAWITEMSTRUCT& d){
     if(chip||hot||down||focus||id==SearchSubmit){
         int radius=id==SearchSubmit?20:chip?15:12;
         if(focus||chip){
-            box(dc,r,focus?accent:RGB(213,226,243),radius);
+            box(dc,r,focus?accent:dark?RGB(55,75,108):RGB(213,226,243),radius);
             int edge=px(focus?2:1);InflateRect(&r,-edge,-edge);
         }
         auto fill=id==SearchSubmit?(down?RGB(11,59,165):hot?RGB(16,76,199):accent):
-            down?RGB(197,217,250):hot?RGB(226,237,254):white;
+            dark?(down?RGB(64,91,128):hot?RGB(50,69,97):white):down?RGB(197,217,250):hot?RGB(226,237,254):white;
         surface=fill;
         box(dc,r,fill,radius);
     }
@@ -117,7 +129,7 @@ void paintButton(const DRAWITEMSTRUCT& d){
     }
 #endif
     if(chip){
-        auto tint=id==StartHome?accent:id==Saved?RGB(166,92,13):RGB(5,126,117);
+        auto tint=id==StartHome?accent:id==Saved?(dark?RGB(254,194,94):RGB(166,92,13)):(dark?RGB(95,221,198):RGB(5,126,117));
         art::icon(dc,id,px(24),cy,px(19),tint);
         r.left=px(41);label(dc,r,value(d.hwndItem),smallFont,ink,DT_LEFT);
     }else art::icon(dc,id,d.rcItem.right/2,cy,px(id==SearchSubmit?23:19),
@@ -153,7 +165,7 @@ LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR)
             RECT r{};GetClientRect(h,&r);r.left+=px(4);
             int state=SaveDC(dc);
             label(dc,r,h==bar?L"搜索或输入网址":L"搜索网页或输入网址",h==bar?font:searchFont,
-                  RGB(93,111,138),DT_LEFT);
+                  muted,DT_LEFT);
             RestoreDC(dc,state);
             if(!w)ReleaseDC(h,dc);
         }

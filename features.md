@@ -30,7 +30,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## Planned Features
 - in progress · P1 历史记录、书签管理、恢复已关闭标签和会话。
-- planned · P2 深色模式、主题设置、后台标签休眠和内存优化。
+- in progress · P2 深色模式、主题设置、后台标签休眠和内存优化。
 - planned · P3 内核增量升级和浏览器自动更新。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。

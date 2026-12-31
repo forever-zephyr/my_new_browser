@@ -510,3 +510,5 @@ Windows 的复用单位是带头文件、导入库、运行时与资源的 CEF S
 ### 本地浏览记录
 
 Activity 与 WebDAV 使用的 Config 独立，校验恢复数量、活动索引和 URL 协议。历史去重后按最近访问排序，延迟 600 ms 合并写入，退出前保存待写状态。会话恢复默认关闭。后台标签只保留 URL，选中时才请求页面。管理窗口通过 library.rc 在两种 Win32 构建中复用，书签增删仍写入共享配置。测试见 tests/core.cpp 与 tests/windows_activity.py。
+
+休眠由用户主动触发，CEF 后台页使用 CloseBrowser(false) 并等待 OnBeforeClose，保留离开页面的确认。下载与加载中的网页会跳过。阅读模式释放 Page 内容。选回标签时通过原导航入口重新加载。tests/windows_activity.py 同时采样同目录进程数和私有字节，验证切换后真实 HTTP 请求次数，不将单次数据视为所有机器的性能承诺。

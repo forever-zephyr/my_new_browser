@@ -1,6 +1,7 @@
 """Test library editing and lazy restoration in two separate browser processes."""
 import ctypes
 import json
+import os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -25,6 +26,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"<title>Local library</title><p>Test</p>")
 
+def measure():
+    output=subprocess.check_output(["powershell.exe","-NoProfile","-Command", """
+        $procs=@(Get-Process -Name mybrowser | Where-Object { $_.Path -eq $env:BROWSER_EXE })
+        $procs.Count
+        ($procs | Measure-Object -Property PrivateMemorySize64 -Sum).Sum
+    """],env=dict(os.environ,BROWSER_EXE=str(folder/"mybrowser.exe")))
+    return list(map(int,output.split()))
+
 def check(restored):
     app=subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder)
     try:
@@ -41,6 +50,9 @@ def check(restored):
             return activity.exists() and url in json.loads(activity.read_bytes())["history"]
         if not restored:
             c.wait(lambda:visited(first),"record first URL")
+            send(137)
+            c.wait(lambda:(folder/"data/theme.txt").is_file(),"persist dark theme")
+            assert (folder/"data/theme.txt").read_text()=="dark"
             send(109)
             c.wait(lambda:json.loads(settings.read_bytes())["bookmarks"]==[first],"bookmark")
             send(105)
@@ -70,6 +82,23 @@ def check(restored):
             assert ui.SendMessageW(ui.GetDlgItem(main,104),0x130b,0,0)==1
             send(200)
             c.wait(lambda:"/first" in requests,"wake background tab")
+            send(105)
+            tabs(3)
+            capture(main,"night")
+            before=measure()
+            send(138)
+            c.dismiss(c.dialog("休眠后台标签"),7)
+            assert requests.count("/first")==1
+            send(138)
+            c.dismiss(c.dialog("休眠后台标签"),6)
+            time.sleep(2)
+            after=measure()
+            print("Background sleep [processes, private bytes]",before,after,flush=True)
+            assert requests.count("/first")==requests.count("/second")==1
+            send(201)
+            c.wait(lambda:requests.count("/second")==2,"reload released tab")
+            send(136)
+            c.wait(lambda:(folder/"data/theme.txt").read_text()=="light","light theme")
             send(126)
             h=c.dialog("我的书签")
             assert text(ui.GetDlgItem(h,543))==first
@@ -101,7 +130,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
         first=f"http://127.0.0.1:{server.server_port}/first"
         second=first.replace("/first","/second")
         settings.write_text(json.dumps(dict(schema=1,bookmarks=[],javascript=True,zoom=100,home=first)))
-        activity.write_text('{"schema":1,"tabs":["file:///invalid"]}')
+        activity.write_text('{"schema":1,"restore":true,"selected":0,"record":true,"history":[],"tabs":["file:///invalid"]}')
         check(False)
         requests.clear()
         check(True)
@@ -109,3 +138,4 @@ with ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
         server.shutdown()
         settings.unlink(missing_ok=True)
         activity.unlink(missing_ok=True)
+        (folder/"data/theme.txt").unlink(missing_ok=True)

@@ -94,6 +94,7 @@ jobs:
             ${{ runner.temp }}/extension-action.png
             ${{ runner.temp }}/downloads.png
             ${{ runner.temp }}/history.png
+            ${{ runner.temp }}/night.png
   android:
     if: "!contains(github.ref_name, '-desktop.') && !contains(github.ref_name, '-cef.')"
     runs-on: ubuntu-24.04

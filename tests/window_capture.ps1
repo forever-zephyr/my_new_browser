@@ -18,6 +18,10 @@ try { if (![Capture]::PrintWindow([IntPtr]$Handle,$dc,3)) {throw "PrintWindow fa
 finally {$graphics.ReleaseHdc($dc)}
 $image.Save("$env:RUNNER_TEMP\$Name.png",[System.Drawing.Imaging.ImageFormat]::Png)
 $graphics.Dispose()
+if ($Name -eq "night") {
+    $sky=$image.GetPixel(20,130)
+    if ($sky.R -ne 18 -or $sky.G -ne 28 -or $sky.B -ne 46) { throw "Unexpected night sky: $sky" }
+}
 if ($Name -eq "extension-action") {
     $match=0
     for ($y=0; $y -lt [Math]::Min(170,$image.Height); $y++) {
