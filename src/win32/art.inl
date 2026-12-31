@@ -95,7 +95,7 @@ void icon(HDC dc,int id,int x,int y,int size,COLORREF color){
     SelectObject(g.dc,old);DeleteObject(pen);
 }
 COLORREF sky=RGB(241,247,255);
-int centerY(int h){return std::max(px(194),(h+px(35))/2);}
+int centerY(int h){return std::max(px(desktop.bookmarkBar?221:194),(h+px(35))/2);}
 RECT searchRect(int w,int h){
     int half=std::min(px(305),w/2-px(32)),y=centerY(h);
     return {w/2-half,y,w/2+half,y+px(64)};

@@ -10,7 +10,7 @@ int cursor{};
 void position(){
     if(!strip)return;
     RECT client{},r{};GetClientRect(win,&client);GetWindowRect(strip,&r);
-    SetWindowPos(strip,HWND_TOP,std::max(px(4),int(client.right-r.right+r.left)-px(22)),px(94),0,0,
+    SetWindowPos(strip,HWND_TOP,std::max(px(4),int(client.right-r.right+r.left)-px(22)),pageTop(),0,0,
         SWP_NOSIZE|SWP_NOACTIVATE);
 }
 void result(int id,int index,int count){

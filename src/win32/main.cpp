@@ -1,5 +1,6 @@
 #include "win.hpp"
 #include "activity.hpp"
+#include "desktop.hpp"
 #include "library_resource.h"
 #include <commctrl.h>
 #include <commdlg.h>
@@ -26,7 +27,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,ActionFirst=150,SelectAt=200,CloseAt=300 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ActionFirst=150,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -57,6 +58,7 @@ std::vector<Tab> pages;
 int selected=0,lastId=0,workers=0,davMode=Sync;
 bool quitting=false,syncing=false;
 Config config;
+Desktop desktop;
 fs::path root,file;
 wstring caption;
 Tab* findTab(int id){ for(auto& p:pages)if(p.id==id)return &p;return nullptr; }
@@ -81,7 +83,9 @@ extensions::Manager extensionManager;
 #endif
 namespace suggestions { void hide(); bool key(int); }
 int toolbarInset{};
+void bookmarksChanged();
 #include "toolbar.inl"
+int pageTop(){return px(desktop.bookmarkBar?126:94);}
 #include "find.inl"
 constexpr UINT_PTR StatusTimer=25;
 void note(const string& s){
@@ -129,6 +133,7 @@ void updateBar(){
     InvalidateRect(GetDlgItem(win,Star),nullptr,FALSE);
     retitle();
 }
+#include "sites.inl"
 #include "library.inl"
 #include "omnibox.inl"
 #include "update_menu.inl"
@@ -347,7 +352,7 @@ template<class F> void asyncJob(F job){
 #ifdef MB_CEF
 void createWeb(Tab& p,const string& url,bool background){
     CefWindowInfo info;
-    info.SetAsChild(win,CefRect(0,px(94),900,500));
+    info.SetAsChild(win,CefRect(0,pageTop(),900,500));
     info.style|=WS_CLIPSIBLINGS;
     if(background)info.style&=~WS_VISIBLE;
     info.runtime_style=CEF_RUNTIME_STYLE_CHROME;
@@ -436,12 +441,13 @@ HWND widget(HWND parent,const wchar_t* kind,int id,const wchar_t* title,DWORD st
     SendMessageW(hnd,WM_SETFONT,(WPARAM)font,TRUE);
     return hnd;
 }
+#include "bookmark_bar.inl"
 void layout(){
     if(!win||!tabs||IsIconic(win))return;
     suggestions::hide();
     RECT r{};GetClientRect(win,&r);
     int w=r.right,h=r.bottom;
-    layoutTabs(w);
+    layoutTabs(w);layoutBookmarks(w);
     for(int i=0;i<4;++i)MoveWindow(GetDlgItem(win,Back+i),px(6+i*38),px(50),px(36),px(36),TRUE);
 #ifdef MB_CEF
     int slots=std::clamp((w-px(550))/px(36),0,int(extensionManager.actions.size()));
@@ -476,16 +482,35 @@ void layout(){
             x+=px(124);
         }
     }
+    int sites=desktop.showSites?int(desktop.sites.size()):0;
     for(int id:{SearchBox,SearchSubmit,StartHome,Saved,Manage})
-        if(auto child=GetDlgItem(win,id))ShowWindow(child,start?SW_SHOWNA:SW_HIDE);
+        if(auto child=GetDlgItem(win,id))
+            ShowWindow(child,start&&(!sites||id==SearchBox||id==SearchSubmit)?SW_SHOWNA:SW_HIDE);
+    int step=std::min(px(105),(w-px(30))/std::max(1,sites));
+    for(int n=0;n<6;++n){
+        int id=SiteFirst+n;
+        auto b=GetDlgItem(win,id);
+        if(!start||n>=sites){if(b)ShowWindow(b,SW_HIDE);continue;}
+        if(!b){
+            b=widget(win,L"BUTTON",id,L"",BS_OWNERDRAW|WS_TABSTOP,0,0,0,0);
+            SetWindowSubclass(b,controlProc,1,0);
+        }
+        SetWindowTextW(b,wide(desktop.sites[n].name).c_str());
+        MoveWindow(b,(w-step*sites)/2+n*step+px(2),sr.bottom+px(9),step-px(4),px(62),TRUE);
+        ShowWindow(b,SW_SHOWNA);
+    }
+    if(auto b=GetDlgItem(win,Customize)){
+        MoveWindow(b,w-px(127),h-px(48),px(110),px(34),TRUE);
+        ShowWindow(b,start&&h>sr.bottom+px(123)?SW_SHOWNA:SW_HIDE);
+    }
     note("");
     inpage::position();
 #ifdef MB_CEF
     if(!pages.empty()&&current().web)
         if(auto host=current().web->GetHost())
-            MoveWindow(host->GetWindowHandle(),0,px(94),w,h-px(94),TRUE);
+            MoveWindow(host->GetWindowHandle(),0,pageTop(),w,h-pageTop(),TRUE);
 #else
-    MoveWindow(view,px(16),px(96),w-px(32),h-px(144),TRUE);
+    MoveWindow(view,px(16),pageTop()+px(2),w-px(32),h-pageTop()-px(50),TRUE);
     MoveWindow(links,px(16),h-px(40),w-px(32),px(390),TRUE);
     for(auto child:{view,links})ShowWindow(child,start?SW_HIDE:SW_SHOWNA);
 #endif
@@ -507,10 +532,11 @@ void paintWindow(HWND h,HDC target,RECT dirty){
     if(GetFocus()==bar)box(dc,{px(158),px(47),right+px(2),px(90)},accent,18);
     box(dc,{px(160),px(49),right,px(88)},field,16);
     box(dc,{0,px(92),w,px(93)},strip);
-    if(start && dirty.bottom>px(93)){
-        box(dc,{0,px(93),w,height},art::sky);
+    if(desktop.bookmarkBar)box(dc,{0,pageTop()-px(1),w,pageTop()},strip);
+    if(start && dirty.bottom>=pageTop()){
+        box(dc,{0,pageTop(),w,height},art::sky);
         RECT sr=art::searchRect(w,height);
-        if(dirty.bottom>=sr.top+px(136))art::landscape(dc,w,height);
+        if(!desktop.plain&&dirty.bottom>=sr.top+px(136))art::landscape(dc,w,height);
         int y=sr.top-px(58);
         SIZE size{};auto prev=SelectObject(dc,brand);
         GetTextExtentPoint32W(dc,L"My Browser",10,&size);SelectObject(dc,prev);
@@ -574,6 +600,8 @@ void settingsMenu(){
     item(FindPage,L"在页面中查找…\tCtrl+F");
     item(History,L"历史记录…\tCtrl+H");
     item(Saved,L"书签管理…\tCtrl+Shift+O");AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(popup,MF_STRING|(desktop.bookmarkBar?MF_CHECKED:0),ToggleBookmarks,L"显示书签栏\tCtrl+Shift+B");
+    item(Customize,L"自定义新标签页…");
     item(SetHome,L"将当前页设为首页");
     item(SleepTabs,L"休眠后台标签…");
     HMENU colors=CreatePopupMenu();
@@ -609,7 +637,7 @@ void importExport(bool importing){
     dlg.lpstrDefExt=L"json";dlg.lpstrFilter=L"JSON\0*.json\0\0";
     dlg.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|(importing?OFN_FILEMUSTEXIST:OFN_OVERWRITEPROMPT);
     if(importing&&GetOpenFileNameW(&dlg)){
-        auto next=Config::parse(read(name));save(file,next.dump());config=next;updateBar();note("已导入配置");
+        auto next=Config::parse(read(name));save(file,next.dump());config=next;bookmarksChanged();updateBar();note("已导入配置");
     }else if(!importing&&GetSaveFileNameW(&dlg)){save(name,config.dump());note("已导出配置");}
 }
 void dav(int mode){
@@ -671,6 +699,15 @@ void command(int id,int change){
     }
     else if(id>=FindPage&&id<=FindPreviousPage)inpage::open(id);
     else if(id==SearchTabs)TabSearch{}.show();
+    else if(id==Customize)SiteEditor{}.show();
+    else if(id==ToggleBookmarks){
+        auto next=desktop;next.bookmarkBar=!next.bookmarkBar;saveDesktop(std::move(next));
+        buildBookmarks();layout();
+    }
+    else if(id>=BookmarkFirst&&id<=BookmarkFirst+10)openBookmark(id);
+    else if(id>=SiteFirst&&id<SiteFirst+int(desktop.sites.size())&&p.url.empty()){
+        resetAddress();navigate(desktop.sites[id-SiteFirst].url);
+    }
     else if(id==TabList)choosePage();
     else if(id==SleepTabs)sleepBackground();
     else if(id==UpdateNow)checkUpdates(false);
@@ -735,7 +772,7 @@ void command(int id,int change){
         if(id==ResetZoom)updated.zoom=100;
         if(id==ToggleJS)updated.javascript=!updated.javascript;
         if(id==ZoomIn||id==ZoomOut)updated.zoom=std::clamp(config.zoom+(id==ZoomIn?10:-10),50,200);
-        save(file,updated.dump());if(id==SetHome)save(root/L"start-home","1");config=updated;updateBar();note("已保存配置");
+        save(file,updated.dump());if(id==SetHome)save(root/L"start-home","1");config=updated;if(id==Star)bookmarksChanged();updateBar();note("已保存配置");
 #ifdef MB_CEF
         if(p.web)p.web->GetHost()->SetZoomLevel(std::log(config.zoom/100.0)/std::log(1.2));
 #endif
@@ -757,7 +794,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(w==StatusTimer){note("");return 0;}
         if(w==UpdateTimer){checkUpdateResult();return 0;}
         if(w==ActivityTimer){
-            try{persistActivity();}catch(const std::exception&){note("无法保存历史或会话。");}
+            try{persistActivity();activityRetries=0;}
+            catch(const std::exception&){
+                // A scanner or another reader can briefly prevent atomic replacement.
+                if(!quitting&&activityRetries<3)SetTimer(win,ActivityTimer,250u<<activityRetries++,nullptr);
+                else note("无法保存历史或会话。");
+            }
             return 0;
         }
         break;
@@ -788,7 +830,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(!r->id){
             syncing=false;
             if(!r->error.empty())error(r->error);
-            else {config=load(file);updateBar();note("WebDAV · "+r->notice);}
+            else {config=load(file);bookmarksChanged();updateBar();note("WebDAV · "+r->notice);}
         }
 #ifndef MB_CEF
         else if(auto* p=findTab(r->id);p && p->seq==r->seq){
@@ -858,6 +900,8 @@ int run(HINSTANCE instance){
     init.dwICC|=ICC_WIN95_CLASSES;
     InitCommonControlsEx(&init);
     config=load(file);
+    try{if(fs::exists(root/L"desktop.json"))desktop=Desktop::parse(read(root/L"desktop.json"));}
+    catch(const std::exception&){desktop={};}
     try{if(fs::exists(root/L"theme.txt"))theme(read(root/L"theme.txt")=="dark");}
     catch(const std::exception&){theme(false);}
     paper=CreateSolidBrush(white);
@@ -914,6 +958,9 @@ int run(HINSTANCE instance){
     button(Extensions,L"本地扩展");
 #endif
     button(Menu,L"菜单");
+    button(Customize,L"自定义新标签页");
+    auto corners=CreateRoundRectRgn(0,0,px(110)+1,px(34)+1,px(34),px(34));
+    if(corners&&!SetWindowRgn(GetDlgItem(win,Customize),corners,FALSE))DeleteObject(corners);
     search=input(SearchBox);
     SendMessageW(search,WM_SETFONT,(WPARAM)searchFont,TRUE);
     button(SearchSubmit,L"搜索");button(StartHome,L"打开首页");button(Saved,L"我的书签");
@@ -928,7 +975,7 @@ int run(HINSTANCE instance){
 #endif
     if(view)SetWindowSubclass(view,controlProc,1,0);
     if(links)SetWindowSubclass(links,controlProc,1,0);
-    layout();ShowWindow(win,SW_SHOW);
+    buildBookmarks();layout();ShowWindow(win,SW_SHOW);
     startSession();
     if(automaticUpdates())checkUpdates(true);
 #ifdef MB_CEF

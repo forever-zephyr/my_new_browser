@@ -34,7 +34,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## Planned Features
 - in progress · v0.5 交互与标签管理。对照 [评审](docs/analysis/chrome-ux-review.md) 修复地址编辑、链接打开与退出，完善工具栏、网站图标和右键菜单。新增按需页内查找和下载进度合并，验证见 tests/windows_activity.py 和 tests/windows_downloads.py。
-- in progress · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。待验证并继续开发本地快捷网站、书签栏和文件夹。
+- in progress · v0.6 地址联想与标签检索已接入，见 src/win32/omnibox.inl 和 tests/windows_local.py。已加入本地快捷网站、书签栏和单层文件夹，等待整体验证。
 - planned · v0.7 受保护的后台释放、资源视图、绘制和下载优化。
 - planned · v0.8 设置中心、临时隐私会话与站点权限。
 - planned · v0.9 扩展兼容性、密码管理评估与稳定性验证。

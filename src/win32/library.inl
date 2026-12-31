@@ -1,6 +1,7 @@
 Activity activity;
 std::vector<string> recentlyClosed;
 constexpr UINT_PTR ActivityTimer=21;
+unsigned activityRetries{};
 void persistActivity(){
     KillTimer(win,ActivityTimer);
     activity.tabs.clear();activity.pinned.clear();
@@ -15,7 +16,7 @@ void persistActivity(){
     save(root/L"activity.json",activity.dump());
 }
 void queueActivity(){
-    if(!quitting)SetTimer(win,ActivityTimer,600,nullptr);
+    if(!quitting){activityRetries=0;SetTimer(win,ActivityTimer,600,nullptr);}
 }
 void visit(const string& url){
     if(quitting||!is_url(url))return;
@@ -48,6 +49,11 @@ struct Library {
     void describe(){
         auto url=selectedUrl();
         SetDlgItemTextW(dialog,IDC_LIBRARY_DETAIL,url.empty()?L"没有匹配的网址":wide(url).c_str());
+        if(saved){
+            auto it=desktop.folders.find(url);
+            SetDlgItemTextW(dialog,IDC_FOLDER_NAME,it==desktop.folders.end()?L"":wide(it->second).c_str());
+            EnableWindow(GetDlgItem(dialog,IDC_FOLDER_APPLY),!url.empty());
+        }
         EnableWindow(GetDlgItem(dialog,IDOK),!url.empty());
         EnableWindow(GetDlgItem(dialog,IDC_LIBRARY_DELETE),!url.empty()&&(!saved||!syncing));
         EnableWindow(GetDlgItem(dialog,IDC_HISTORY_CLEAR),!activity.history.empty()||!recentlyClosed.empty());
@@ -60,6 +66,7 @@ struct Library {
         visible.clear();
         for(auto& url:saved?config.bookmarks:activity.history){
             auto line=wide(url);
+            if(saved&&desktop.folders.contains(url))line=L"["+wide(desktop.folders.at(url))+L"]   "+line;
             if(!filter.empty()&&FindStringOrdinal(FIND_FROMSTART,line.c_str(),-1,filter.c_str(),-1,TRUE)<0)continue;
             SendMessageW(list,LB_ADDSTRING,0,(LPARAM)line.c_str());
             visible.push_back(url);
@@ -81,9 +88,15 @@ struct Library {
             if(!url.empty()){target=url;EndDialog(dialog,IDOK);}
             return;
         }
+        if(id==IDC_FOLDER_APPLY&&saved&&!url.empty()){
+            auto next=desktop;
+            auto folder=utf8(value(GetDlgItem(dialog,IDC_FOLDER_NAME)));
+            if(folder.empty())next.folders.erase(url);else next.folders[url]=folder;
+            saveDesktop(std::move(next));bookmarksChanged();refresh();return;
+        }
         if(id==IDC_LIBRARY_DELETE&&saved&&!url.empty()&&!syncing){
             auto next=config;std::erase(next.bookmarks,url);
-            save(file,next.dump());config=std::move(next);updateBar();refresh();return;
+            save(file,next.dump());config=std::move(next);bookmarksChanged();updateBar();refresh();return;
         }
         auto previous=activity;
         if(id==IDC_HISTORY_RECORD)activity.record=!activity.record;
@@ -107,8 +120,9 @@ struct Library {
             self->dialog=h;
             if(self->saved){
                 SetWindowTextW(h,L"我的书签");
-                for(int id:{IDC_HISTORY_RECORD,IDC_HISTORY_CLEAR})ShowWindow(GetDlgItem(h,id),SW_HIDE);
-            }
+                for(int id:{IDC_HISTORY_RECORD,IDC_HISTORY_CLEAR,IDC_SESSION_RESTORE})ShowWindow(GetDlgItem(h,id),SW_HIDE);
+                SendDlgItemMessageW(h,IDC_FOLDER_NAME,EM_SETLIMITTEXT,32,0);
+            }else for(int id:{591,IDC_FOLDER_NAME,IDC_FOLDER_APPLY})ShowWindow(GetDlgItem(h,id),SW_HIDE);
             self->checks();self->refresh();return TRUE;
         }
         auto self=reinterpret_cast<Library*>(GetWindowLongPtrW(h,DWLP_USER));

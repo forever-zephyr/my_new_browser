@@ -1,5 +1,6 @@
 #include "browser.hpp"
 #include "activity.hpp"
+#include "desktop.hpp"
 #include <iostream>
 #include <random>
 using namespace mb;
@@ -22,6 +23,17 @@ int main(){
     auto path=fs::temp_directory_path()/("mb-"+std::to_string(std::random_device{}()))/"test.json";
     save(path,b.dump());save(path,a.dump());
     require(load(path).dump()==a.dump());
+    Desktop desk;
+    desk.sites={{"论坛","https://example.org/one"}};desk.plain=true;
+    desk.folders={{"https://example.org/one","常用"}};
+    auto layout=Desktop::parse(desk.dump());
+    require(layout.sites.at(0).name=="论坛"&&layout.plain&&layout.folders==desk.folders);
+    desk.sites.push_back(desk.sites[0]);rejects([&]{desk.dump();});
+    desk.sites[1].url="file:///unsupported";rejects([&]{desk.dump();});
+    desk.sites.clear();
+    for(int n=0;n<7;++n)desk.sites.push_back({"Site","https://example.org/"+std::to_string(n)});
+    rejects([&]{desk.dump();});
+    rejects([]{Desktop::parse("{}");});
     Activity activity;
     for(int i=0;i<350;++i)activity.visit("https://example.org/"+std::to_string(i));
     activity.visit("https://example.org/51");

@@ -37,3 +37,11 @@
 ## 2026-12-31 08:25 UTC · 地址联想与标签检索
 
 以 37df9b4 为基线。下一批使用 src/win32/omnibox.inl、本地 LISTBOX 和按需对话框。地址候选按打开页、书签和允许记录的历史排列，去重，最多 6 项。查找使用 FindStringOrdinal，不做网络请求。选择已打开的页面前重新确认标签 ID 与网址。tests/windows_local.py 计划从仅含书签、关闭记录但留有旧历史的目录启动，检查首页、本地候选、请求次数和标签搜索。此阶段等待 CI，仍未进行 Chrome 对照。
+
+## 2026-12-31 08:31 UTC · 复测与新标签页
+
+[52930564276](https://github.com/forever-zephyr/my_new_browser/actions/runs/52930564276) 完整版通过所有用例，包括并发下载与扩展七次启动。未复现一次启动无响应，未确定根因。发起 v0.5.0 全平台构建，使用通过的 37df9b4。
+
+[52930844505](https://github.com/forever-zephyr/my_new_browser/actions/runs/52930844505) 两档都通过 tests/windows_local.py。Windows CEF 的另一个测试在 HTTP 服务收到 /second 后未及时读到历史文件中的条目。没有证据表明是地址联想引起。可能的文件占用由 UI 计时器在保存失败时限次重试，补充超时诊断，不放宽断言。
+
+新增 desktop.json，限制 6 个 HTTP(S) 快捷方式、单层本机书签分组与纯色背景。tests/core.cpp 验证序列化与错误输入。tests/windows_local.py 拟验证编辑与删除、仅点击才加载、分组不写进同步配置。历史与书签、站点的访问范围互相独立。当前测试未覆盖系统高对比度和不同 DPI 切换。

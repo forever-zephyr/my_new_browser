@@ -105,7 +105,11 @@ def check(restored):
             c.wait(lambda:text(address)=="","blank new tab")
             field(main,107,second)
             ui.PostMessageW(ui.GetDlgItem(main,107),0x100,13,1)
-            c.wait(lambda:visited(second),"record second URL")
+            try:
+                c.wait(lambda:visited(second),"record second URL")
+            except AssertionError:
+                print("Local fixture after timeout",requests,ascii(text(address)),activity.read_bytes(),flush=True)
+                raise
             strip=ui.GetDlgItem(main,104)
             def drag(x,y):
                 ui.SendMessageW(strip,0x201,1,(20<<16)|x)

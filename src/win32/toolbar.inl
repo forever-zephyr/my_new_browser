@@ -147,6 +147,31 @@ void paintButton(const DRAWITEMSTRUCT& d){
     POINT mouse{};GetCursorPos(&mouse);ScreenToClient(d.hwndItem,&mouse);
     bool hot=PtInRect(&r,mouse),down=(d.itemState&ODS_SELECTED)!=0;
     bool focus=GetFocus()==d.hwndItem;
+    if(id>=BookmarkFirst&&id<=BookmarkFirst+10){
+        box(dc,r,white);
+        if(hot||focus||down)box(dc,r,field,10);
+        r.left+=px(8);r.right-=px(5);
+        label(dc,r,value(d.hwndItem),smallFont,focus?accent:ink,DT_LEFT);
+        return;
+    }
+    if(id==Customize){
+        box(dc,r,down||focus?accent:hot?field:white);
+        label(dc,r,L"自定义此页",smallFont,down||focus?white:accent);
+        return;
+    }
+    if(id>=SiteFirst&&id<SiteFirst+6){
+        box(dc,r,art::sky);
+        if(hot||down||focus)box(dc,r,field,12);
+        int mid=r.right/2;
+        auto name=value(d.hwndItem);
+        auto color=(id-SiteFirst)%3==0?accent:(id-SiteFirst)%3==1?RGB(14,133,121):RGB(130,91,190);
+        RECT circle{mid-px(17),px(4),mid+px(17),px(38)};
+        box(dc,circle,color,17);
+        auto initial=name.substr(0,!name.empty()&&IS_HIGH_SURROGATE(name[0])?2:1);
+        label(dc,circle,initial,font,(dark&&color==accent)?white:RGB(255,255,255));
+        label(dc,{px(2),px(39),r.right-px(2),r.bottom},name,smallFont,focus?accent:ink);
+        return;
+    }
     box(dc,r,bg);
     auto surface=bg;
     if(chip||hot||down||focus||id==SearchSubmit){
@@ -188,6 +213,7 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
     if(ctrl){
         if(key=='F'&&!shift&&!alt)return FindPage;
         if(key=='A'&&shift&&!alt)return SearchTabs;
+        if(key=='B'&&shift&&!alt)return ToggleBookmarks;
         if(key=='G'&&!alt)return shift?FindPreviousPage:FindNextPage;
 #ifdef MB_CEF
         if(key==VK_OEM_PLUS||key==VK_ADD)return ZoomIn;
