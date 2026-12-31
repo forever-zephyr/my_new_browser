@@ -64,6 +64,9 @@ struct Resources {
         EnableWindow(win,TRUE);
         DestroyWindow(dialog);
         SetForegroundWindow(win);
+#ifdef MB_CEF
+        if(!quitting&&!pages.empty()&&current().web)current().web->GetHost()->SetFocus(true);
+#endif
     }
     static LRESULT CALLBACK keys(HWND child,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
         if(m==WM_NCDESTROY)RemoveWindowSubclass(child,keys,1);

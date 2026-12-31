@@ -154,11 +154,26 @@ public:
     }
     IMPLEMENT_REFCOUNTING(BrowserApp);
 };
-class Client final : public CefClient,public CefDisplayHandler,public CefLifeSpanHandler,
+void hideBackgroundWindows(){
+    if(pages.empty()||quitting)return;
+    for(auto& tab:pages){
+        if(&tab==&current()||!tab.web)continue;
+        auto host=tab.web->GetHost();
+        if(!host)continue;
+        auto h=host->GetWindowHandle();
+        if(h&&(GetWindowLongPtrW(h,GWL_STYLE)&WS_VISIBLE))ShowWindow(h,SW_HIDE);
+    }
+}
+class Client final : public CefClient,public CefFocusHandler,public CefDisplayHandler,public CefLifeSpanHandler,
                      public CefFindHandler,public CefKeyboardHandler,public CefLoadHandler,public CefRequestHandler,public CefJSDialogHandler {
     int id;
 public:
     explicit Client(int id):id(id){}
+    CefRefPtr<CefFocusHandler> GetFocusHandler() override{return this;}
+    bool OnSetFocus(CefRefPtr<CefBrowser>,FocusSource source) override{
+        return quitting||pages.empty()||current().id!=id||
+               (source==FOCUS_SOURCE_NAVIGATION&&GetFocus()==bar&&current().editing);
+    }
     CefRefPtr<CefFindHandler> GetFindHandler() override{return this;}
     void OnFindResult(CefRefPtr<CefBrowser>,int,int count,const CefRect&,int ordinal,bool final) override{
         if(final||ordinal>0)inpage::result(id,ordinal,count);
@@ -228,6 +243,8 @@ public:
     void OnLoadingStateChange(CefRefPtr<CefBrowser>,bool loading,bool back,bool forward) override{
         if(auto p=findTab(id)){
             p->loading=loading;
+            // Chrome runtime may show its widget after OnAfterCreated returns.
+            if(p!=&current())hideBackgroundWindows();
             if(p==&current()){
                 EnableWindow(GetDlgItem(win,Back),back);EnableWindow(GetDlgItem(win,Next),forward);
                 InvalidateRect(GetDlgItem(win,Reload),nullptr,FALSE);
@@ -245,7 +262,10 @@ public:
                 if(auto frame=b->GetMainFrame())frame->LoadURL(pending);
             }
             if(p==&current()){showPage();}
-            else ShowWindow(b->GetHost()->GetWindowHandle(),SW_HIDE);
+            else{
+                ShowWindow(b->GetHost()->GetWindowHandle(),SW_HIDE);
+                PostMessageW(win,WM_APP+12,0,0);
+            }
         } else b->GetHost()->CloseBrowser(true);
     }
     void OnAddressChange(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> f,const CefString& s) override{
@@ -314,6 +334,7 @@ void showPage(){
     layout();
     auto& p=current();
 #ifdef MB_CEF
+    hideBackgroundWindows();
     auto host=p.web?p.web->GetHost():nullptr;
     HWND child=host?host->GetWindowHandle():nullptr;
     if(child!=visibleWeb){
@@ -872,6 +893,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(!quitting)createTab(*target,w!=0);
         return 0;}
 #ifdef MB_CEF
+    case WM_APP+12:hideBackgroundWindows();return 0;
     case WM_APP+8:
         if(!quitting){
             showPage();

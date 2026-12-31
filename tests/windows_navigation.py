@@ -67,7 +67,9 @@ def exercise(folder,base):
         def click_page(middle=False):
             widgets=[(kind(h),h) for h in visible(app.pid,main) if kind(h).startswith("chrome_")]
             print("Visible page windows",widgets,flush=True)
-            target=next(h for name,h in widgets if name.startswith("chrome_widgetwin"))
+            targets=[h for name,h in widgets if name.startswith("chrome_widgetwin")]
+            assert len(targets)==1,("only the selected page may be visible",widgets)
+            target=targets[0]
             point=(140<<16)|240 if middle else (190<<16)|300
             for message,flags in [(0x200,0),(0x207,16),(0x208,0)] if middle else [(0x200,0),(0x201,1),(0x202,0)]:
                 assert ui.PostMessageW(target,message,flags,point)
@@ -101,6 +103,7 @@ def exercise(folder,base):
             c.wait(lambda:ui.SendMessageW(ui.GetDlgItem(manager,635),0xf0,0,0)==int(enabled),"change memory mode")
             c.dismiss(manager,2)
         lazy(True)
+        time.sleep(.8)
         click_page(True)
         c.wait(lambda:ui.SendMessageW(tabs,0x1304,0,0)==3,"deferred tab")
         time.sleep(1)

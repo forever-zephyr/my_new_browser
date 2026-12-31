@@ -111,3 +111,7 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 09:27 UTC · 初次导航时序
 
 [52938610934](https://github.com/forever-zephyr/my_new_browser/actions/runs/52938610934) 的回环导航夹具请求列表为空，等待 /hold 超时，尚未触发新的按需加载用例。发现 ShowWindow 早于 startSession，外部能观察到主窗口时首个标签仍可能未初始化。尚不能确认是本次失败的唯一原因。将初始标签、地址和输入框的准备移到可见之前，在测试中断言第一次看到窗口时已有一个标签，输入和提交均被接受。补测两种 Windows 模式。
+
+## 2026-12-31 09:35 UTC · 后台窗口可见性
+
+[52939663786](https://github.com/forever-zephyr/my_new_browser/actions/runs/52939663786) 静态版通过，CEF 首次提交、重定向、图标与第一次中键成功，但开启延迟模式后第二次中键未增加标签。日志中首次可见 Chrome_WidgetWin_1 仅 1376870，第二次却同时出现 1638588 和 1376870，测试命中了前者。证明只检查选中索引和地址不够。增加后台窗口创建后、加载与切换时的隐藏校正，拦截后台页面抢焦点，资源窗口关闭后归还前台页面焦点。测试强制要求只有一个可见 Chromium 窗口，不通过选择特定窗口绕开。
