@@ -161,7 +161,17 @@ def check(restored):
             c.wait(lambda:not ui.IsWindowEnabled(ui.GetDlgItem(manager,633)),"protected page blocked")
             desktop=folder/"data/desktop.json"
             assert json.loads(desktop.read_bytes())["protectedSites"]==[first.rsplit("/",1)[0]]
-            time.sleep(2)
+            if (folder/"libcef.dll").exists():
+                def measured():
+                    listing=ui.GetDlgItem(manager,631)
+                    size=ui.SendMessageW(listing,0x18a,1,0)
+                    assert 0<size<32768
+                    line=ctypes.create_unicode_buffer(size+1)
+                    ui.SendMessageW(listing,0x189,1,ctypes.addressof(line))
+                    if " MiB " not in line.value:return False
+                    return int(line.value.split(" MiB ")[0].split()[-1])
+                size=c.wait(measured,"positive CEF main task memory")
+                print("Observed task footprint MiB",size,flush=True)
             capture(manager,"resources")
             c.dismiss(manager,2)
             send(138)

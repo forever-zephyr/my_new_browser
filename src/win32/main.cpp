@@ -719,7 +719,7 @@ void command(int id,int change){
         resetAddress();navigate(desktop.sites[id-SiteFirst].url);
     }
     else if(id==TabList)choosePage();
-    else if(id==ResourceView)Resources{}.show();
+    else if(id==ResourceView)resources.show();
     else if(id==SleepTabs)sleepBackground();
     else if(id==UpdateNow)checkUpdates(false);
     else if(id==UpdateAuto)toggleUpdates();

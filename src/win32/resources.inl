@@ -2,7 +2,7 @@
 struct Resources {
     HWND h{};
     std::vector<int> ids;
-    int target{};
+    ULONGLONG opened{};
 #ifdef MB_CEF
     CefRefPtr<CefTaskManager> manager;
 #endif
@@ -15,7 +15,8 @@ struct Resources {
         if(!manager||!p.web)return L"";
         auto key=manager->GetTaskIdForBrowserId(p.web->GetIdentifier());
         CefTaskInfo info;
-        if(key<0||!manager->GetTaskInfo(key,info)||info.memory<0)return L"采样中    ";
+        if(key<0||!manager->GetTaskInfo(key,info)||info.memory<=0)
+            return GetTickCount64()-opened<5000?L"采样中    ":L"暂无数据    ";
         return std::to_wstring(info.memory/1048576)+L" MiB    CPU "+
                std::to_wstring(int(std::round(info.cpu_usage)))+L"%    ";
 #else
@@ -57,10 +58,33 @@ struct Resources {
         SendMessageW(list,WM_SETREDRAW,TRUE,0);InvalidateRect(list,nullptr,TRUE);
         describe();
     }
+    void close(){
+        if(!h)return;
+        auto dialog=h;
+        EnableWindow(win,TRUE);
+        DestroyWindow(dialog);
+        SetForegroundWindow(win);
+    }
+    static LRESULT CALLBACK keys(HWND child,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
+        if(m==WM_NCDESTROY)RemoveWindowSubclass(child,keys,1);
+        if(m==WM_KEYDOWN){
+            HWND top=GetParent(child);
+            if(w==VK_ESCAPE){PostMessageW(top,WM_CLOSE,0,0);return 0;}
+            if(w==VK_TAB){SetFocus(GetNextDlgTabItem(top,child,GetKeyState(VK_SHIFT)<0));return 0;}
+            if(w==VK_RETURN){
+                int id=GetDlgCtrlID(child);
+                PostMessageW(top,WM_COMMAND,id==IDC_TASKS?IDOK:id,0);return 0;
+            }
+        }
+        return DefSubclassProc(child,m,w,l);
+    }
     static INT_PTR CALLBACK proc(HWND hwnd,UINT m,WPARAM w,LPARAM l)try{
         if(m==WM_INITDIALOG){
             auto self=reinterpret_cast<Resources*>(l);
             self->h=hwnd;SetWindowLongPtrW(hwnd,DWLP_USER,l);
+            self->opened=GetTickCount64();
+            for(int id:{IDC_TASKS,IDC_DISCARD,IDC_PROTECT,IDOK,IDCANCEL})
+                SetWindowSubclass(GetDlgItem(hwnd,id),keys,1,0);
 #ifdef MB_CEF
             self->manager=CefTaskManager::GetTaskManager();
             SetTimer(hwnd,1,1500,nullptr);
@@ -69,8 +93,14 @@ struct Resources {
         }
         auto self=reinterpret_cast<Resources*>(GetWindowLongPtrW(hwnd,DWLP_USER));
         if(!self)return FALSE;
+        if(m==WM_NCDESTROY){
+#ifdef MB_CEF
+            self->manager=nullptr;
+#endif
+            self->ids.clear();self->h=nullptr;return FALSE;
+        }
         if(m==WM_TIMER&&w==1){self->refresh();return TRUE;}
-        if(m==WM_CLOSE||(m==WM_COMMAND&&LOWORD(w)==IDCANCEL)){EndDialog(hwnd,IDCANCEL);return TRUE;}
+        if(m==WM_CLOSE||(m==WM_COMMAND&&LOWORD(w)==IDCANCEL)){self->close();return TRUE;}
         if(m!=WM_COMMAND)return FALSE;
         auto p=self->chosen();
         int id=LOWORD(w);
@@ -84,19 +114,23 @@ struct Resources {
             saveDesktop(std::move(next));self->refresh();return TRUE;
         }
         if(id==IDOK||(id==IDC_TASKS&&HIWORD(w)==LBN_DBLCLK)||id==IDC_DISCARD){
-            self->target=p->id;
-            EndDialog(hwnd,id==IDC_DISCARD?IDC_DISCARD:IDOK);return TRUE;
+            int target=p->id;
+            self->close();
+            p=findTab(target);
+            if(!p||quitting)return TRUE;
+            if(id==IDC_DISCARD){if(canDiscard(*p))sleepBackground(target);}
+            else {selected=int(p-pages.data());showPage();}
+            return TRUE;
         }
         return FALSE;
     }catch(const std::exception& e){MessageBoxW(hwnd,wide(e.what()).c_str(),L"标签页资源",MB_ICONWARNING);return TRUE;}
     void show(){
-        auto action=DialogBoxParamW(reinterpret_cast<HINSTANCE>(&__ImageBase),MAKEINTRESOURCEW(IDD_RESOURCES),win,proc,(LPARAM)this);
-#ifdef MB_CEF
-        manager=nullptr;
-#endif
-        auto p=findTab(target);
-        if(!p||quitting)return;
-        if(action==IDOK){selected=int(p-pages.data());showPage();}
-        else if(action==IDC_DISCARD&&canDiscard(*p))sleepBackground(target);
+        if(h){SetForegroundWindow(h);return;}
+        // A modal Win32 message loop can starve Chromium's sampling work.
+        if(!CreateDialogParamW(reinterpret_cast<HINSTANCE>(&__ImageBase),MAKEINTRESOURCEW(IDD_RESOURCES),
+                               win,proc,(LPARAM)this))throw Error("Cannot open resources");
+        EnableWindow(win,FALSE);
+        ShowWindow(h,SW_SHOW);SetFocus(GetDlgItem(h,IDC_TASKS));
     }
 };
+Resources resources;

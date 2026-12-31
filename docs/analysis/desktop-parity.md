@@ -87,3 +87,11 @@ android/app/src/main/java/org/mybrowser/app/MainActivity.java 在标签列表增
 ## 2026-12-31 09:03 UTC · 资源视图与站点保护
 
 在 7e16d01 上实现 Shift+Esc。参考固定版本 [cef_task_manager.h](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_task_manager.h)、[cef_types.h](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/internal/cef_types.h) 和 [观察器生命周期](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/libcef/browser/task_manager_impl.cc)。任务管理器构造时注册观察器，析构时解除。只在窗口打开时持有对象，按标签主任务读取内存和进程 CPU，阅读版只显示正文 UTF-8 大小。单个和批量手动休眠复用同一条件，排除保护来源。拟由 tests/windows_activity.py 先确认被保护的两个同源标签不重载，再解除保护并按原流程真实重载。对于跨进程表单和媒体使用状态，仍不能完整判断，暂不自动关闭。
+
+## 2026-12-31 09:08 UTC · v0.6.0 首次发布未通过
+
+[52935390009 首次尝试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52935390009/attempts/1) 任务 163888295911 的扩展回归在第五次启动、准备检查移除之前超时。30 秒未见测试网页响应，进程仍在。启动记录显示已越过 CefInitialize，CDB 主线程采样停在 ntdll!RtlAcquireSRWLockExclusive，调用方位于无完整符号的 libcef。此处不能根据导出符号名推断具体模块、死锁来源或归因于扩展。随后独立执行的导航、下载、查找、会话和本地候选测试通过。其余平台成功。gh run rerun 52935390009 --failed 重试相同源码，不改变标签、断言和总超时。
+
+## 2026-12-31 09:09 UTC · 资源数值复查
+
+[52936113802](https://github.com/forever-zephyr/my_new_browser/actions/runs/52936113802) 两档站点保护操作通过，阅读版截图 18316818388 显示两个受保护的 1 KiB 文本页。但完整版截图 18318086599 的两项内存都显示 0 MiB。核对 libcef/browser/task_manager_impl.cc，GetMemoryFootprintUsage 未返回值时该版本实际填写 0。不能据此断言网页不占内存。改为由原有消息循环驱动对话框，避免嵌套模态循环阻塞 CEF 采样。未取得有效值时先显示采样中、5 秒后显示暂无数据。新增页面主任务内存必须大于零的断言。
