@@ -241,3 +241,9 @@ v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的�
 [第二次尝试](https://github.com/forever-zephyr/my_new_browser/actions/runs/52958835554/attempts/2) 任务 163971767377 通过 Compact 及完整版界面回归，但 [启动样本](windows-52958835554-attempt2.json)（18328665770）仅 37/40。第 1、32、35 次分别为全新解压、搜索、自动首页。进程未退出，30 秒没有到达 created 和回环文档。三次 CDB 的 CrBrowserMain 栈均在 RtlAcquireSRWLockExclusive，libcef 相对最近导出的偏移为 0x262c3ca、0x2622a19、0x279f590，其他线程也有类似栈。SDK 使用 symbol_level=0，不能据导出名判断锁的归属。v1.0.1 不发布。
 
 按 ci/source-sdk.json 的 Chromium 版本核对 [堆采样参数](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/heap_profiling/in_process/heap_profiler_parameters.cc) 和 [启用条件](https://github.com/chromium/chromium/blob/f9bafaff6cd140ac12949071a417ed464f9808c5/components/heap_profiling/in_process/heap_profiler_controller.cc)。HeapProfilerReporting 默认可用，UNKNOWN 与稳定桌面渠道默认取 1% 而非非稳定渠道的 50%。不等同于主线程栈采样。基于 6f80da8 移除宿主不消费的堆采样报告，保留既有功能列表与可选的同站复用。没有证据说明采样是根因。tests/windows_startup.py 出现超时时仅打印能读取的子进程数量及是否有采样参数，不留原始命令行。计划以 CEF .stress 标签执行原来的 40 次和独立界面测试，不放宽时限或修改沙箱。
+
+## 2026-12-31 12:27 UTC · 退出时出现同一等待
+
+[52962876261](https://github.com/forever-zephyr/my_new_browser/actions/runs/52962876261) 使用 16c2b95，Windows 任务 163979901137。Compact、完整界面与全部 40 个文档和脚本回报通过，第 18 次复用配置收到脚本后退出超时，39/40 正常退出。[样本](windows-52962876261.json) 来自 18328583531，将超时字符串中的临时工作路径改成退出时限，后续由 tests/windows_stability.py 在输出时处理。5 个可读子进程均未发现堆采样参数，CDB 主线程仍停在同一组 libcef 偏移。关闭堆采样无法避免该等待。
+
+计划 gh workflow run windows-frame.yml，在 Ubuntu 24.04 Actions 下载校验过的本项目 v0.7.0 包。scripts/analysis/desktop-parity/frame_hints.py 用 Python 3 标准库读取同一自编内核的导出和 x64 函数范围，利用系统 objdump 只打印上述栈帧及邻近代码引用的构建期字符串，尝试找回模块线索。邻近字符串仅用于查源码，不作为函数名称或归因证据。无个人配置、用户数据或运行时内存输入。

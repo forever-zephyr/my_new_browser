@@ -90,7 +90,8 @@ def run(folder,base,row):
             time.sleep(.05)
         raise AssertionError("30 second deadline")
     except (AssertionError,TimeoutError,subprocess.TimeoutExpired) as exc:
-        row.update(result="failed",phase=phase,detail=str(exc)[:160])
+        detail=f"Exit timeout after {exc.timeout} seconds" if isinstance(exc,subprocess.TimeoutExpired) else str(exc)[:160]
+        row.update(result="failed",phase=phase,detail=detail)
         try:diagnostics(app,folder)
         except (subprocess.TimeoutExpired,OSError) as e:print("Diagnostic error",type(e).__name__)
     finally:

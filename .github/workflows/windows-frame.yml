@@ -1,0 +1,23 @@
+name: Identify CEF startup frames
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  identify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Identify source hints for the recorded wait stacks using our own release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=mybrowser-windows-cef-x64.zip
+          gh release download v0.7.0 --pattern "$name"
+          echo "ad9039f24335ab8574af5bb8bacc4f57981d1adf6a83ed9b6873c3ac3b7cb511  $name" | sha256sum -c -
+          unzip -p "$name" '*/libcef.dll' > libcef.dll
+          objdump --version
+          python3 scripts/analysis/desktop-parity/frame_hints.py
