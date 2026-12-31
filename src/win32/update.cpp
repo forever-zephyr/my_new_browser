@@ -248,7 +248,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int){
         require(GetModuleFileNameW(nullptr,path,32768)>0);
         auto root=std::filesystem::path(path).parent_path();
         auto lock=root/L".mb-update.lock";
-        HANDLE file=CreateFileW(lock.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,
+        HANDLE file=CreateFileW(lock.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,
             FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,nullptr);
         if(file==INVALID_HANDLE_VALUE){
             if(!automatic)message(L"更新正在进行，或当前目录不可写。");

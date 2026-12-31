@@ -110,7 +110,7 @@ public:
     void OnDownloadUpdated(CefRefPtr<CefBrowser>,CefRefPtr<CefDownloadItem> item,
                            CefRefPtr<CefDownloadItemCallback> control) override{
         if(!item->IsValid())return;
-        if(quitting){if(item->IsInProgress())control->Cancel();return;}
+        if(quitting&&item->IsInProgress()){control->Cancel();return;}
         auto t=lookup(item->GetId());
         if(!t)return; // May be notified before OnBeforeDownload or after clearing.
         t->active=item->IsInProgress();
@@ -125,7 +125,7 @@ public:
         if(pct>=0)t->progress+=L"  "+std::to_wstring(pct)+L"%";
         t->progress+=L"  "+std::to_wstring(item->GetReceivedBytes())+L" B";
         if(t->active&&!t->paused)t->progress+=L"  "+std::to_wstring(item->GetCurrentSpeed()/1024)+L" KiB/s";
-        if(!t->announced&&(!t->path.empty()||t->complete)){
+        if(!quitting&&!t->announced&&(!t->path.empty()||t->complete)){
             t->announced=true;
             PostMessageW(win,WM_COMMAND,Downloads,0);
         }

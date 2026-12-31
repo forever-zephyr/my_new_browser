@@ -45,3 +45,15 @@ P3 新增独立 mb-update.exe。Windows 打包步骤通过 tests/windows_update.
 ## 2026-12-31 00:35 UTC · 更新助手首次验证
 
 [52871219529](https://github.com/forever-zephyr/my_new_browser/actions/runs/52871219529) 在静态阅读版首个 corrupt 用例中通用验证失败，未产生可定位行号。增量 ZIP 生成测试、Linux、Windows CTest 已通过。改用显式 SHA-256 provider，系统 tar 使用 Unicode 工作目录和固定相对 ZIP 名，补充源码行号以及分阶段诊断。另加 WinHTTP 请求公开 latest 元数据、下载阅读版 ZIP 和核对摘要的联网用例，待验证。
+
+## 2026-12-31 00:37 UTC · 真实联网检查
+
+[52871602492](https://github.com/forever-zephyr/my_new_browser/actions/runs/52871602492) 的 Windows 静态任务 163678290250 通过。原生 WinHTTP 下载 v0.3.1 的阅读版 ZIP，共 301934 字节，SHA-256 为 c4e35befefa19e1fabbbfa92a84cf03862146d69fcc256fd18d94ade72e797b7，与 GitHub Release 的摘要一致。三个场景均通过，覆盖拒绝损坏、文件占用回滚和运行中助手的替换。两项代码调整同时生效，未单独归因上轮失败。正式构建将额外从浏览器菜单启动打包助手，检查手动联网结果和拒绝开启自动更新后无设置写入。
+
+### 再验步骤
+
+在仓库根目录由 .github/workflows/release.yml 的 Windows 2022 任务依次调用 ./ci/windows.ps1 static 和 cef 的 prepare、compile、link、package、launch 阶段。package 执行 python -u tests/windows_update.py 对应档位。launch 解压 ZIP 至隔离目录，调用 tests/windows*.py 操作真实窗口。发行任务在 Ubuntu 24.04 从上一稳定版获取两个 ZIP，执行 python3 ci/windows_delta.py previous、python3 tests/bundles.py、python3 ci/package.py 及 sha256sum -c SHA256SUMS。差分只支持完整安装目录，不包含配置。实测界面见 52870283768 的 screen-cef/night.png 与 history.png，后者可见 SECOND 匹配 /second。
+
+## 2026-12-31 00:41 UTC · 两档更新执行验证
+
+同轮 CEF 任务 163678290162 通过损坏、文件占用、成功替换三种场景，弹窗三次、附件校验、恢复和休眠通过。休眠前后分别是 7 进程 206422016 字节和 5 进程 135323648 字节。八个本地标签未新增主页请求，进程数保持 6，私有内存增加 0.68 MiB。以此为 v0.4.0 正式验证基线。旧版 v0.3.1 没有更新助手，首次迁移使用完整 ZIP。
