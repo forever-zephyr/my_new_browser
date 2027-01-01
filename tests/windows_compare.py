@@ -135,8 +135,13 @@ def native(root,row):
         (path/"data").mkdir()
         (path/"data/desktop.json").write_text(json.dumps(dict(schema=1,sites=[],folders={},
             bookmarkBar=False,showSites=True,plain=False,reuseSiteProcesses=row["mode"]=="reuse")))
+    tracing=row["mode"] in ("baseline","candidate")
+    env=dict(os.environ,MB_STARTUP_TRACE="1") if tracing else os.environ
+    tick=ctypes.windll.kernel32.GetTickCount64
+    tick.restype=ctypes.c_ulonglong
+    start_tick=tick()
     t=time.monotonic()
-    app=subprocess.Popen([path/"mybrowser.exe"],cwd=path)
+    app=subprocess.Popen([path/"mybrowser.exe"],cwd=path,env=env)
     try:
         c=Controls(app,None)
         h=c.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mynewbrowser"
@@ -150,7 +155,17 @@ def native(root,row):
             cmd(108)
         workload(row,lambda:cmd(105),visit,lambda i:cmd(200+i))
         assert send_checked(ui.GetDlgItem(h,104),0x1304,0,0)==10
-        if row["mode"] in ("baseline","candidate"):
+        if tracing:
+            timestamps={}
+            for line in (path/"startup.log").read_text().splitlines():
+                when,stage=line.split(" ",1)
+                timestamps.setdefault(stage,int(when))
+            row["prepare_total_ms"]=timestamps["prepared"]-start_tick
+            row["init_ms"]=timestamps["initialized"]-timestamps["prepared"]
+            row["widgets_ms"]=timestamps["message loop"]-timestamps["initialized"]
+            if "host entry" in timestamps:
+                row["pre_host_ms"]=timestamps["host entry"]-start_tick
+                row["file_access_ms"]=timestamps["prepared"]-timestamps["paths"]
             # Revisit an early tab. Selection order, not strip position, decides who stays.
             cmd(201)
             for choice in (7,6):

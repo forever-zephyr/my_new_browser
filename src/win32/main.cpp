@@ -87,12 +87,12 @@ void tryExit();
 #ifdef MB_CEF
 extensions::Manager extensionManager;
 // Host-only diagnostics keep Chromium's production logging level and never record URLs.
-void checkpoint(const char* stage,int tab=0){
+void checkpoint(const char* stage,int tab=0,ULONGLONG when=0){
     static const bool enabled=GetEnvironmentVariableW(L"MB_STARTUP_TRACE",nullptr,0)>0||
                               GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0;
     if(!enabled)return;
     std::ofstream log(root.parent_path()/L"startup.log",std::ios::app);
-    log<<GetTickCount64()<<" "<<stage;
+    log<<(when?when:GetTickCount64())<<" "<<stage;
     if(tab)log<<" tab="<<tab;
     log<<"\n";
 }
@@ -1154,7 +1154,7 @@ int run(HINSTANCE instance){
     if(links)SetWindowSubclass(links,controlProc,1,0);
     // Publish the window only after the selected tab and its edit controls
     // agree. A first keystroke must not race the initial address update.
-    buildBookmarks();layout();
+    buildBookmarks(); // startSession lays out the selected tab once.
 #ifdef MB_CEF
     checkpoint("window ready");
 #endif
@@ -1208,17 +1208,24 @@ INT_PTR mb::dialogColors(HWND dialog,UINT message,WPARAM w,LPARAM l){
 }
 #ifdef MB_CEF
 CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_version_info_t*)try{
+    auto entry=GetTickCount64();
     CefMainArgs args(h);
     int code=CefExecuteProcess(args,nullptr,sandbox);
     if(code>=0)return code;
     if(!sandbox)return 2;
+    auto browser=GetTickCount64();
     paths();
+    checkpoint("host entry",0,entry);
+    checkpoint("browser process",0,browser);
+    checkpoint("paths");
     mb::cef_files::prepare(root.parent_path());
     checkpoint("prepared");
     CefSettings settings;
     CefString(&settings.root_cache_path)=(root/L"chromium").wstring();
     CefString(&settings.cache_path)=(root/L"chromium"/L"default").wstring();
     settings.command_line_args_disabled=true;
+    // Candidate measurement only. Keep the JIT, site isolation and sandbox.
+    CefString(&settings.javascript_flags)="--optimize-for-size";
     if(GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0){
         CefString(&settings.log_file)=(root.parent_path()/L"cef-test.log").wstring();
         settings.log_severity=LOGSEVERITY_VERBOSE;
