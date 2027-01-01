@@ -48,12 +48,7 @@ void tabMenu(int id,POINT where){
     p=findTab(id);if(!p||quitting)return;
     if(action==Pin)pinTab(id);
     else if(action==Duplicate||action==NewRight){
-        createTab(action==Duplicate?p->url:string{},false,p->temporary);
-        if(auto source=findTab(id)){
-            int pos=int(source-pages.data())+1;
-            while(pos<int(pages.size())&&pages[pos].pinned)++pos;
-            moveTab(selected,pos);
-        }
+        createTab(action==Duplicate?p->url:string{},false,p->temporary,id);
     }
     else if(action==Unload)sleepBackground(id);
 #ifdef MB_CEF

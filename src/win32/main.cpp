@@ -78,7 +78,7 @@ void note(const string& s);
 void error(const string& s){MessageBoxW(win,wide(s).c_str(),caption.c_str(),MB_OK|MB_ICONWARNING);}
 void layout();
 void navigate(string url,bool remember=true);
-void createTab(string url,bool background=false,bool temporary=false);
+void createTab(string url,bool background=false,bool temporary=false,int afterId=0);
 void tabMenu(int id,POINT point);
 void moveTab(int from,int to);
 void resetAddress();
@@ -87,6 +87,29 @@ void showPage();
 void tryExit();
 #ifdef MB_CEF
 extensions::Manager extensionManager;
+// Only a pristine, argument-free first launch can enter this state. Until
+// Chromium starts, the window owns blank tabs and native edit controls only.
+bool nativeOnly=false;
+MSG firstCommand{};
+bool deferFirstCommand(UINT message,WPARAM w,LPARAM l){
+    if(!nativeOnly)return false;
+    if(message==WM_COMMAND){
+        int id=LOWORD(w);
+        if(id==Address||id==SearchBox||id==FocusAddress||id==Add||id==Remove||
+           id==NextTab||id==PrevTab||id==MovePrevious||id==MoveNext||
+           (id>=SelectAt&&id<CloseAt+64))return false;
+    }else if(message==SubmitEdit||message==SubmitNew){
+        auto input=reinterpret_cast<HWND>(l);
+        if((input!=bar&&input!=search)||pages.empty()||current().id!=int(w))return true;
+        if(value(input).find_first_not_of(L" \t\r\n　")==wstring::npos){SetFocus(input);return true;}
+    }else return false;
+    if(!firstCommand.message){
+        firstCommand={win,message,w,l};
+        // Wake GetMessage even for synchronous SendMessage from a native control.
+        PostMessageW(win,WM_NULL,0,0);
+    }
+    return true;
+}
 // Host-only diagnostics keep Chromium's production logging level and never record URLs.
 void checkpoint(const char* stage,int tab=0,ULONGLONG when=0){
     static const bool enabled=GetEnvironmentVariableW(L"MB_STARTUP_TRACE",nullptr,0)>0||
@@ -519,7 +542,7 @@ void navigate(string url,bool remember){
     }
     updateBar();
 }
-void createTab(string url,bool background,bool temporary){
+void createTab(string url,bool background,bool temporary,int afterId){
     if(pages.size()>=64) throw Error("64 tabs open");
     Tab tab{++lastId};
 #ifdef MB_CEF
@@ -544,8 +567,14 @@ void createTab(string url,bool background,bool temporary){
     }
 #endif
     int previous=selected;
-    pages.push_back(std::move(tab));selected=int(pages.size())-1;
-    try{if(!url.empty())navigate(url);}catch(...){pages.pop_back();selected=previous;throw;}
+    int pos=int(pages.size());
+    if(auto source=findTab(afterId)){
+        pos=int(source-pages.data())+1;
+        while(pos<int(pages.size())&&pages[pos].pinned)++pos;
+    }
+    pages.insert(pages.begin()+pos,std::move(tab));selected=pos;
+    try{if(!url.empty())navigate(url);}
+    catch(...){pages.erase(pages.begin()+pos);selected=previous;throw;}
     showPage();
     if(url.empty())SetFocus(bar);
 }
@@ -1002,6 +1031,9 @@ void command(int id,int change){
     }
 }
 LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
+#ifdef MB_CEF
+    if(nativeOnly&&h==win&&deferFirstCommand(m,w,l))return 0;
+#endif
     switch(m){
     case WM_GETMINMAXINFO: ((MINMAXINFO*)l)->ptMinTrackSize={px(640),px(420)};return 0;
     case WM_ERASEBKGND:return 1;
@@ -1110,6 +1142,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case WM_CLOSE:
         if(quitting)return 0;
 #ifdef MB_CEF
+        if(nativeOnly){quitting=true;DestroyWindow(h);return 0;}
         if(downloads&&downloads->busy()&&MessageBoxW(win,L"仍有下载任务，确定取消下载并退出？",L"退出浏览器",
             MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return 0;
 #endif
@@ -1125,7 +1158,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case WM_DESTROY:
         if(updateProcess){CloseHandle(updateProcess);updateProcess=nullptr;}
 #ifdef MB_CEF
-        CefQuitMessageLoop();
+        if(nativeOnly)PostQuitMessage(0);else CefQuitMessageLoop();
 #else
         PostQuitMessage(0);
 #endif
@@ -1133,10 +1166,13 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     }
     return DefWindowProcW(h,m,w,l);
 }catch(const std::exception& e){error(e.what());return 0;}
-int run(HINSTANCE instance){
+void createWindowUI(HINSTANCE instance){
     INITCOMMONCONTROLSEX init{sizeof(init),ICC_STANDARD_CLASSES};
     init.dwICC|=ICC_WIN95_CLASSES;
     InitCommonControlsEx(&init);
+#ifdef MB_CEF
+    if(!nativeOnly)
+#endif
     config=load(file);
     desktop.pruneBookmarks(config.bookmarks);
     try{if(fs::exists(root/L"theme.txt"))theme(read(root/L"theme.txt")=="dark");}
@@ -1216,12 +1252,24 @@ int run(HINSTANCE instance){
     buildBookmarks(); // startSession lays out the selected tab once.
 #ifdef MB_CEF
     checkpoint("window ready");
+    if(nativeOnly)createTab("");else
 #endif
     startSession();
     ShowWindow(win,SW_SHOW);
     if(current().url.empty())SetFocus(bar);
+}
+void releaseWindowUI(){
+    for(auto f:{font,searchFont,smallFont,brand})DeleteObject(f);
+    DeleteObject(paper);
+}
+int run(HINSTANCE instance){
+    if(!win)createWindowUI(instance);
     if(automaticUpdates())checkUpdates(true);
 #ifdef MB_CEF
+    if(firstCommand.message){
+        note("");
+        PostMessageW(win,firstCommand.message,firstCommand.wParam,firstCommand.lParam);
+    }
     checkpoint("message loop");
     CefRunMessageLoop();
     pages.clear(); // Release the last temporary request context before CefShutdown.
@@ -1229,8 +1277,7 @@ int run(HINSTANCE instance){
     MSG msg;
     while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
 #endif
-    for(auto f:{font,searchFont,smallFont,brand})DeleteObject(f);
-    DeleteObject(paper);
+    releaseWindowUI();
     return 0;
 }
 void paths(){
@@ -1268,6 +1315,33 @@ INT_PTR mb::dialogColors(HWND dialog,UINT message,WPARAM w,LPARAM l){
 #ifdef MB_CEF
 CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_version_info_t*)try{
     auto entry=GetTickCount64();
+    // Do not load shell or UI libraries in a sandbox child. Anything except
+    // the bare executable path follows CEF's normal dispatcher immediately.
+    wchar_t exe[32768]{};
+    DWORD length=GetModuleFileNameW(nullptr,exe,32768);
+    const wchar_t* line=GetCommandLineW();
+    if(sandbox&&length&&length<32768&&line&&
+       (!wcscmp(line,exe)||wstring(line)==L"\""+wstring(exe)+L"\"")){
+        auto data=fs::path(exe).parent_path()/L"data";
+        if(!fs::exists(data)){
+            root=data;file=root/L"settings.json";
+            nativeOnly=true;
+            checkpoint("native start");
+            createWindowUI(h);
+            checkpoint("native input");
+            MSG msg{};
+            while(!firstCommand.message&&!quitting&&GetMessageW(&msg,nullptr,0,0)>0){
+                TranslateMessage(&msg);DispatchMessageW(&msg);
+            }
+            if(quitting||!firstCommand.message){
+                pages.clear();releaseWindowUI();return 0;
+            }
+            if(fs::exists(root))throw Error("配置目录已由其他进程创建，请重新打开浏览器。");
+            note("首次启动 Chromium，正在准备网页…");
+            UpdateWindow(status);
+        }
+    }
+    auto dispatch=GetTickCount64();
     CefMainArgs args(h);
     int code=CefExecuteProcess(args,nullptr,sandbox);
     if(code>=0)return code;
@@ -1275,6 +1349,7 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     auto browser=GetTickCount64();
     paths();
     checkpoint("host entry",0,entry);
+    checkpoint("dispatch",0,dispatch);
     checkpoint("browser process",0,browser);
     checkpoint("paths");
     mb::cef_files::prepare(root.parent_path());
@@ -1292,6 +1367,8 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     CefRefPtr<CefApp> app=new BrowserApp(std::move(folders),desktop.reuseSiteProcesses);
     if(!CefInitialize(args,settings,app,sandbox))return CefGetExitCode();
     checkpoint("initialized");
+    if(quitting){CefShutdown();releaseWindowUI();return 0;}
+    nativeOnly=false;
     downloads=new DownloadManager;
     int statusCode=run(h);
     downloads=nullptr;

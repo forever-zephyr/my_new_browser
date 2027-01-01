@@ -162,10 +162,15 @@ def native(root,row):
                 timestamps.setdefault(stage,int(when))
             row["prepare_total_ms"]=timestamps["prepared"]-start_tick
             row["init_ms"]=timestamps["initialized"]-timestamps["prepared"]
-            row["widgets_ms"]=timestamps["message loop"]-timestamps["initialized"]
+            if "native input" in timestamps:
+                row["widgets_ms"]=timestamps["native input"]-timestamps["native start"]
+                row["native_input_ms"]=timestamps["native input"]-start_tick
+                row["waiting_for_command_ms"]=timestamps["dispatch"]-timestamps["native input"]
+            else:
+                row["widgets_ms"]=timestamps["message loop"]-timestamps["initialized"]
             if "host entry" in timestamps:
                 row["pre_host_ms"]=timestamps["host entry"]-start_tick
-                row["execute_ms"]=timestamps["browser process"]-timestamps["host entry"]
+                row["execute_ms"]=timestamps["browser process"]-timestamps.get("dispatch",timestamps["host entry"])
                 row["paths_ms"]=timestamps["paths"]-timestamps["browser process"]
                 row["file_access_ms"]=timestamps["prepared"]-timestamps["paths"]
             # Revisit an early tab. Selection order, not strip position, decides who stays.
