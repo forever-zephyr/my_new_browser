@@ -89,6 +89,8 @@ try { python -u tests/windows_local.py "$another/$name" }
 catch { $failed+="local"; Write-Warning $_ }
 try { python -u tests/windows_preferences.py "$another/$name" $Flavor }
 catch { $failed+="preferences"; Write-Warning $_ }
+try { python -u tests/windows_recent.py "$another/$name" }
+catch { $failed+="selective sleep"; Write-Warning $_ }
 if ($Flavor -eq "cef"){
     try { python -u tests/windows_temporary.py "$another/$name" }
     catch { $failed+="temporary"; Write-Warning $_ }

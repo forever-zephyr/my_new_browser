@@ -4,11 +4,15 @@ Windows 用户需要正常浏览网页、执行脚本、加载本地扩展，可
 
 ## 本版变化
 
-Windows 重新编译了 Chromium 150.0.7871.323，关闭 CEF 非官方构建额外添加的指针实例调试记录，保留 BackupRefPtr、浏览器沙箱和站点隔离。[新内核验收](https://github.com/forever-zephyr/my_new_browser/actions/runs/52965325331) 已完成四组共 40 次启动、首次导航、脚本执行和退出。旧版曾偶发等待，有限回归不能证明所有环境都已解决。此次内核 DLL 有变化，从 v0.7.0 升级的增量包也会包含整个 DLL。
+**保留最近 3 个网页**。按 Ctrl+, 打开“性能”，或直接从主菜单选择。确认后休眠更早查看的后台网页，不会自动定时清理。固定、受保护、临时和未查看的网页额外保留。休眠后切回需要重载，请先保存表单和播放进度。
 
-按 **Ctrl+,** 打开原生设置窗口，集中管理启动、外观、性能、隐私和更新。现在可以保留自定义首页，同时选择从本地新标签页启动。页内查找时按 Shift+Esc 也能打开资源窗口，关闭后回到查找框。
+**设置窗口跟随深浅主题**，侧栏增加图标，原生按钮、单选框和复选框统一配色。实际截图见 windows-settings.png、windows-settings-night.png 和 windows-performance.png。
 
-**Windows 完整版和 Compact 新增临时标签。** 按 Ctrl+Shift+N 打开。临时标签共享独立的内存存储，最后一个关闭后结束，浏览器不会把临时网址写入历史、会话和最近关闭列表。两种标签仍在同一个窗口中。手动下载的文件、下载列表和网站端记录可能保留。
+Windows 首次打开网页时直接使用实际窗口尺寸，页面创建后跳过重复布局。后台加载事件只检查对应标签的窗口。保留 v1.0.2 的 Chromium SDK、沙箱和站点隔离。
+
+## 浏览与隐私
+
+**Ctrl+Shift+N** 打开临时标签。临时标签共享独立的内存存储，最后一个关闭后结束，浏览器不会把临时网址写入历史、会话和最近关闭列表。下载文件、下载列表和网站端记录可能保留。
 
 **网站权限** 可以查看、阻止或恢复当前 HTTPS 或本地回环来源的通知、麦克风和摄像头设置。授权仍由 Chromium 和系统控制。更改后请刷新网页。实际截图见 windows-settings.png、windows-temporary.png 和 windows-permissions.png。
 
@@ -30,13 +34,13 @@ Windows 新标签页可以保存 6 个常用网站、隐藏快捷方式或使用
 
 **Ctrl+H** 查看历史与设置启动恢复，**Ctrl+Shift+O** 管理书签，**Ctrl+Shift+T** 重开关闭的网页。手动休眠和取消退出后的页面重载可能丢失表单或媒体进度，请先保存工作。
 
-首次升级请下载下表中的完整 ZIP。名称带 -from- 的增量 ZIP 只包含变化文件，供更新器使用，无法独立启动。同版本的 Compact、完整版、阅读版分别更新，首次提供 Compact 时请下载完整的 Compact ZIP。完整 Windows ZIP 含 mb-update.exe，可手动检查更新或选择开启自动更新。更新从 GitHub 正式发布下载，核对 SHA-256，退出后替换文件。自动更新默认关闭。
+首次使用请下载下表中的完整 ZIP。名称带 -from- 的增量 ZIP 只包含变化文件，供更新器使用，无法独立启动。可分别从 v1.0.2 的 Compact、完整版、阅读版更新到对应版本。完整 Windows ZIP 含 mb-update.exe，可手动检查更新或选择开启自动更新。更新从 GitHub 正式发布下载，核对 SHA-256，退出后替换文件。自动更新默认关闭。
 
 Windows 完整版和 Compact 继续使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52965325331-1)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
 
 原生 Win32 工具栏和本地新标签页保留，网页子窗口交由 CEF Chrome 运行模式管理。请解压到自己可写的 NTFS 目录。程序为 Chromium 沙箱设置指定运行文件的读取或执行权限，不向配置目录授予该权限。
 
-[同机内存、响应和休眠实测](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/chrome-ux-review.md) 包括 v0.7.0 数据。下方 windows-resources.png、windows-suggestions.png 和 windows-find.png 展示本版 Windows 的实际窗口。
+[同机内存、响应和休眠实测](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/chrome-ux-review.md) 包含历次测量与测试边界。下方 windows-resources.png、windows-suggestions.png 和 windows-find.png 展示本版 Windows 的实际窗口。
 
 ## 选择一个压缩包
 

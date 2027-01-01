@@ -208,6 +208,8 @@ Windows 新标签页右下角的“自定义此页”可保存最多 6 个网站
 
 ### Windows 资源与站点保护
 
+**同时读多个网站时**，按 **Ctrl+, → 性能 → 保留最近 3 个网页，休眠更早的…**。先确认数量再释放内存。按最近查看次序保留普通网页，拖动标签不影响顺序。固定、受保护、临时、未查看的后台页等会额外保留。此操作只执行一次。切回已休眠的标签会重新加载，可能丢失表单或播放进度，请先保存工作。
+
 按 **Shift+Esc** 打开“标签页资源”。可切换标签、对选中站点开启保护或手动休眠后台网页。保护按协议、主机及端口生效，覆盖该来源下所有路径，保存在本地 desktop.json。它只阻止本应用的休眠操作。完整版的主任务可能共用进程，显示值不要相加。阅读版只显示提取文本的大小。
 
 Windows 完整版的“标签页资源”窗口可选“节省内存，后台链接选中后再加载”。默认关闭。打开后，中键等方式新建的后台链接先保留网址，选中时才加载。受保护站点、前台链接和已加载网页保持原行为。例如先中键打开一批文章，再逐个阅读。第一次切换到待加载的标签需要等待网页响应。[查看资源窗口](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/windows-resources.png)。
@@ -215,6 +217,8 @@ Windows 完整版的“标签页资源”窗口可选“节省内存，后台链
 v1.0.2 五轮测试中，中键打开九个后台链接后，默认立即加载占用 485 MiB，选中后加载占用 148 MiB。后者此时尚未访问九个目标页面。首次选中到本地测试页脚本回报约 172 毫秒。实际等待时间随网站和网络变化。
 
 ### Windows 设置中心
+
+[浅色设置](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-settings.png) · [深色设置](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-settings-night.png) · [性能选项](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-performance.png)
 
 使用菜单 → 设置或按 Ctrl+, 打开启动与首页、外观、性能、隐私与网站、工具与更新。启动时可选择本地新标签页、首页或恢复上次标签。填写完整的 HTTP(S) 网址后点“保存网址”，保留首页按钮的目标。其他开关更改时立即保存。关闭历史记录只影响后续记录和历史联想，已保存的历史、会话和网站数据仍可能保留。
 

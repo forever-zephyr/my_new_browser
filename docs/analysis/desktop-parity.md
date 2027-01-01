@@ -285,3 +285,7 @@ v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的�
 ### 2027-01-01 02:58 UTC · 设置中心
 
 892dcab 的 [Windows 候选任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/53078805083) 已通过 SDK 取用与宿主编译，集成测试未完成。复看 v1.0.2 产物 18375970285 的 performance.png。选择项有圆角底色，但其余按钮使用灰色系统控件。继续保留原生的单选、复选、按键与命令处理，仅在设置打开期间重绘。计划在静态阅读版与 CEF 版运行 tests/windows_preferences.py，检查主题文件、原生选中状态、页签切换、休眠入口、重启后回读。tests/window_capture.ps1 将核验明暗两套侧栏和内容区颜色。高对比度模式回退到系统控件配色，尚未实机测试。
+
+### 2027-01-01 03:04 UTC · 首次截图与混合场景
+
+[621bcbd](https://github.com/forever-zephyr/my_new_browser/actions/runs/53079097173) 的静态阅读版通过，产物 18377515796。查看 preferences.png 和 settings-night.png，侧栏、按钮和深浅色正确，但焦点线框过宽，网址编辑框仍有系统凹边。调整焦点提示和输入框内边距。新增 tests/windows_recent.py，临时启动两个回环 HTTP 服务器，恢复六个页面，其中一个固定、一个按来源保护。CEF 版另开临时标签。重访 4、2、3 后取消一次再确认，检查只有 5 重载且临时页不写入会话。待两种构建运行。额外拆分 OnAfterCreated 的焦点处理，避免重复调用整窗布局，保留恢复会话写入。

@@ -13,7 +13,15 @@ struct PreferenceCenter {
         box(dc,railRect,rail());
         RECT heading{132,38,427,39};MapDialogRect(hwnd,&heading);
         heading.bottom=heading.top+px(1);
-        box(dc,heading,strip);
+        box(dc,heading,dark?field:strip);
+        auto input=GetDlgItem(hwnd,IDC_PREF_URL);
+        if(input&&(GetWindowLongPtrW(input,GWL_STYLE)&WS_VISIBLE)){
+            RECT rect{132,137,353,158};MapDialogRect(hwnd,&rect);
+            bool focused=GetFocus()==input;
+            box(dc,rect,focused?accent:dark?field:strip,12);
+            int edge=px(focused?2:1);
+            InflateRect(&rect,-edge,-edge);box(dc,rect,field,11);
+        }
         RECT brandRect{12,10,112,35};MapDialogRect(hwnd,&brandRect);
         art::icon(dc,Tabs,brandRect.left+px(18),(brandRect.top+brandRect.bottom)/2,px(32),accent);
         brandRect.left+=px(44);
@@ -30,10 +38,12 @@ struct PreferenceCenter {
         bool keyboard=focused&&!(SendMessageW(child,WM_QUERYUISTATE,0,0)&UISF_HIDEFOCUS);
         box(dc,r,white);
         if(radio||style==BS_AUTOCHECKBOX){
+            if(keyboard)box(dc,r,field,10);
             bool checked=SendMessageW(child,BM_GETCHECK,0,0)==BST_CHECKED;
             auto tint=!enabled?muted:checked||focused?accent:muted;
             int mid=r.bottom/2;
             RECT mark{px(2),mid-px(9),px(20),mid+px(9)};
+            if(keyboard)OffsetRect(&mark,px(4),0);
             box(dc,mark,tint,radio?9:5);
             InflateRect(&mark,-px(2),-px(2));
             if(!checked||radio)box(dc,mark,down?highlight():white,radio?7:3);
@@ -46,17 +56,20 @@ struct PreferenceCenter {
                 art::PointF points[]={{2,7},{5,10},{12,3}};
                 g.path(points,3,false);SelectObject(g.dc,old);DeleteObject(pen);
             }
-            r.left=px(31);
+            r.left=px(34);
             label(dc,r,value(child),font,enabled?ink:muted,DT_LEFT);
         }else{
             bool primary=enabled&&(id==IDOK||id==IDC_PREF_SAVE);
+            if(keyboard){
+                box(dc,r,accent,20);InflateRect(&r,-px(2),-px(2));
+                box(dc,r,white,18);InflateRect(&r,-px(2),-px(2));
+            }
             box(dc,r,primary?accent:down||focused?highlight():field,20);
             if(primary&&down){
                 InflateRect(&r,-px(3),-px(3));box(dc,r,highlight(),17);
             }
             label(dc,r,value(child),font,!enabled?muted:primary&&!down?white:accent);
         }
-        if(keyboard){InflateRect(&r,-px(3),-px(3));DrawFocusRect(dc,&r);}
     }
     // Only replace painting. Win32 still handles focus, keyboard, accessibility and BM_CLICK.
     static LRESULT CALLBACK buttonProc(HWND child,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
@@ -155,7 +168,7 @@ struct PreferenceCenter {
         auto title=value(GetDlgItem(h,id));
         SetDlgItemTextW(h,IDC_PREF_HEADING,title.c_str());
         SetDlgItemTextW(h,IDC_PREF_NOTE,notes[id-IDC_PREF_START]);
-        for(int i=IDC_PREF_START;i<=IDC_PREF_TOOLS;++i)InvalidateRect(GetDlgItem(h,i),nullptr,TRUE);
+        RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
     }
     void updateActivity(int id){
         auto previous=activity;
@@ -220,6 +233,12 @@ struct PreferenceCenter {
             self->highContrast=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0)&&
                                (hc.dwFlags&HCF_HIGHCONTRASTON);
             if(!self->highContrast){
+                auto input=GetDlgItem(hwnd,IDC_PREF_URL);
+                SetWindowLongPtrW(input,GWL_STYLE,GetWindowLongPtrW(input,GWL_STYLE)&~WS_BORDER);
+                SetWindowLongPtrW(input,GWL_EXSTYLE,GetWindowLongPtrW(input,GWL_EXSTYLE)&~WS_EX_CLIENTEDGE);
+                RECT inner{139,143,346,154};MapDialogRect(hwnd,&inner);
+                SetWindowPos(input,nullptr,inner.left,inner.top,inner.right-inner.left,inner.bottom-inner.top,
+                             SWP_FRAMECHANGED|SWP_NOZORDER|SWP_NOACTIVATE);
                 for(auto child=GetWindow(hwnd,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)){
                     if(GetDlgCtrlID(child)<IDC_PREF_LOCAL&&GetDlgCtrlID(child)!=IDOK)continue;
                     wchar_t name[32]{};
@@ -247,12 +266,16 @@ struct PreferenceCenter {
                 tint=GetSysColor(active?COLOR_HIGHLIGHTTEXT:COLOR_BTNTEXT);
             }else{
                 box(d.hDC,r,rail());
-                if(active||(d.itemState&ODS_SELECTED))box(d.hDC,r,highlight(),22);
+                if((d.itemState&ODS_FOCUS)&&!(d.itemState&ODS_NOFOCUSRECT)){
+                    box(d.hDC,r,accent,22);
+                    InflateRect(&r,-px(2),-px(2));
+                }
+                box(d.hDC,r,active||(d.itemState&ODS_SELECTED)?highlight():rail(),22);
             }
-            art::icon(d.hDC,d.CtlID==IDC_PREF_START?Home:d.CtlID,px(25),r.bottom/2,px(20),tint);
+            art::icon(d.hDC,d.CtlID==IDC_PREF_START?Home:d.CtlID,px(25),(r.top+r.bottom)/2,px(20),tint);
             r.left+=px(46);
             label(d.hDC,r,value(d.hwndItem),font,tint,DT_LEFT);
-            if((d.itemState&ODS_FOCUS)&&!(d.itemState&ODS_NOFOCUSRECT))DrawFocusRect(d.hDC,&r);
+            if(self->highContrast&&(d.itemState&ODS_FOCUS))DrawFocusRect(d.hDC,&r);
             return TRUE;
         }
         if(m==WM_CTLCOLORDLG||m==WM_CTLCOLORSTATIC||m==WM_CTLCOLOREDIT||m==WM_CTLCOLORBTN){
@@ -262,6 +285,11 @@ struct PreferenceCenter {
             SetTextColor(dc,GetDlgCtrlID((HWND)l)==IDC_PREF_NOTE?muted:ink);
             SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
             return (INT_PTR)GetStockObject(DC_BRUSH);
+        }
+        if(m==WM_COMMAND&&LOWORD(w)==IDC_PREF_URL&&(HIWORD(w)==EN_SETFOCUS||HIWORD(w)==EN_KILLFOCUS)){
+            RECT rect{132,137,353,158};MapDialogRect(hwnd,&rect);
+            RedrawWindow(hwnd,&rect,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
+            return TRUE;
         }
         if(m==WM_COMMAND&&HIWORD(w)==BN_CLICKED){
             self->handle(LOWORD(w));return TRUE;

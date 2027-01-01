@@ -193,9 +193,21 @@ void fitWeb(HWND child){
     if(GetWindowRect(child,&actual)){
         MapWindowPoints(nullptr,win,reinterpret_cast<POINT*>(&actual),2);
         if(actual.left==bounds.x&&actual.top==bounds.y&&
-           actual.right==bounds.width&&actual.bottom==bounds.y+bounds.height)return;
+           actual.right==bounds.x+bounds.width&&actual.bottom==bounds.y+bounds.height)return;
     }
     MoveWindow(child,bounds.x,bounds.y,bounds.width,bounds.height,TRUE);
+}
+void attachWeb(Tab& p){
+    auto host=p.web?p.web->GetHost():nullptr;
+    HWND child=host?host->GetWindowHandle():nullptr;
+    if(child!=visibleWeb){
+        if(visibleWeb&&IsWindow(visibleWeb))ShowWindow(visibleWeb,SW_HIDE);
+        visibleWeb=child;
+        if(child)ShowWindow(child,SW_SHOW);
+    }
+    EnableWindow(GetDlgItem(win,Back),p.web&&p.web->CanGoBack());
+    EnableWindow(GetDlgItem(win,Next),p.web&&p.web->CanGoForward());
+    if(host&&!(p.editing&&GetFocus()==bar)&&!inpage::strip)host->SetFocus(true);
 }
 class Client final : public CefClient,public CefFocusHandler,public CefDisplayHandler,public CefLifeSpanHandler,
                      public CefFindHandler,public CefKeyboardHandler,public CefLoadHandler,public CefRequestHandler,public CefJSDialogHandler {
@@ -298,7 +310,13 @@ public:
                 auto pending=std::move(p->queued);p->queued.clear();
                 if(auto frame=b->GetMainFrame())frame->LoadURL(pending);
             }
-            if(p==&current()){showPage();}
+            if(p==&current()){
+                // The tab was already selected and laid out when navigation began.
+                // Recheck the viewport in case the user resized during creation.
+                if(!IsIconic(win))fitWeb(b->GetHost()->GetWindowHandle());
+                attachWeb(*p);
+                retitle();
+            }
             else{
                 ShowWindow(b->GetHost()->GetWindowHandle(),SW_HIDE);
                 PostMessageW(win,WM_APP+12,id,0);
@@ -388,16 +406,7 @@ void showPage(){
     layout();
     auto& p=current();
 #ifdef MB_CEF
-    auto host=p.web?p.web->GetHost():nullptr;
-    HWND child=host?host->GetWindowHandle():nullptr;
-    if(child!=visibleWeb){
-        if(visibleWeb&&IsWindow(visibleWeb))ShowWindow(visibleWeb,SW_HIDE);
-        visibleWeb=child;
-        if(child)ShowWindow(child,SW_SHOW);
-    }
-    EnableWindow(GetDlgItem(win,Back),p.web&&p.web->CanGoBack());
-    EnableWindow(GetDlgItem(win,Next),p.web&&p.web->CanGoForward());
-    if(host&&!(p.editing&&GetFocus()==bar)&&!inpage::strip)host->SetFocus(true);
+    attachWeb(p);
     // Publish the scope change after restoring the matching address and widget.
     SetWindowTextW(win,current().temporary?(caption+L"   ·   临时浏览").c_str():caption.c_str());
 #else
@@ -446,7 +455,7 @@ void navigate(string url,bool remember){
     inpage::dismiss(false);
     auto& p=current();
     bool fromStart=p.url.empty();
-    if(!fromStart)note("Loading…");
+    if(!fromStart)note("正在加载…");
 #ifdef MB_CEF
     if(p.discarding)throw Error("Tab is going to sleep");
     if(p.web){
@@ -478,6 +487,7 @@ void navigate(string url,bool remember){
     if(fromStart){
         markViewed();p.draft.clear();layout();
 #ifdef MB_CEF
+        if(activity.restore)queueActivity();
         // Show feedback while CEF is creating the first native widget.
         note("正在打开网页…");
 #endif
