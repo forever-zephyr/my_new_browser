@@ -7,7 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
-- in progress · Windows 首次导航按真实视口创建子窗口，减少后台遍历，手动保留最近三个网页，统一设置浅深主题。待同机对照和解压测试。
+- implemented · Windows 首次导航按实际视口创建子窗口，减少重复布局，支持手动保留最近三个网页，设置窗口跟随浅深主题。两档窗口回归见 [验收记录](docs/analysis/desktop-parity.md)，测试见 tests/windows_recent.py 和 tests/windows_preferences.py。
 - implemented · v1.0.2 Windows Compact 仅裁剪内核翻译。公开下载的两款 Chromium ZIP 共 80 次启动均通过。v0.7.0 完整版和静态阅读版升级至 v1.0.2、保留用户测试数据及重启通过。见 [验收记录](docs/analysis/desktop-parity.md)。
 - implemented · Windows 同版本 Chromium 已全量重编，去掉 CEF 指针实例调试记录。通过设置、下载、MV3、临时权限和 40 次启动回归。见 [内核验证](docs/analysis/engine.md)。
 - implemented · Windows 完整版和 Compact 共用同站进程复用设置，重启后生效，默认关闭。五轮开关对照与适用边界见 [评审](docs/analysis/chrome-ux-review.md)。
@@ -53,6 +53,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2027-01-01 [桌面候选回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/53079886395) 通过，增加 v1.0.2 同机对照，分开测量十页全加载与手动休眠。
 - 2027-01-01 [v1.0.2](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.0.2) 正式发布，八项发布任务和七项公开包复核通过。[评审](docs/analysis/chrome-ux-review.md)包含单域、跨站、延迟加载与进程复用四组实测。
 - 2026-12-31 公开 ZIP 启动测试扩至四组，增加十个独立站点的资源对照。v0.7.0 五轮跨站实测见 [评审](docs/analysis/chrome-ux-review.md)。
 - 2026-12-31 v0.7.0 已发布并验证，开始 v0.8 的 Windows 设置与隐私功能。
