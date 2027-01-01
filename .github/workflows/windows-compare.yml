@@ -5,8 +5,8 @@ on:
     inputs:
       workload:
         type: choice
-        description: Compare Chrome (IP, single domain or ten sites), background loading or same-site reuse
-        options: [chrome, domain, cross, background, reuse]
+        description: Compare Chrome, background loading, same-site reuse or v1.0.2 (versions)
+        options: [chrome, domain, cross, background, reuse, versions]
         default: chrome
       release:
         description: Released My Browser version
@@ -38,6 +38,7 @@ jobs:
           (Get-Item "$env:ProgramFiles\Google\Chrome\Application\chrome.exe").VersionInfo.ProductVersion
       - name: Compare alternating clean sessions against the same fixture
         env:
+          GH_TOKEN: ${{ inputs.workload == 'versions' && github.token || '' }}
           WORKLOAD: ${{ inputs.workload }}
         run: ./tests/windows_compare.ps1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

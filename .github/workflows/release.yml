@@ -125,8 +125,8 @@ jobs:
             ${{ runner.temp }}/local-suggestions.png
             ${{ runner.temp }}/shortcuts.png
             ${{ runner.temp }}/site-icon.png
-  reuse-comparison:
-    if: endsWith(github.ref_name, '.compare')
+  candidate-comparison:
+    if: endsWith(github.ref_name, '.compare') || endsWith(github.ref_name, '.opt')
     needs: windows
     runs-on: windows-2022
     timeout-minutes: 32
@@ -137,9 +137,10 @@ jobs:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
           name: windows-cef
-      - name: Compare the candidate with and without same-site reuse
+      - name: Compare same-site reuse or two versions on the same machine
         env:
-          WORKLOAD: reuse
+          GH_TOKEN: ${{ endsWith(github.ref_name, '.opt') && github.token || '' }}
+          WORKLOAD: ${{ endsWith(github.ref_name, '.opt') && 'versions' || 'reuse' }}
         run: ./tests/windows_compare.ps1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()

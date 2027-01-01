@@ -29,10 +29,11 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
+    ULONGLONG lastViewed{};
     string url,title;
     wstring draft,typed;
     bool sleeping=false,pinned=false,editing=false,loading=false,deferred=false,temporary=false;
@@ -58,6 +59,7 @@ HWND win{},search{},bar{},view{},status{},links{},tabs{},panel{},endpoint{},logi
 HFONT font{};
 HBRUSH paper{};
 std::vector<Tab> pages;
+ULONGLONG viewSequence{};
 int selected=0,lastId=0,workers=0,davMode=Sync;
 bool quitting=false,syncing=false;
 Config config;
@@ -174,15 +176,26 @@ public:
     }
     IMPLEMENT_REFCOUNTING(BrowserApp);
 };
-void hideBackgroundWindows(){
-    if(pages.empty()||quitting)return;
-    for(auto& tab:pages){
-        if(&tab==&current()||!tab.web)continue;
-        auto host=tab.web->GetHost();
-        if(!host)continue;
-        auto h=host->GetWindowHandle();
-        if(h&&(GetWindowLongPtrW(h,GWL_STYLE)&WS_VISIBLE))ShowWindow(h,SW_HIDE);
+void hideBackgroundWindow(const Tab& tab){
+    if(quitting||pages.empty()||&tab==&current()||!tab.web)return;
+    auto host=tab.web->GetHost();
+    auto h=host?host->GetWindowHandle():nullptr;
+    if(h&&(GetWindowLongPtrW(h,GWL_STYLE)&WS_VISIBLE))ShowWindow(h,SW_HIDE);
+}
+CefRect webBounds(){
+    RECT r{};GetClientRect(win,&r);
+    int top=pageTop();
+    return CefRect(0,top,std::max(1,int(r.right)),std::max(1,int(r.bottom)-top));
+}
+void fitWeb(HWND child){
+    auto bounds=webBounds();
+    RECT actual{};
+    if(GetWindowRect(child,&actual)){
+        MapWindowPoints(nullptr,win,reinterpret_cast<POINT*>(&actual),2);
+        if(actual.left==bounds.x&&actual.top==bounds.y&&
+           actual.right==bounds.width&&actual.bottom==bounds.y+bounds.height)return;
     }
+    MoveWindow(child,bounds.x,bounds.y,bounds.width,bounds.height,TRUE);
 }
 class Client final : public CefClient,public CefFocusHandler,public CefDisplayHandler,public CefLifeSpanHandler,
                      public CefFindHandler,public CefKeyboardHandler,public CefLoadHandler,public CefRequestHandler,public CefJSDialogHandler {
@@ -267,7 +280,7 @@ public:
         if(auto p=findTab(id)){
             p->loading=loading;
             // Chrome runtime may show its widget after OnAfterCreated returns.
-            if(p!=&current())hideBackgroundWindows();
+            if(p!=&current())hideBackgroundWindow(*p);
             if(p==&current()){
                 EnableWindow(GetDlgItem(win,Back),back);EnableWindow(GetDlgItem(win,Next),forward);
                 InvalidateRect(GetDlgItem(win,Reload),nullptr,FALSE);
@@ -288,7 +301,7 @@ public:
             if(p==&current()){showPage();}
             else{
                 ShowWindow(b->GetHost()->GetWindowHandle(),SW_HIDE);
-                PostMessageW(win,WM_APP+12,0,0);
+                PostMessageW(win,WM_APP+12,id,0);
             }
         } else b->GetHost()->CloseBrowser(true);
     }
@@ -353,7 +366,11 @@ public:
     IMPLEMENT_REFCOUNTING(Client);
 };
 #endif
+void markViewed(){
+    if(!current().temporary&&!current().url.empty())current().lastViewed=++viewSequence;
+}
 void showPage(){
+    markViewed();
     if(inpage::strip&&inpage::owner!=current().id)inpage::dismiss(false);
     if(current().sleeping){
         auto url=current().url;
@@ -371,7 +388,6 @@ void showPage(){
     layout();
     auto& p=current();
 #ifdef MB_CEF
-    hideBackgroundWindows();
     auto host=p.web?p.web->GetHost():nullptr;
     HWND child=host?host->GetWindowHandle():nullptr;
     if(child!=visibleWeb){
@@ -413,7 +429,7 @@ template<class F> void asyncJob(F job){
 #ifdef MB_CEF
 void createWeb(Tab& p,const string& url,bool background){
     CefWindowInfo info;
-    info.SetAsChild(win,CefRect(0,pageTop(),900,500));
+    info.SetAsChild(win,webBounds());
     info.style|=WS_CLIPSIBLINGS;
     if(background)info.style&=~WS_VISIBLE;
     info.runtime_style=CEF_RUNTIME_STYLE_CHROME;
@@ -430,7 +446,7 @@ void navigate(string url,bool remember){
     inpage::dismiss(false);
     auto& p=current();
     bool fromStart=p.url.empty();
-    note("Loading…");
+    if(!fromStart)note("Loading…");
 #ifdef MB_CEF
     if(p.discarding)throw Error("Tab is going to sleep");
     if(p.web){
@@ -459,7 +475,13 @@ void navigate(string url,bool remember){
     // Never leave a previous document visible under the destination URL.
     SetWindowTextW(view,L"");SendMessageW(links,CB_RESETCONTENT,0,0);
 #endif
-    if(fromStart){p.draft.clear();layout();}
+    if(fromStart){
+        markViewed();p.draft.clear();layout();
+#ifdef MB_CEF
+        // Show feedback while CEF is creating the first native widget.
+        note("正在打开网页…");
+#endif
+    }
     updateBar();
 }
 void createTab(string url,bool background,bool temporary){
@@ -586,7 +608,7 @@ void layout(){
 #ifdef MB_CEF
     if(!pages.empty()&&current().web)
         if(auto host=current().web->GetHost())
-            MoveWindow(host->GetWindowHandle(),0,pageTop(),w,h-pageTop(),TRUE);
+            fitWeb(host->GetWindowHandle());
 #else
     MoveWindow(view,px(16),pageTop()+px(2),w-px(32),h-pageTop()-px(50),TRUE);
     MoveWindow(links,px(16),h-px(40),w-px(32),px(390),TRUE);
@@ -665,15 +687,35 @@ bool canDiscard(const Tab& t){
     return !t.page.text.empty()||!t.page.title.empty();
 #endif
 }
-void sleepBackground(int only=0){
-    if(pages.size()<2)return;
-    if(MessageBoxW(win,only?L"释放这个标签页，可能丢失表单和播放进度。继续吗？":L"释放未固定的后台网页并保留网址。切回时将重新加载，可能丢失表单、播放进度和页面状态。继续吗？",
-            L"休眠后台标签",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
-    std::vector<int> ids;
-    for(auto& t:pages)if((!only||t.id==only)&&!t.pinned&&!t.sleeping&&is_url(t.url)&& &t!=&current())ids.push_back(t.id);
-    for(int id:ids){
-        auto p=findTab(id);
-        if(!p||quitting||!canDiscard(*p))continue;
+bool olderPage(const Tab& tab){
+    // Unread background links and temporary tabs never enter the recent list.
+    if(tab.temporary||!tab.lastViewed||!canDiscard(tab))return false;
+    int newer=0;
+    for(const auto& other:pages)
+        if(!other.temporary&&!other.sleeping&&other.lastViewed>tab.lastViewed&&
+           is_url(other.url)&&++newer==3)return true;
+    return false;
+}
+void sleepBackground(int only=0,bool keepRecent=false){
+    if(pages.size()<2&&!keepRecent)return;
+    struct Candidate {int id;ULONGLONG viewed;string url;};
+    std::vector<Candidate> candidates;
+    for(const auto& t:pages)
+        if((!only||t.id==only)&&(keepRecent?olderPage(t):canDiscard(t)))
+            candidates.push_back({t.id,t.lastViewed,t.url});
+    if(keepRecent&&candidates.empty()){
+        MessageBoxW(win,L"已保留最近查看的 3 个普通网页，没有可休眠的更早页面。",L"保留最近网页",MB_OK);
+        return;
+    }
+    wstring prompt=only?L"释放这个标签页，可能丢失表单和播放进度。继续吗？":L"释放未固定的后台网页并保留网址。切回时将重新加载，可能丢失表单、播放进度和页面状态。继续吗？";
+    if(keepRecent)prompt=L"保留最近查看的 3 个普通网页，休眠更早的 "+std::to_wstring(candidates.size())+
+        L" 个后台网页。切回时将重新加载，表单和播放进度可能丢失。继续吗？";
+    if(MessageBoxW(win,prompt.c_str(),keepRecent?L"保留最近网页":L"休眠后台标签",
+                   MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
+    for(const auto& candidate:candidates){
+        auto p=findTab(candidate.id);
+        if(!p||quitting||p->url!=candidate.url||p->lastViewed!=candidate.viewed||
+           !(keepRecent?olderPage(*p):canDiscard(*p)))continue;
 #ifdef MB_CEF
         p->discarding=true;
         p->web->GetHost()->CloseBrowser(false);
@@ -706,6 +748,7 @@ void settingsMenu(){
     item(Customize,L"自定义新标签页…");
     if(!current().temporary)item(SetHome,L"将当前页设为首页");
     item(ResourceView,L"标签页资源…\tShift+Esc");
+    item(SleepOlder,L"保留最近 3 个网页，休眠更早的…");
     item(SleepTabs,L"休眠后台标签…");
 #ifdef MB_CEF
     item(Downloads,L"下载管理…\tCtrl+J");
@@ -818,6 +861,7 @@ void command(int id,int change){
     else if(id==Preferences)PreferenceCenter{}.show();
     else if(id==ResourceView)resources.show();
     else if(id==SleepTabs)sleepBackground();
+    else if(id==SleepOlder)sleepBackground(0,true);
     else if(id==UpdateNow)checkUpdates(false);
     else if(id==UpdateAuto)toggleUpdates();
     else if(id==ThemeDark||id==ThemeLight){
@@ -970,7 +1014,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
             createTab(*target,(w&1)!=0,source->temporary);
         return 0;}
 #ifdef MB_CEF
-    case WM_APP+12:hideBackgroundWindows();return 0;
+    case WM_APP+12:if(auto p=findTab(int(w)))hideBackgroundWindow(*p);return 0;
     case WM_APP+8:
         if(!quitting){
             showPage();

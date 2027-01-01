@@ -95,6 +95,10 @@ def workload(row,blank,visit,select):
     t=time.monotonic()
     visit(0)
     row["first_page_ms"]=ready(0,t)
+    row["first_http_ms"]=round(1000*(next(at for path,at in hits if path=="/page/0")-t))
+    if "native_home_ms" in row:
+        row["start_to_page_ms"]=row["native_home_ms"]+row["first_page_ms"]
+    later=[]
     sample(row,"one")
     before=len(hits)
     for _ in range(8):blank()
@@ -107,7 +111,8 @@ def workload(row,blank,visit,select):
         else:blank()
         t=time.monotonic()
         visit(i)
-        ready(i,t)
+        later.append(ready(i,t))
+    row["later_pages_ms"]=median(later)
     sample(row,"ten")
     row["ten_requests"]=len(hits)
     documents=sorted(p for p,_ in hits if p.startswith("/page/"))
@@ -119,7 +124,9 @@ def workload(row,blank,visit,select):
     row["distinct_hosts"]=len({authority for _,authority in origins})
 
 def native(root,row):
-    with ZipFile(folder+".zip") as z:z.extractall(root)
+    archive=Path(folder+".zip")
+    if row["mode"]=="baseline":archive=Path("baseline")/archive
+    with ZipFile(archive) as z:z.extractall(root)
     path=root/folder
     row["version"]=json.loads((path/"BUILDINFO.json").read_bytes())["version"]
     if row["mode"] in ("default","reuse"):
@@ -143,6 +150,33 @@ def native(root,row):
             cmd(108)
         workload(row,lambda:cmd(105),visit,lambda i:cmd(200+i))
         assert send_checked(ui.GetDlgItem(h,104),0x1304,0,0)==10
+        if row["mode"]=="candidate":
+            # Revisit an early tab. Selection order, not strip position, decides who stays.
+            cmd(201)
+            for choice in (7,6):
+                assert ui.PostMessageW(h,0x111,174,0)
+                prompt=c.dialog("保留最近网页")
+                assert any("7 个后台网页" in text(x) for x in visible(app.pid,prompt) if kind(x)=="static")
+                c.dismiss(prompt,choice)
+            time.sleep(2)
+            sample(row,"recent3")
+            assert ui.PostMessageW(h,0x111,149,0)
+            manager=c.dialog("标签页资源")
+            listing=ui.GetDlgItem(manager,631)
+            def asleep():
+                indices=[]
+                for i in range(10):
+                    size=send_checked(listing,0x18a,i,0)
+                    assert 0<size<32768
+                    line=ctypes.create_unicode_buffer(size+1)
+                    send_checked(listing,0x189,i,ctypes.addressof(line))
+                    if line.value.startswith("已休眠"):indices.append(i)
+                return indices
+            assert asleep()==[0,2,3,4,5,6,7],asleep()
+            c.dismiss(manager,2)
+            for i in (8,1,9):cmd(200+i)
+            assert sum(p.startswith("/page/") for p,_ in hits)==10
+            row["recent3_saved_MiB"]=round(row["ten_MiB"]-row["recent3_MiB"],2)
         ui.PostMessageW(h,0x111,138,0)
         c.dismiss(c.dialog("休眠后台标签"),6)
         time.sleep(2)
@@ -248,7 +282,7 @@ def chrome(root,row):
 with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     host="articles.browser.test" if os.environ.get("WORKLOAD") in ("domain","reuse") else "127.0.0.1"
-    cross=os.environ.get("WORKLOAD")=="cross"
+    cross=os.environ.get("WORKLOAD") in ("cross","versions")
     hosts=[f"mb-site{i}.test" if cross else host for i in range(10)]
     assert all(socket.gethostbyname(h)=="127.0.0.1" for h in hosts)
     authorities=[f"{h}:{server.server_port}" for h in hosts]
@@ -257,6 +291,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
         cases=[("mybrowser",native),("chrome",chrome)]
         if os.environ.get("WORKLOAD")=="background":
             cases=[("immediate",background),("deferred",background)]
+        if os.environ.get("WORKLOAD")=="versions":
+            cases=[("baseline",native),("candidate",native)]
         if os.environ.get("WORKLOAD")=="reuse":
             cases=[("default",native),("reuse",native)]
         for run in range(5):

@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- in progress · Windows 首次导航按真实视口创建子窗口，减少后台遍历，手动保留最近三个网页，统一设置浅深主题。待同机对照和解压测试。
 - implemented · v1.0.2 Windows Compact 仅裁剪内核翻译。公开下载的两款 Chromium ZIP 共 80 次启动均通过。v0.7.0 完整版和静态阅读版升级至 v1.0.2、保留用户测试数据及重启通过。见 [验收记录](docs/analysis/desktop-parity.md)。
 - implemented · Windows 同版本 Chromium 已全量重编，去掉 CEF 指针实例调试记录。通过设置、下载、MV3、临时权限和 40 次启动回归。见 [内核验证](docs/analysis/engine.md)。
 - implemented · Windows 完整版和 Compact 共用同站进程复用设置，重启后生效，默认关闭。五轮开关对照与适用边界见 [评审](docs/analysis/chrome-ux-review.md)。
