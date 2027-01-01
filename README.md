@@ -198,9 +198,11 @@ Windows 新标签页右下角的“自定义此页”可保存最多 6 个网站
 
 ### 资源实测
 
+[v1.1.0 与 v1.0.2 同机交替五轮](docs/analysis/chrome-ux-review.md)。首次导航至输入框脚本回报中位数从 1297 降至 1187 毫秒，后续导航仍为 219 毫秒。十站全开时 v1.0.2 为 507 MiB，v1.1.0 为 511 MiB，没有测到节省。v1.1.0 手动保留最近三页后由 511 降至 265 MiB。另一次与 Chrome 159 对照，十站全开分别为 521 和 401 MiB。测试使用回环短文页面，不能外推到真实站点和所有设备。
+
 [v1.0.2 与 Chrome 159 五轮同机对照](docs/analysis/chrome-ux-review.md)中，一个网页加八个空标签时，全部进程私有内存中位数为 152 和 327 MiB。十个不同站点完全加载后为 515 和 402 MiB。首次导航到网页脚本回报分别需要 1157 和 750 毫秒。My Browser 手动休眠九页后降至 195 MiB，唤醒时需重载。使用的是本地测试网页，无法推断大型应用、视频和耗电表现。
 
-[正式发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.0.2)使用重编的同版本内核。重新下载的 Windows 完整版和 Compact 分别通过 40 次启动、脚本回报与退出，含各十次点击首页输入和回车。旧内核曾偶发等待，测试无法覆盖所有机器与输入法。详见[验证记录](docs/analysis/desktop-parity.md)。
+[v1.1.0 正式版](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.1.0)使用与 v1.0.2 相同的内核。重新下载的 Windows 完整版和 Compact 各通过 40 次启动、脚本回报与退出，含各十次点击首页输入和回车。三种 Windows 版本均已验证从 v1.0.2 增量升级、保留数据和重新启动。测试无法覆盖所有机器与输入法。详见[验证记录](docs/analysis/desktop-parity.md)。
 
 ### Android 系统 WebView 版的后台标签
 
@@ -238,4 +240,4 @@ Windows 完整版在 **Ctrl+, → 性能** 下可以勾选“尝试复用同站�
 
 ### Windows Compact
 
-v1.0.2 的 Compact 下载约 223 MB，比完整版少约 14.4 MB，解压后少 49.1 MiB。mybrowser-windows-compact-x64.zip 包含与完整版相同的 Chromium、V8、沙箱和扩展功能，内核的界面语言包只保留英语、简体中文、繁体中文。完整解压到新目录后打开 mybrowser.exe。需要其他界面语言资源请选 cef 包。两种包分别升级，不要把一个版本直接覆盖解压到另一个版本的目录。
+v1.1.0 的 Compact 下载约 223 MB，比完整版少约 14.4 MB，解压后少 49.1 MiB。mybrowser-windows-compact-x64.zip 包含与完整版相同的 Chromium、V8、沙箱和扩展功能，内核的界面语言包只保留英语、简体中文、繁体中文。完整解压到新目录后打开 mybrowser.exe。需要其他界面语言资源请选 cef 包。两种包分别升级，不要把一个版本直接覆盖解压到另一个版本的目录。

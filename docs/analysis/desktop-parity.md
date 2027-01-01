@@ -297,3 +297,32 @@ v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的�
 ### 2027-01-01 03:14 UTC · 发布前验收
 
 [d89e6f5](https://github.com/forever-zephyr/my_new_browser/actions/runs/53079886395) 五项任务均通过。164366972610、164366972607 的日志均有 Verified selective sleep，固定页和受保护来源未重载，临时网页未写入会话，只有第六个普通网页重新请求。CEF 和 Compact 的搜索输入均通过 20 次双击及草稿恢复。MV3 消息和存储、后台链接、取消退出与编辑器保留、下载暂停恢复和内容核验、地址栏选择、主题与临时权限均通过。复查 18376743255 两张阅读版设置截图，网址文字居中、侧栏圆角焦点和深色选项背景正确。计划推送 v1.1.0 并复测公开附件、升级和稳定性。
+
+### 2027-01-01 03:26 UTC · v1.1.0 正式包
+
+[53080811799](https://github.com/forever-zephyr/my_new_browser/actions/runs/53080811799) 基于 b054352，八项必需任务成功，候选专用对照按设计跳过。已用 gh release view v1.1.0 核实 [正式发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.1.0) 并非预发布或草稿。CEF 任务 164369971834 验证完整版与 Compact 仅语言资源差异，ZIP 为 236974642 和 222619208 字节，解压后分别 543123388 和 491634317 字节。静态阅读版 ZIP 为 605418 字节。两个 Chromium 包各 20 次搜索框双击、草稿恢复和新建八个空标签通过。新增首页请求为零。
+
+[发布前 40 次启动](windows-53080811799.json) 来自 startup-results 18377532967。全新解压、复用、自动首页、搜索框提交各十次，进程启动到脚本回报中位数为 4086.5、594、554.5、609 毫秒。保留全部阶段时间以区分窗口可见和网页可用。正式的六项公开包复核已由 gh workflow run 启动，包括 windows-compare.yml 的 versions、cross、domain，windows-stability.yml 的 cef、compact 及 windows-upgrade.yml 的 previous=v1.0.2。
+
+### 2027-01-01 03:29 UTC · 公开包与三种增量更新
+
+[53081952165](https://github.com/forever-zephyr/my_new_browser/actions/runs/53081952165) 任务 164373546429 完成 tests/windows_release_upgrade.py。SHA256SUMS 中的 25 项与 GitHub 附件摘要一致，三个实际下载的 ZIP 校验通过。运行 v1.0.2 的更新器，分别验证下载暂存的补丁和退出后安装，逐项比对正式清单、测试配置与清单外文件，三个版本重启均成功。
+
+| Windows x64 | 完整 ZIP SHA-256 | 增量包字节 |
+|---|---|---:|
+| Compact | 4a16ea03dbb4f8edcc13f1fb116351a321bfa9aa1627b8e690d01c6c6a1b7fb0 | 773977 |
+| CEF | 366aec5e846de2b9ed7ef28b32b39bc799f3af7adf516ee28d899f2bc68d87f1 | 777452 |
+| 静态阅读 | ab6ece44da170ce5febdb4716153058ce7b45b854469eaa2ebf7e47ff5855ff3 | 569376 |
+
+复核正式 screen-cef 18378037495 的 preferences.png、settings-night.png、performance.png，输入框内文字、浅深色侧栏、选中项及三种资源操作均完整。性能截图在测试打开同站复用后取得，此选项和后台按需加载仍默认关闭。未测试系统高对比度、大字号、不同缩放比例或真实中文输入法。
+
+### 2027-01-01 03:29 UTC · 下载后运行 80 次
+
+从 Release 下载并核对 GitHub SHA-256 后运行 tests/windows_stability.py。每个单元格是 10 次从创建进程到脚本回报的中位数，单位毫秒，均正常退出。两组使用不同托管机，不能据此比较两种包的速度。
+
+| Windows 2022 任务与样本 | 全新解压 | 复用目录 | 自动首页 | 点击搜索后回车 |
+|---|---:|---:|---:|---:|
+| [Compact 53081962006](https://github.com/forever-zephyr/my_new_browser/actions/runs/53081962006) · [18378930510](windows-53081962006.json) | 3953 | 453 | 422 | 461 |
+| [完整版 53081975313](https://github.com/forever-zephyr/my_new_browser/actions/runs/53081975313) · [18377693107](windows-53081975313.json) | 4117.5 | 609.5 | 563 | 609 |
+
+这批自动化没有复现点击搜索框崩溃。测试对话框使用程序消息，导航使用本地 HTTP，没有覆盖用户设备、所有输入法或公网延迟。

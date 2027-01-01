@@ -1,5 +1,13 @@
 # 浏览器体验与资源使用评审
 
+## v1.1.0 使用建议
+
+推荐 [Windows Compact](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.1.0/mybrowser-windows-compact-x64.zip)。完整解压，双击 mybrowser.exe。按 **Ctrl+, → 性能**，选择“保留最近 3 个网页，休眠更早的…”。确认前先保存表单。在 Shift+Esc 中保护需要保持在线的来源。固定、临时和未查看的后台网页会额外保留。仅在执行这条命令时整理一次，切回休眠页要重载。
+
+[新旧正式包五轮同机对照](windows-53081938528.json) 中，首次导航至脚本回报的中位数从 1297 降到 1187 毫秒，后续导航都是 219 毫秒。十站全开由 507 变为 511 MiB。新版手动保留三页时降至 265 MiB，比自身十站全开低约 48%。[另一组 Chrome 对照](windows-53081990685.json) 中，一个网页加八个空标签为 158 和 319 MiB，十站全开为 521 和 401 MiB。需要十个网站同时在线时，这版的内存占用仍高于 Chrome。
+
+[设置](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.1.0/windows-settings.png) · [深色](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.1.0/windows-settings-night.png) · [性能](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.1.0/windows-performance.png) · [首次启动与增量更新](desktop-parity.md)。完整对照记录见文末。
+
 ## v1.0.2 怎么选
 
 日常使用建议下载 [Windows Compact](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/mybrowser-windows-compact-x64.zip)，完整解压到可写的 NTFS 目录，双击 mybrowser.exe。它与[完整版](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/mybrowser-windows-cef-x64.zip)使用同一套 Chromium、V8、沙箱和扩展。只保留中英文界面资源，下载小 14.4 MB，解压后少 49.1 MiB。网页语言不受此限制。
@@ -327,3 +335,44 @@ My Browser 每次新增 8 个空标签不增进程，也没有新增文档请求
 | 休眠九页后唤醒一页 | 203 ms | 203 ms |
 
 用户确认后，候选保留最近三页为 267.09 MiB（253.45–272.44），进程数从 15 降至 8。各轮休眠前后的差值中位数为 247.15 MiB，不能套用到十站同时运行。十站全开差距小，首访耗时范围重叠，CPU 样本反而偏高。需要正式包复测，不推断稳定加速或省电。
+
+### 2027-01-01 03:33 UTC · v1.1.0 正式版
+
+三项 windows-compare.yml 调度均通过，脚本和正式版提交 b054352。每项在一台独立的 Windows 2022 GitHub 托管机上运行。重现命令为 gh workflow run windows-compare.yml -f release=v1.1.0 -f workload=versions，将最后一项改为 cross 或 domain 可复测 Chrome。测试脚本见 tests/windows_compare.ps1 和 tests/windows_compare.py。每组各五轮，逐轮交替先后顺序。完整版 ZIP 校验记录见 [公开包与增量升级](desktop-parity.md)。
+
+| 任务 | 对照与样本 | 作业 | 产物 |
+|---|---|---:|---:|
+| [53081938528](https://github.com/forever-zephyr/my_new_browser/actions/runs/53081938528) | [v1.0.2 与 v1.1.0 十站](windows-53081938528.json) | 164373505706 | 18378364263 |
+| [53081990685](https://github.com/forever-zephyr/my_new_browser/actions/runs/53081990685) | [v1.1.0 与 Chrome 十站](windows-53081990685.json) | 164373669195 | 18377399749 |
+| [53082004575](https://github.com/forever-zephyr/my_new_browser/actions/runs/53082004575) | [v1.1.0 与 Chrome 单域](windows-53082004575.json) | 164373715602 | 18377214606 |
+
+#### 同一机器比较两个正式版
+
+| 五轮中位数 | v1.0.2 | v1.1.0 |
+|---|---:|---:|
+| 启动到原生首页可见 | 2890 ms | 2547 ms |
+| 首次导航到 HTTP 请求 | 1203 ms | 1078 ms |
+| 首次导航到脚本确认输入框 | 1297 ms（1109–1734） | 1187 ms（969–1281） |
+| 后九页各轮中位数 | 219 ms | 219 ms |
+| 全新解压启动到脚本回报 | 4031 ms | 3734 ms |
+| 一页加八个空标签 | 148.42 MiB | 152.43 MiB |
+| 十站全加载 | 507.46 MiB（496.44–521.11） | 511.18 MiB（493.71–528.63） |
+| 十站进程数 | 15 | 15 |
+| 十站短时 CPU 毫秒/秒 | 34.90 | 13.78 |
+| 休眠九页后唤醒一页 | 203 ms | 203 ms |
+
+新版首次导航到脚本在五轮中四轮较快，中位数缩短 110 毫秒，约 8.5%。样本少、范围重叠，单次运行可能变慢。十站全部加载时内存中位数多 3.72 MiB。首次候选与正式复测的内存和短时 CPU 变化方向不同，不宣称默认省内存或节电。
+
+v1.1.0 重访第二页后先取消再确认，资源窗口显示第 2、9、10 页仍驻留，切换这三页没有新文档请求。七页已休眠时为 264.99 MiB（259.11–270.76）和 8 个进程。按休眠前后中位数计算减少约 48.2%，逐轮节省量的中位数为 249.04 MiB。之后再休眠剩余后台页降至 192.56 MiB。这是主动减少运行页面数量的效果。正式包另有两种模式的混合保护测试，见 tests/windows_recent.py。
+
+#### 同一机器比较 v1.1.0 与 Chrome 159.0.8154.59
+
+| 五轮中位数 | 本项目十站 | Chrome 十站 | 本项目单域 | Chrome 单域 |
+|---|---:|---:|---:|---:|
+| 单页 MiB | 158.55 | 160.44 | 155.20 | 160.81 |
+| 一页加八个空标签 MiB | 157.90 | 319.01 | 154.55 | 321.12 |
+| 十个网页 MiB | 521.48 | 401.02 | 515.95 | 400.60 |
+| 首次导航到脚本 ms | 1093 | 735 | 1062 | 672 |
+| 后九次导航各轮中位数 ms | 203 | 31 | 203 | 32 |
+
+三组各有十份不同文档、对应的输入框脚本回报及三十次 HTTP 请求，空标签无额外文档请求。跨站组十个不同来源通过 Host 复核。Chrome 由 ChromeDriver 驱动，已在新标签创建时分配网页资源，原生空标签到导航时才创建 CEF 网页。后九次计时不包含建空标签的时间，不能据此推断完整新建标签并打开网页的速度比。没有比较 Chrome 的手动休眠。下一步应单独测量全新解压的启动开销与网页进程的常驻开销，补充重脚本、媒体和高 DPI 真机测试。

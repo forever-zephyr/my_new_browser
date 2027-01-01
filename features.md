@@ -53,6 +53,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2027-01-01 [v1.1.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.1.0) 正式发布，Windows 三种增量升级与两种 Chromium 公开包共 80 次启动通过。[验证记录](docs/analysis/desktop-parity.md)。
 - 2027-01-01 [桌面候选回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/53079886395) 通过，增加 v1.0.2 同机对照，分开测量十页全加载与手动休眠。
 - 2027-01-01 [v1.0.2](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.0.2) 正式发布，八项发布任务和七项公开包复核通过。[评审](docs/analysis/chrome-ux-review.md)包含单域、跨站、延迟加载与进程复用四组实测。
 - 2026-12-31 公开 ZIP 启动测试扩至四组，增加十个独立站点的资源对照。v0.7.0 五轮跨站实测见 [评审](docs/analysis/chrome-ux-review.md)。
