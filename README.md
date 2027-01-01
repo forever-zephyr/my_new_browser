@@ -216,6 +216,12 @@ Windows 新标签页右下角的“自定义此页”可保存最多 6 个网站
 
 ### 资源实测
 
+[v1.3.0 正式包与测试记录](docs/analysis/desktop-optimization.md) · [标签栏截图](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.3.0/windows-tabs.png) · [自动休眠截图](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.3.0/windows-idle-sleep.png)
+
+Windows 完整版同机交替五轮，新解压首页可见中位数由 v1.2.0 的 2859 ms 降至 110 ms，首次提交后需等待内核加载。启动至首个网页脚本回报为 3906 和 3719 ms，波动范围重叠。十个网站同时加载后为 513 和 512 MiB，未测到稳定下降。v1.3.0 手动保留最近三个网页后约 266 MiB。自动休眠另用真实一分钟验证，默认关闭。
+
+另一组与 Chrome 159 的同机对照中，一个网页加八个空标签时，本项目约 152 MiB，Chrome 约 314 MiB。十站都加载后分别为 511 和 396 MiB。测量为本地短文与全部浏览器进程的私有提交内存，不能代表所有网站、物理常驻内存或续航。
+
 [v1.2.0 实测](docs/analysis/chrome-ux-review.md) 中，Windows 完整版与 Chrome 159 同机交替五轮。一个网页加八个空标签的私有提交内存中位数约 149 和 327 MiB，十站加载完约 508 和 405 MiB。另一组 v1.2.0 十站全开 507 MiB，手动保留最近三页后降至 264 MiB。数据来自回环短文，实际结果取决于站点和设备。
 
 [公开包验收](docs/analysis/desktop-transfer.md) 包含三种 Windows 增量升级与重启、真实 Chrome 导出和 1000 条中文书签联想。Compact 在重启后查询最后一个标题的同步处理时间中位数为 1.63 毫秒，不含屏幕绘制。查找期间测试站点没有收到请求。

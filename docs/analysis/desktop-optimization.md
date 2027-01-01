@@ -49,3 +49,60 @@ af04baa 的 CEF 作业 164421714790 同样失败在关闭左侧后的选中页�
 CEF 作业 164427219971 新解压、复用、直接首页、搜索提交各 10/10，首次只输入时 Compact 与完整版分别为 1 个进程、3203072 和 3211264 私有字节，均能关闭且不生成 data。扩展与窄屏交互通过。随后 tests/windows_recent.py:46 轮询 activity.json 时读取报 PermissionError 13，发生在加载恢复标签期间，未进入睡眠计时断言。同期出现本机 HTTP 对端断开连接。短暂占用与原子替换是可能原因，日志未定位具体持有进程。集成未通过，未合入 main。
 
 在 development/desktop-1.3 修正 Controls.wait。仅对有文件名且 Windows 报拒绝或共享锁的 PermissionError 沿用原 15 秒截止时间重试，不忽略内容、断言或持续错误。应用配置写入逻辑不变。计划第二次合入集成后使用新标签全量重跑。
+
+## 2027-01-01 06:44 UTC · RC2 全量通过并合入
+
+在项目根目录将 c49da3b 合入 integration/1.3，产生 a2257ed。用 gh run view 53100134450 --json conclusion,headSha,headBranch 复核 [v1.3.0-rc.2.opt](https://github.com/forever-zephyr/my_new_browser/actions/runs/53100134450) 结论为 success，对应 a2257edce4b47a6d969b2ba92f51940110f3804c，开发和集成的树均为 0e8c4be93a562e8c348e84fbf297b542e4e234ee。九项适用作业均成功。
+
+- 作业 164434788033 解包验证 CEF 264、Compact 39、阅读版 16、Linux 16、Android 15 个文件，检查各自版本、摘要、原件一致性与 SHA256SUMS。Android UI 作业 164431560463、Linux 164431064871、阅读版 164431181134 均通过。
+- Windows 2022 作业 164431181158 的[启动报告](windows-53100134450-startup.json)来自附件 18386830153。新解压、复用、直接首页、首页搜索分别 10/10，启动至脚本中位数 4179.5、515、500、516 ms。Compact 和完整包仅输入后关闭时均为单进程，私有字节 3145728 和 3125248。一分钟自动休眠使该用例进程 13→12，私有字节 441475072→410107904。地址草稿、固定页、临时页和站点保护均通过。
+- 作业 164434788066、附件 18386531547 的[五轮对照](windows-53100134450.json)中，v1.2.0 与集成版首页可见中位数 2781→110 ms，启动至脚本 3797→3859 ms。十站 517.82→521.15 MiB，保留最近三个后 270.32→269.01 MiB。十站全开没有稳定收益。
+
+确认正式分支仍为 d0bc4af 后，执行 git switch main、git merge --ff-only integration/1.3、git push origin main。git ls-remote origin refs/heads/main 确认仍是同一已测提交 a2257ed。推送注释标签 v1.3.0 触发[正式构建](https://github.com/forever-zephyr/my_new_browser/actions/runs/53102248150)。后续文档和测量归档单独跟踪，不修改发布标签。
+
+## 2027-01-01 06:59 UTC · 正式发布与升级
+
+[正式版](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.3.0) 由 a2257ed 构建，八项适用作业成功。gh release view v1.3.0 显示 32 个附件，非草稿、非预发布。作业 164441265190 核验五个完整压缩包并确认 SHA256SUMS 的 31 项匹配，含 windows-tabs.png、windows-idle-sleep.png。CEF ZIP 237018101 字节，SHA-256 为 1d711b1d7ea7f1cae755bc012cdf6ac8ea97331de0664d72d0c8e296d9d2ef79。Compact ZIP 222662665 字节，SHA-256 为 b1b604e41169df4fcdac170eb008450b94a3b52bbce2611beb75af7f56151231。Android 仍为设备 WebView 预览版，未重新编译独立内核。
+
+Windows 作业 164437728307 的[正式构建启动记录](windows-53102248150.json)来自附件 18386278788。四组 40/40，首次仅输入的两个包分别为 3186688 和 3252224 私有字节。自动休眠用例从 13 个进程、416292864 私有字节降至 12 个进程、383721472 私有字节，保留地址草稿。
+
+执行 gh workflow run windows-upgrade.yml -f previous=v1.2.0。[作业 164442025774](https://github.com/forever-zephyr/my_new_browser/actions/runs/53103679224) 重新下载三个旧版与新版 ZIP，完整包和增量摘要验证成功。阅读版、CEF、Compact 增量分别为 606552、820911、817434 字节。验证实际升级后与全量包一致，合成的设置、书签目录、书签栏状态及用户文件保留并重新启动。
+
+## 2027-01-01 07:02 UTC · 公开包启动、导入和数据保留
+
+在 main 对公开包执行 gh workflow run windows-stability.yml -f release=v1.3.0 并分别给出 -f edition=cef 和 -f edition=compact。核对发布附件 SHA-256 后每档独立测试 40 次。以下为启动至网页脚本回报的中位数，单位毫秒，每格 10/10 成功。两档为不同托管机，不能按表内差值推断 Compact 的速度优势。
+
+| 下载包与结果 | 新解压 | 复用 | 直接首页 | 点击搜索回车 | 作业和附件 |
+|---|---:|---:|---:|---:|---|
+| [CEF](windows-53103705772.json) | 4734.5 | 594 | 547 | 609 | 164442109452 / 18387004537 |
+| [Compact](windows-53103691377.json) | 3937.5 | 594 | 547 | 594 | 164442062679 / 18386583320 |
+
+gh workflow run windows-bookmarks.yml -f release=v1.3.0 的[两项回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/53103727046)通过。164442174649 从实际 Chrome 导出的合成 HTML 为 1253 字节，SHA-256 为 503a34896bcfe865cad571bbcc61d4df23c74e67cb20b04c66cf3a4e5c8891a2，验证预览、去重、取消、标题、文件夹和恢复。164442174915、附件 18387462310 的[千条书签](windows-53103727046.json)在官方 Compact ZIP 的首次输入前、导入后、重启后分别采到 1/4/4 个进程和 3.00/84.75/76.66 MiB 私有内存。首次尚未初始化 Chromium，不能把全部差值算作书签开销。重启后末条查询和无结果查询的同步中位数为 2.227 与 1.151 ms。只在确认最后一项后请求 /entry/999。
+
+## 2027-01-01 07:06 UTC · 公开下载后五轮同机对照
+
+gh workflow run windows-compare.yml -f release=v1.3.0 分别附加 -f workload=versions 和 -f workload=cross。两项均成功，使用 GitHub 公布的 ZIP 摘要与 tests/windows_compare.ps1 固定的 v1.2.0 基线。tests/windows_compare.py 在隔离的 Windows 2022 托管机用十个保留域名回环服务，逐一验证页面和脚本请求，再采集全部同名进程的私有提交字节。每组同机交替五轮，下表为独立中位数，不能把两张表跨机相减。
+
+[版本对照](windows-53103668486.json) · [作业 164441991765](https://github.com/forever-zephyr/my_new_browser/actions/runs/53103668486) · 附件 18387606538
+
+| 指标 | v1.2.0 | v1.3.0 |
+|---|---:|---:|
+| 新解压首页可见 ms | 2859 | 110 |
+| 提交到首个脚本 ms | 1047 | 3610 |
+| 启动到首个脚本 ms | 3906 | 3719 |
+| 后续导航 ms | 250 | 250 |
+| 十站全开 MiB | 513.40 | 512.16 |
+| 手动保留最近三页 MiB | 263.60 | 266.42 |
+| 唤醒至脚本 ms | 235 | 234 |
+
+v1.3.0 内部进入原生输入循环中位数 94 ms。首次执行 CefExecuteProcess 中位数 2375 ms。启动至脚本两组范围为 3406–5156 和 3531–5593 ms，不能据此承诺网页提速。十站全开的组间差异也小于波动。释放旧页面仍然是主要节省来源，手动保留三页后的内存约为全开的一半。这个十站数据不代表一分钟自动休眠测试的内存结果。
+
+[Chrome 对照](windows-53103715749.json) · [作业 164442139673](https://github.com/forever-zephyr/my_new_browser/actions/runs/53103715749) · 附件 18386902854
+
+| 进程私有提交内存 | v1.3.0 | Chrome 159.0.8154.59 |
+|---|---:|---:|
+| 一个网页 MiB | 152.93 | 155.37 |
+| 加八个空标签 MiB | 152.24 | 314.00 |
+| 十站全开 MiB | 510.57 | 396.25 |
+
+Chrome 使用 ChromeDriver 和全新配置，本程序使用 Win32 控件，空标签的内容和驱动不同。测试网页为短文与输入框，未测长期使用、大型网站、影音、高 DPI 真机输入法、功耗或物理常驻内存。未重新编译内核，未关闭沙箱和站点隔离。后续工作可评估多站渲染常驻开销与首次命令的等待反馈。发布后六个工作流均成功，新增归档仅包含测试版本、合成目标、阶段和测量，没有个人配置。

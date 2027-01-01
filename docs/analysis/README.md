@@ -2,10 +2,10 @@
 
 | 主题 | 状态 | 更新时间 | 结论与下一步 |
 |---|---|---|---|
-| [桌面性能与交互](desktop-optimization.md) | 集成待验 | 2027-01-01 UTC | 原生首次输入、自动休眠、扩展选项与窄屏标签分项通过。 |
+| [桌面性能与交互](desktop-optimization.md) | v1.3.0 已发布 | 2027-01-01 UTC | 集成九项、正式八项、公开包 80 次启动、三种增量升级与千条书签回归通过。 |
 | [桌面迁移与扩展管理](desktop-transfer.md) | v1.2.0 已发布 | 2027-01-01 UTC | Chrome 159 实际导出、Windows 迁移、扩展固定与权限复核。 |
 | [轻量浏览器开发](desktop-parity.md) | v1.1.0 已发布 | 2027-01-01 UTC | 浅深主题与近期标签休眠通过。公开包 80 次启动、三种增量升级通过。 |
-| [Chrome 操作与资源评审](chrome-ux-review.md) | v1.2.0 两组对照通过 | 2027-01-01 UTC | 十站全开 508 MiB，高于 Chrome 的 405 MiB。另一组手动保留三页后从 507 降至 264 MiB。 |
+| [Chrome 操作与资源评审](chrome-ux-review.md) | v1.3.0 两组对照通过 | 2027-01-01 UTC | 一个网页加八个空标签 152 MiB，Chrome 314 MiB。十站加载后 511 和 396 MiB。 |
 | [Windows 后续开发与验收](windows-roadmap.md) | v0.4.1 已发布 | 2026-12-31 UTC | 扩展、下载、历史、会话、主题、休眠和增量更新。 |
 | [Windows 搜索、界面与扩展](windows-ui.md) | v0.3.1 已发布 | 2026-12-30 UTC | 已验证管理窗口、系统文件选择、权限确认、重启、脚本生效和移除。 |
 | [Android Full 和 Docker Hub](android-full.md) | 已验收 | 2026-12-30 UTC | 三份公开镜像均已匿名复核。两种 ARM64 预览版在无 WebView 容器通过，未测真机。 |

@@ -7,7 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
-- in progress · v1.3 桌面性能与交互。按阶段测量首次启动和多站资源，可选闲置自动休眠，增加本地扩展选项页和标签、地址栏、右键操作。先合入集成分支，完整回归后再合入 main。见 [验收记录](docs/analysis/desktop-optimization.md)。
+- implemented · [v1.3.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.3.0) 在集成分支通过九项检查后合入 main。支持首次解压先输入、紧凑固定标签、左右关闭、相邻新建、地址全选和键盘移动。重新下载两种 Chromium 包共 80 次启动通过，三种 Windows 增量升级通过。见[验收记录](docs/analysis/desktop-optimization.md)。
 - implemented · Windows 可选后台自动休眠。按最近访问顺序和离开时间决定候选，默认关闭。tests/windows_recent.py 覆盖两类宿主真实一分钟、站点保护、唤醒和会话。
 - implemented · Windows 完整版与 Compact 的扩展管理器支持两类 MV3 选项页。tests/windows_extensions.py 覆盖选项页来源、storage.local、无按钮、临时禁用和清单变化。
 - implemented · [v1.2.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.2.0) 于 2027-01-01 发布。三种 Windows 增量升级、公开包共 120 次启动及千条书签联想见 [桌面验收](docs/analysis/desktop-transfer.md)。与 Chrome 及 v1.1.0 的同机结果见 [资源评审](docs/analysis/chrome-ux-review.md)。
