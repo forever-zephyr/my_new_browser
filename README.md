@@ -73,6 +73,22 @@ cd mybrowser-linux-x64
 - Windows 将配置保存在可执行文件旁的 data/settings.json，CEF 的持久化数据位于 data/chromium/。更新时先退出程序，替换程序和运行库，保留 data/。不要同时启动两个实例写同一目录。系统加密的登录信息不保证跨设备可用。
 - Android 的配置在应用私有目录，导入导出使用系统文件选择器。只同步显式的浏览偏好和书签，不同步 Cookie、密码、历史、缓存和页面内容。
 
+### Windows 导入与备份
+
+按 **Ctrl+, → 导入与备份**。导入前会显示书签总数和可新增数量，默认选择合并，按 Esc 可退出。建议先把备份存到程序 data 目录以外的可信位置。文件里的网址、标题和分组都是明文。
+
+| 想做什么 | 操作与范围 |
+|---|---|
+| 从 Chrome 带走书签 | 在 Chrome 按 Ctrl+Shift+O，打开书签管理器右上角菜单，选择“导出书签”。回到本程序，点“从 Chrome 导出的 HTML 文件导入书签”。只合并网址、标题和最内层文件夹。 |
+| 在两台 Windows 电脑之间迁移 | 在原电脑点“备份桌面配置”，到新电脑点“从备份导入”。选择替换可带走首页、书签与分组、缩放、脚本偏好、常用网站、主题、启动首页选择、受保护站点及性能设置。重启后全部生效。 |
+| 与 Android Lite 或 Linux 交换配置 | 使用“导出跨端配置”和“导入跨端配置”。格式与原有 WebDAV 一致，只包含下文列出的五个字段。标题和文件夹属于桌面数据。 |
+
+合并按完整网址去重，重复项保留本机标题和分组。Chrome 导入只识别逐行 UTF-8 书签导出格式，上限 16 MiB、64 层列表。只收录 HTTP(S)，跳过非网页链接与重复项，忽略图标，标题和分组各保留最多 128 个 UTF-8 字节。合并后最多 1000 个书签，settings.json 和 desktop.json 各限 512 KiB。按 **Ctrl+Shift+O** 或在地址栏输入标题查找，按 **Ctrl+Shift+B** 显示书签栏。
+
+桌面备份不包含访问历史、会话、Cookie、密码、WebDAV 凭据、扩展文件和授权。替换会覆盖本机书签及所选格式的偏好，本机历史和会话恢复开关保留。已选“恢复上次打开的标签页”且有可恢复标签时，仍优先恢复本机标签。迁移扩展时请在新设备重新加载并核对权限。
+
+[设置窗口](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-transfer.png) · [导入预览](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-import.png) · [验证记录](docs/analysis/desktop-transfer.md)
+
 ### Windows 首页搜索
 
 [查看实际窗口截图](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-home.png) · [验证记录](docs/analysis/windows-ui.md)
@@ -92,7 +108,9 @@ cd mybrowser-linux-x64
 
 只加载自己信任的来源。扩展脚本有能力读取和更改匹配的网站。清单复核无法防止脚本文件单独被替换。请同时保护扩展目录和 `data/extensions.json`。该文件不会通过 WebDAV 同步。程序目录下的扩展使用相对路径，迁移时一并带上对应子目录。外部目录使用绝对路径。
 
-已启用且声明 action 的扩展会显示工具栏图标。点击可打开 default_popup 本地页面，按 Esc 关闭。窗口较窄时可从菜单打开。随包阅读示例包含弹窗。隔离测试还验证了 service worker、runtime.sendMessage 和 storage.local 读写。尚未模拟 action.onClicked 或 activeTab 授权。
+已加载且声明 action 的扩展默认固定到工具栏。按 **Ctrl+Shift+E** 选中扩展，点击“从工具栏隐藏”或“固定到工具栏”，关闭管理窗口即可看到变化。隐藏后扩展继续运行，仍可从主菜单的“本地扩展”打开。停止运行请点“停用”并重启。临时标签不显示这些按钮。
+
+点击扩展按钮可打开 default_popup 本地页面，按 Esc 关闭。窗口较窄时可从菜单打开。随包阅读示例包含弹窗。隔离测试还验证了 service worker、runtime.sendMessage 和 storage.local 读写。尚未模拟 action.onClicked 或 activeTab 授权。
 
 支持范围以本项目 CEF 的扩展 API 为准。尚未接入 Chrome 网上应用店、CRX 安装和扩展自动更新。管理窗口显示的是下次启动的配置，单个扩展是否实际生效还取决于 Chromium 的校验和策略。静态阅读版不运行扩展。
 
@@ -222,7 +240,7 @@ v1.0.2 五轮测试中，中键打开九个后台链接后，默认立即加载�
 
 [浅色设置](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-settings.png) · [深色设置](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-settings-night.png) · [性能选项](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/windows-performance.png)
 
-使用菜单 → 设置或按 Ctrl+, 打开启动与首页、外观、性能、隐私与网站、工具与更新。启动时可选择本地新标签页、首页或恢复上次标签。填写完整的 HTTP(S) 网址后点“保存网址”，保留首页按钮的目标。其他开关更改时立即保存。关闭历史记录只影响后续记录和历史联想，已保存的历史、会话和网站数据仍可能保留。
+使用菜单 → 设置或按 Ctrl+, 打开启动与首页、外观、性能、隐私与网站、工具与更新、导入与备份。启动时可选择本地新标签页、首页或恢复上次标签。填写完整的 HTTP(S) 网址后点“保存网址”，保留首页按钮的目标。其他开关更改时立即保存。关闭历史记录只影响后续记录和历史联想，已保存的历史、会话和网站数据仍可能保留。
 
 Windows 完整版使用 Ctrl+Shift+N 打开临时标签。标题和标签会有“临时”标识。临时页里的 Ctrl+T、复制和中键链接仍在临时会话中。从菜单选择“新普通标签页”回到普通模式。所有临时标签共享一份独立的内存存储，关闭最后一个后结束。已下载的文件、当前进程中的下载列表、手动更改的偏好和网络服务端日志可能保留。临时浏览没有匿名联网功能。
 

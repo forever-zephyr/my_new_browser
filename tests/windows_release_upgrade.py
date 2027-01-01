@@ -84,6 +84,13 @@ def rehearse(parent,name):
     profile.mkdir()
     (profile/"automatic-updates.txt").write_text("enabled")
     (profile/"private-test.txt").write_bytes(b"preserve")
+    # Use the previous five-field settings and desktop schema. Never copy
+    # a real profile to the runner or navigate to the synthetic bookmark.
+    saved="https://example.org/upgrade"
+    settings=dict(schema=1,home="https://example.org/",bookmarks=[saved],zoom=120,javascript=False)
+    layout=dict(schema=1,sites=[],folders={saved:"升级前"},showSites=True,plain=True,bookmarkBar=True)
+    (profile/"settings.json").write_text(json.dumps(settings))
+    (profile/"desktop.json").write_text(json.dumps(layout))
     (folder/"custom.txt").write_bytes(b"outside manifest")
     worker=None
     def start(app):
@@ -128,7 +135,14 @@ def rehearse(parent,name):
         assert (profile/"private-test.txt").read_bytes()==b"preserve"
         assert (folder/"custom.txt").read_bytes()==b"outside manifest"
         (profile/"automatic-updates.txt").write_text("disabled")
-        browser(folder,after)
+        def check_profile(app):
+            main=next(h for h in visible(app.pid) if kind(h)=="mynewbrowser")
+            button=ui.GetDlgItem(main,620)
+            assert ui.IsWindowVisible(button) and "升级前" in text(button)
+            assert json.loads((profile/"settings.json").read_bytes())==settings
+            assert json.loads((profile/"desktop.json").read_bytes())==layout
+            print("Verified original bookmark folder, settings and visible bar",name)
+        browser(folder,after,check_profile)
         print(name,after,"matches full release, user files preserved, relaunch passed")
     finally:
         if worker and worker.poll() is None:

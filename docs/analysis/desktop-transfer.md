@@ -25,3 +25,15 @@
 53089050443 全部适用任务成功。53089511943 的 CEF 作业 164397645747 在解压运行阶段退出 1。gh api actions/jobs/164397645747/logs 显示 tests/windows_extensions.py:135 的 KeyError 为 pinned。测试主动去掉该字段模拟旧配置，BM_CLICK 异步投递后首次轮询可能仍是旧数据。改用 get，字段缺失时继续等待，仍要求落盘布尔值、重启可见性和弹窗均正确。其余桌面迁移、站点隔离偏好和临时浏览回归成功。
 
 接入 Chrome HTML 预览和仅合并，书签栏、管理器和地址联想使用本地标题。readBounded 按实际长度分配并检查读取结果。新增 core 边界样例、Win32 合成 HTML 取消、合并、重启、标题搜索。候选 v1.2.0-desktop.3 计划复测。
+
+## 2027-01-01 04:54 UTC · Chrome 实际导出
+
+[53090422021](https://github.com/forever-zephyr/my_new_browser/actions/runs/53090422021) 基于 96384dd。Linux 常规与 musl、归档及 Win32 阅读版通过。作业 164400515231 中使用符合 Chromium 格式的合成 HTML。截图 18380774665 的 transfer.png 确认五个操作均可见，无文字重叠。
+
+另用 gh workflow run windows-bookmarks.yml --ref main 执行 [53090662995](https://github.com/forever-zephyr/my_new_browser/actions/runs/53090662995)，提交 f071145，Windows 2022 作业 164401211544 退出 0。tests/windows_chrome_export.py 通过本机 ChromeDriver 启动全新 Chrome 159.0.8154.59，插入四条合成书签，调用 Chrome 书签管理器导出并驱动系统保存对话框。本次 HTML 1253 字节，SHA-256 987dccb273cfc71be35e1e13a6a11cc6900eac2f53a67a8f33be206c7e369bfc，日期字段随重跑变化。未上传浏览器目录或书签文件。tests/windows_migration.py 把原文件交给从源码构建的阅读版，确认跳过两项、保留一个本机重复项、新增一项、取消不写入、标题分组和查询参数不变。重启后管理器和地址栏均能按中文标题查找。实际导出样例只覆盖上述四项，深层目录与长度边界由 core_test 覆盖。
+
+gh release view v1.1.0 --json assets 确认 Windows CEF ZIP SHA-256 366aec5e846de2b9ed7ef28b32b39bc799f3af7adf516ee28d899f2bc68d87f1。下一次 versions 对照两端均执行保留三页。升级回归增加旧版含中文分组的实际设置和可见书签栏检查。
+
+## 2027-01-01 04:56 UTC · 候选结果
+
+53090422021 五项适用作业完成，CEF 164400515245 退出 0。日志确认两个固定状态的弹窗、重启、临时页无普通扩展脚本、MV3 worker 消息与 storage.local、合成 Chrome HTML、迁移回滚和两次启动。检查 18381887262 的 extensions-night.png，深色列表、路径、权限和固定按钮均可见。截图为测试机的合成扩展，不代表所有商店扩展的兼容性。正式包计划另跑 40 次启动及 Android 模拟器，归档 Chrome 导入、浅深扩展及预览截图。

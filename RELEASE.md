@@ -4,11 +4,13 @@ Windows 用户需要正常浏览网页、执行脚本、加载本地扩展，可
 
 ## 本版变化
 
-**保留最近 3 个网页**。按 Ctrl+, 打开“性能”，或直接从主菜单选择。确认后休眠更早查看的后台网页，不会自动定时清理。固定、受保护、临时和未查看的网页额外保留。休眠后切回需要重载，请先保存表单和播放进度。
+**从 Chrome 导入书签**。在 Chrome 的书签管理器导出 HTML，再在本程序按 Ctrl+, 进入“导入与备份”。先预览新增数，再合并。保留中文标题和最内层分组，按完整网址去重。可用地址栏或 Ctrl+Shift+O 按标题查找。最多 1000 个书签，HTML 上限 16 MiB。
 
-**设置窗口跟随深浅主题**，侧栏增加图标，原生按钮、单选框和复选框统一配色。实际截图见 windows-settings.png、windows-settings-night.png 和 windows-performance.png。
+**Windows 桌面备份**。可迁移常用网站、书签分组、主题、启动及性能偏好。默认只合并书签，选择替换前请先备份。跨端 JSON 仍然可用。备份含明文网址，不含历史、会话、密码、Cookie 和扩展授权。见 windows-transfer.png、windows-import.png 和 windows-chrome-import.png。
 
-Windows 首次打开网页时直接使用实际窗口尺寸，页面创建后跳过重复布局。后台加载事件只检查对应标签的窗口。保留 v1.0.2 的 Chromium SDK、沙箱和站点隔离。
+**扩展工具栏**。按 Ctrl+Shift+E 可固定或隐藏已加载的扩展按钮，关闭窗口即生效。隐藏的扩展仍可在主菜单打开。管理器会重新核对清单，导入预览与扩展窗口跟随深浅主题。见 windows-extensions-night.png。
+
+本版延续按需创建网页和手动休眠。按 Ctrl+, 进入“性能”，可以只保留最近查看的 3 个网页，固定、受保护等标签额外保留。休眠后切回需要重载，请先保存表单和播放进度。
 
 ## 浏览与隐私
 
@@ -26,7 +28,7 @@ Windows 首次打开网页时直接使用实际窗口尺寸，页面创建后跳
 
 ## 常用功能
 
-Windows 新标签页可以保存 6 个常用网站、隐藏快捷方式或使用纯色背景。地址栏从打开的标签、书签和允许记录的历史中给出本地建议，输入时不会请求候选网站。按 **Ctrl+Shift+A** 搜索标签，**Ctrl+Shift+B** 切换书签栏。文件夹和新标签页偏好只保存在本机的 data/desktop.json。
+Windows 新标签页可以保存 6 个常用网站、隐藏快捷方式或使用纯色背景。地址栏从打开的标签、书签和允许记录的历史中给出本地建议，输入时不会请求候选网站。按 **Ctrl+Shift+A** 搜索标签，**Ctrl+Shift+B** 切换书签栏。文件夹、标题和新标签页偏好保存在 data/desktop.json，可通过桌面备份迁移。
 
 三种 Windows 包都支持 **Ctrl+F** 页内查找、F3 跳转、拖动排序和标签右键菜单。固定的标签不会被批量关闭或休眠。地址栏保留每个标签的未提交内容，按 Esc 恢复当前网址。可以直接输入 localhost:端口。
 
@@ -34,7 +36,7 @@ Windows 新标签页可以保存 6 个常用网站、隐藏快捷方式或使用
 
 **Ctrl+H** 查看历史与设置启动恢复，**Ctrl+Shift+O** 管理书签，**Ctrl+Shift+T** 重开关闭的网页。手动休眠和取消退出后的页面重载可能丢失表单或媒体进度，请先保存工作。
 
-首次使用请下载下表中的完整 ZIP。名称带 -from- 的增量 ZIP 只包含变化文件，供更新器使用，无法独立启动。可分别从 v1.0.2 的 Compact、完整版、阅读版更新到对应版本。完整 Windows ZIP 含 mb-update.exe，可手动检查更新或选择开启自动更新。更新从 GitHub 正式发布下载，核对 SHA-256，退出后替换文件。自动更新默认关闭。
+首次使用请下载下表中的完整 ZIP。名称带 -from- 的增量 ZIP 只包含变化文件，供更新器使用，无法独立启动。可分别从 v1.1.0 的 Compact、完整版、阅读版更新到对应版本。完整 Windows ZIP 含 mb-update.exe，可手动检查更新或选择开启自动更新。更新从 GitHub 正式发布下载，核对 SHA-256，退出后替换文件。自动更新默认关闭。
 
 Windows 完整版和 Compact 继续使用本项目在 GitHub Actions 从源码编译的 Chromium 150.0.7871.323、Blink、V8 和 CEF 150.0.26。下载浏览器 ZIP 即可，无需单独安装 SDK。运行库来源和摘要见包内 ENGINE.json。开发者可查阅[源码 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52965325331-1)和[构建记录](https://github.com/forever-zephyr/my_new_browser/blob/main/docs/analysis/engine.md)。
 

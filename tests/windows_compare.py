@@ -150,7 +150,7 @@ def native(root,row):
             cmd(108)
         workload(row,lambda:cmd(105),visit,lambda i:cmd(200+i))
         assert send_checked(ui.GetDlgItem(h,104),0x1304,0,0)==10
-        if row["mode"]=="candidate":
+        if row["mode"] in ("baseline","candidate"):
             # Revisit an early tab. Selection order, not strip position, decides who stays.
             cmd(201)
             for choice in (7,6):

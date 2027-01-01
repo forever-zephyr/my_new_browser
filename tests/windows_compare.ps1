@@ -14,8 +14,8 @@ $original = [IO.File]::ReadAllBytes($hostsPath)
 $domains = @("articles.browser.test")
 if ($env:WORKLOAD -eq "versions") {
     $name="mybrowser-windows-cef-x64.zip"
-    $expected="b293dc1952f437fed81d96ec057a86c87758230ce359a5242be1be0e29b8c763"
-    gh release download v1.0.2 --pattern $name --dir baseline
+    $expected="366aec5e846de2b9ed7ef28b32b39bc799f3af7adf516ee28d899f2bc68d87f1"
+    gh release download v1.1.0 --pattern $name --dir baseline
     if ((Get-FileHash "baseline/$name").Hash -ne $expected) { throw "Baseline SHA-256 mismatch" }
     if ((Get-FileHash $name).Hash -eq $expected) { throw "Select a newer candidate" }
     Remove-Item Env:GH_TOKEN
