@@ -7,7 +7,7 @@
 #include <windows.h>
 #endif
 namespace mb {
-static string readBounded(const fs::path& file, size_t limit) {
+string readBounded(const fs::path& file, size_t limit) {
     std::ifstream f(file, std::ios::binary);
     if(!f) throw Error("Cannot open settings");
     string s(limit+1,'\0');

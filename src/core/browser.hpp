@@ -30,6 +30,7 @@ struct Page {
 };
 Page render(const string& url, const string& html);
 string read(const fs::path&);
+string readBounded(const fs::path&,size_t limit);
 void save(const fs::path&, const string&);
 Config load(const fs::path&);
 struct Credentials { string user, pass; };

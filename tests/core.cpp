@@ -1,6 +1,7 @@
 #include "browser.hpp"
 #include "activity.hpp"
 #include "desktop.hpp"
+#include "profile.hpp"
 #include <iostream>
 #include <random>
 using namespace mb;
@@ -72,7 +73,42 @@ int main(){
     rejects([&]{Activity::parse(activity.dump());});
     rejects([]{Activity::parse("{}");});
     rejects([]{Activity::parse(string(config_limit+1,'x'));});
-    fs::remove_all(path.parent_path());
+    Profile source{a,layout,true,true};
+    rejects([&]{source.dump();}); // folder points outside the bookmark list
+    source.config.toggle("https://example.org/one");
+    auto bytes=source.dump();
+    require(bytes.find("history")==string::npos&&bytes.find("extensions")==string::npos);
+    save(path,bytes);
+    auto portable=Profile::loadBackup(path);
+    require(portable.dark&&portable.homeOnStart&&portable.desktop.dump()==layout.dump());
+    require(portable.config.dump()==source.config.dump());
+    rejects([&]{Profile::parse(a.dump());});
+    rejects([&]{Profile::parse(bytes.substr(0,bytes.size()/2));});
+    rejects([&]{Profile::parse(string(config_limit*2+4097,' '));});
+    auto bad=bytes;bad.replace(bad.find("mybrowser-desktop"),17,"other");rejects([&]{Profile::parse(bad);});
+    Profile target;
+    target.config.toggle("https://example.org/one");
+    target.desktop.folders["https://example.org/one"]="本地";
+    require(target.mergeBookmarks(portable)==1&&target.mergeBookmarks(portable)==0);
+    require(!target.dark&&!target.homeOnStart&&target.desktop.folders.at("https://example.org/one")=="本地");
+    Activity local;
+    local.restore=true;local.record=false;local.tabs={"https://example.org/session"};
+    local.history={"https://example.org/local"};
+    auto root=path.parent_path();
+    save(root/"activity.json",local.dump());
+    target.apply(root,local,true);
+    require(!fs::exists(root/"theme.txt")&&read(root/"activity.json")==local.dump());
+    source.apply(root,local,false);
+    auto after=Activity::parse(read(root/"activity.json"));
+    require(after.history==local.history&&after.tabs==local.tabs&&after.restore&&!after.record);
+    require(after.startup==Activity::Startup::Home&&read(root/"theme.txt")=="dark");
+    require(load(root/"settings.json").dump()==source.config.dump());
+    require(Desktop::parse(read(root/"desktop.json")).dump()==source.desktop.dump());
+    Profile large;
+    for(int i=0;i<1000;++i)large.config.bookmarks.push_back("https://test.example/"+std::to_string(i));
+    rejects([&]{large.mergeBookmarks(source);});
+    require(large.config.bookmarks.size()==1000);
+    fs::remove_all(root);
     auto p=render("https://example.org/a/b","<title>Hello</title><p>A &amp; B</p><script>hidden</script><a href='../next'>More</a>");
     require(p.title=="Hello" && p.text.find("hidden")==string::npos && p.text.find("A & B")!=string::npos);
     require(p.links==std::vector<string>{"https://example.org/next"});

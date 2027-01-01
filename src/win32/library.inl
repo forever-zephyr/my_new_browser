@@ -2,19 +2,25 @@ Activity activity;
 std::vector<string> recentlyClosed;
 constexpr UINT_PTR ActivityTimer=21;
 unsigned activityRetries{};
-void persistActivity(){
-    KillTimer(win,ActivityTimer);
-    activity.tabs.clear();activity.pinned.clear();
-    activity.selected=0;
-    if(activity.restore){
+Activity snapshotActivity(){
+    auto state=activity;
+    state.tabs.clear();state.pinned.clear();
+    state.selected=0;
+    if(state.restore){
         for(const auto& tab:pages){
             if(tab.temporary)continue;
-            if(&tab==&current())activity.selected=int(activity.tabs.size());
-            if(tab.pinned)activity.pinned.push_back(int(activity.tabs.size()));
-            activity.tabs.push_back(is_url(tab.url)?tab.url:"");
+            if(&tab==&current())state.selected=int(state.tabs.size());
+            if(tab.pinned)state.pinned.push_back(int(state.tabs.size()));
+            state.tabs.push_back(is_url(tab.url)?tab.url:"");
         }
     }
-    save(root/L"activity.json",activity.dump());
+    return state;
+}
+void persistActivity(){
+    KillTimer(win,ActivityTimer);
+    auto state=snapshotActivity();
+    save(root/L"activity.json",state.dump());
+    activity=std::move(state);
 }
 void queueActivity(){
     if(!quitting){activityRetries=0;SetTimer(win,ActivityTimer,600,nullptr);}

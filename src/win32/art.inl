@@ -64,6 +64,8 @@ void icon(HDC dc,int id,int x,int y,int size,COLORREF color){
         shape(g,RGB(61,161,250),{{1,10},{23,2},{10,15}});
         shape(g,RGB(12,55,154),{{10,15},{23,2},{8,20}});
         break;
+    case IDC_PREF_TRANSFER:
+        line({{3,7},{20,7},{15,2}});line({{21,17},{4,17},{9,22}});break;
     case IDC_PREF_LOOK:
         RoundRect(g.dc,g.X(2),g.Y(4),g.X(22),g.Y(18),g.X(4),g.Y(4));
         line({{12,18},{12,21}});line({{8,21},{16,21}});break;

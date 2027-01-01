@@ -118,6 +118,8 @@ jobs:
             ${{ runner.temp }}/find.png
             ${{ runner.temp }}/resources.png
             ${{ runner.temp }}/preferences.png
+            ${{ runner.temp }}/transfer.png
+            ${{ runner.temp }}/import-preview.png
             ${{ runner.temp }}/settings-night.png
             ${{ runner.temp }}/temporary.png
             ${{ runner.temp }}/permissions.png
@@ -266,6 +268,8 @@ jobs:
           cp windows-preview/find.png out/windows-find.png
           cp windows-preview/resources.png out/windows-resources.png
           cp windows-preview/preferences.png out/windows-settings.png
+          cp windows-preview/transfer.png out/windows-transfer.png
+          cp windows-preview/import-preview.png out/windows-import.png
           cp windows-preview/settings-night.png out/windows-settings-night.png
           cp windows-preview/performance.png out/windows-performance.png
           cp windows-preview/temporary.png out/windows-temporary.png

@@ -97,6 +97,8 @@ if ($Flavor -eq "cef"){
     try { python -u tests/windows_permissions.py "$another/$name" }
     catch { $failed+="permissions"; Write-Warning $_ }
 }
+try { python -u tests/windows_migration.py "$another/$name" }
+catch { $failed+="migration"; Write-Warning $_ }
 if ($failed.Count){ throw "Failed browser tests: $failed" }
 if ($Flavor -eq "cef"){ ./tests/cef_files.ps1 "$dest/$name" }
 }

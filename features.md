@@ -7,6 +7,8 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- in progress · 桌面迁移。保留跨端 JSON，新增带预览的 Windows 桌面备份和书签合并。src/core/profile.cpp 与 src/win32/migration.inl 负责校验及本地应用，验证取消、损坏、回滚和重启。
+- in progress · 本地 MV3 管理增加工具栏固定和隐藏，区分按钮可见性与扩展启用状态，验证重启、权限变化和临时标签。
 - implemented · Windows 首次导航按实际视口创建子窗口，减少重复布局，支持手动保留最近三个网页，设置窗口跟随浅深主题。两档窗口回归见 [验收记录](docs/analysis/desktop-parity.md)，测试见 tests/windows_recent.py 和 tests/windows_preferences.py。
 - implemented · v1.0.2 Windows Compact 仅裁剪内核翻译。公开下载的两款 Chromium ZIP 共 80 次启动均通过。v0.7.0 完整版和静态阅读版升级至 v1.0.2、保留用户测试数据及重启通过。见 [验收记录](docs/analysis/desktop-parity.md)。
 - implemented · Windows 同版本 Chromium 已全量重编，去掉 CEF 指针实例调试记录。通过设置、下载、MV3、临时权限和 40 次启动回归。见 [内核验证](docs/analysis/engine.md)。
@@ -53,6 +55,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2027-01-01 启动桌面配置迁移与扩展管理改进，基线为 v1.1.0。
 - 2027-01-01 [v1.1.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.1.0) 正式发布，Windows 三种增量升级与两种 Chromium 公开包共 80 次启动通过。[验证记录](docs/analysis/desktop-parity.md)。
 - 2027-01-01 [桌面候选回归](https://github.com/forever-zephyr/my_new_browser/actions/runs/53079886395) 通过，增加 v1.0.2 同机对照，分开测量十页全加载与手动休眠。
 - 2027-01-01 [v1.0.2](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.0.2) 正式发布，八项发布任务和七项公开包复核通过。[评审](docs/analysis/chrome-ux-review.md)包含单域、跨站、延迟加载与进程复用四组实测。

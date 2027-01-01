@@ -1,6 +1,7 @@
 #include "win.hpp"
 #include "activity.hpp"
 #include "desktop.hpp"
+#include "profile.hpp"
 #include "library_resource.h"
 #include <commctrl.h>
 #include <commdlg.h>
@@ -29,7 +30,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,BackupProfile,RestoreProfile,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -780,7 +781,10 @@ void settingsMenu(){
     AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
     item(Preferences,L"设置…\tCtrl+,");
     HMENU data=CreatePopupMenu();
-    AppendMenuW(data,MF_STRING,Import,L"导入配置…");AppendMenuW(data,MF_STRING,Export,L"导出配置…");
+    AppendMenuW(data,MF_STRING,RestoreProfile,L"从桌面备份导入…");
+    AppendMenuW(data,MF_STRING,BackupProfile,L"备份桌面配置…");
+    AppendMenuW(data,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(data,MF_STRING,Import,L"导入跨端配置…");AppendMenuW(data,MF_STRING,Export,L"导出跨端配置…");
     AppendMenuW(data,MF_SEPARATOR,0,nullptr);
     AppendMenuW(data,MF_STRING,Sync,L"WebDAV 同步…");AppendMenuW(data,MF_STRING,Pull,L"采用远端…");
     AppendMenuW(data,MF_STRING,Push,L"采用本机…");
@@ -789,16 +793,7 @@ void settingsMenu(){
     TrackPopupMenu(popup,TPM_RIGHTALIGN,r.right,r.bottom,0,win,nullptr);
     DestroyMenu(popup);
 }
-void importExport(bool importing){
-    wchar_t name[4096]=L"mybrowser.json";
-    OPENFILENAMEW dlg{sizeof(dlg)};
-    dlg.hwndOwner=win;dlg.lpstrFile=name;dlg.nMaxFile=4096;
-    dlg.lpstrDefExt=L"json";dlg.lpstrFilter=L"JSON\0*.json\0\0";
-    dlg.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|(importing?OFN_FILEMUSTEXIST:OFN_OVERWRITEPROMPT);
-    if(importing&&GetOpenFileNameW(&dlg)){
-        auto next=Config::parse(read(name));save(file,next.dump());config=next;bookmarksChanged();updateBar();note("已导入配置");
-    }else if(!importing&&GetSaveFileNameW(&dlg)){save(name,config.dump());note("已导出配置");}
-}
+#include "migration.inl"
 void dav(int mode){
     if(panel){SetForegroundWindow(panel);return;}
     davMode=mode;
@@ -929,7 +924,7 @@ void command(int id,int change){
     }
 #endif
     else if(syncing)return;
-    else if(id==Import||id==Export)importExport(id==Import);
+    else if(id==Import||id==Export||id==BackupProfile||id==RestoreProfile)importExport(id);
     else if(id==Sync||id==Pull||id==Push)dav(id);
     else if(id==SetHome||id==Star||id==ZoomIn||id==ZoomOut||id==ResetZoom||id==ToggleJS){
         auto updated=config;

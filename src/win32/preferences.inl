@@ -126,7 +126,7 @@ struct PreferenceCenter {
 #ifdef MB_CEF
         for(int id:{IDC_PREF_SAVE_PROMPT,IDC_PREF_AUTO_SIGNIN})loginOption(id,false);
 #endif
-        for(int id:{IDC_PREF_SAVE,IDC_PREF_URL,IDC_PREF_SCRIPT})EnableWindow(GetDlgItem(h,id),!syncing);
+        for(int id:{IDC_PREF_SAVE,IDC_PREF_URL,IDC_PREF_SCRIPT,IDC_PREF_BACKUP,IDC_PREF_RESTORE_FILE,IDC_PREF_SHARED_EXPORT,IDC_PREF_SHARED_IMPORT})EnableWindow(GetDlgItem(h,id),!syncing);
         bool updater=fs::is_regular_file(root.parent_path()/L"mb-update.exe");
         for(int id:{IDC_PREF_AUTO,IDC_PREF_UPDATE})EnableWindow(GetDlgItem(h,id),updater);
     }
@@ -145,11 +145,13 @@ struct PreferenceCenter {
 #else
             L"关闭记录后，已有历史与恢复的标签仍会保留。书签和打开的标签仍可用于本地联想。",
 #endif
-            L"自动更新默认关闭。启用后，启动时连接 GitHub 下载新版，正常退出后安装。"
+            L"自动更新默认关闭。启用后，启动时连接 GitHub 下载新版，正常退出后安装。",
+            L"备份文件含明文网址，请妥善保管。不会导出历史、标签、密码、网站数据或扩展授权。导入前可选择只合并书签。"
         };
-        for(int n=IDC_PREF_LOCAL;n<=IDC_PREF_VERSION;++n){
+        for(int n=IDC_PREF_LOCAL;n<=IDC_PREF_SHARED_INFO;++n){
             auto control=GetDlgItem(h,n);if(!control)continue;
-            bool shown=(n-IDC_PREF_LOCAL)/10==id-IDC_PREF_START;
+            bool shown=n>=IDC_PREF_BACKUP?id==IDC_PREF_TRANSFER:
+                (n-IDC_PREF_LOCAL)/10==id-IDC_PREF_START;
             if(n==IDC_PREF_SAVE_PROMPT||n==IDC_PREF_AUTO_SIGNIN){
 #ifdef MB_CEF
                 if(current().temporary)shown=false;
@@ -181,7 +183,7 @@ struct PreferenceCenter {
         try{persistActivity();}catch(...){activity=std::move(previous);throw;}
     }
     void handle(int id){
-        if(id>=IDC_PREF_START&&id<=IDC_PREF_TOOLS){select(id);return;}
+        if(id>=IDC_PREF_START&&id<=IDC_PREF_TRANSFER){select(id);return;}
         if(id==IDOK||id==IDCANCEL){EndDialog(h,0);return;}
         if((id>=IDC_PREF_LOCAL&&id<=IDC_PREF_RESTORE)||id==IDC_PREF_RECORD)updateActivity(id);
 #ifdef MB_CEF
@@ -215,7 +217,9 @@ struct PreferenceCenter {
         }else{
             int action=id==IDC_PREF_PERMISSIONS?SiteAccess:id==IDC_PREF_TASKS?ResourceView:id==IDC_PREF_SLEEP?SleepTabs:
                 id==IDC_PREF_RECENT?SleepOlder:id==IDC_PREF_EDIT?Customize:id==IDC_PREF_HISTORY?History:id==IDC_PREF_DOWNLOADS?Downloads:
-                id==IDC_PREF_EXTENSIONS?Extensions:id==IDC_PREF_UPDATE?UpdateNow:0;
+                id==IDC_PREF_EXTENSIONS?Extensions:id==IDC_PREF_UPDATE?UpdateNow:
+                id==IDC_PREF_BACKUP?BackupProfile:id==IDC_PREF_RESTORE_FILE?RestoreProfile:
+                id==IDC_PREF_SHARED_EXPORT?Export:id==IDC_PREF_SHARED_IMPORT?Import:0;
             if(action)EndDialog(h,action);
             return;
         }
@@ -245,7 +249,7 @@ struct PreferenceCenter {
                     GetClassNameW(child,name,32);
                     if(lstrcmpiW(name,L"Button")==0)SetWindowSubclass(child,buttonProc,1,0);
                 }
-                for(int id:{IDC_PREF_NOTE,IDC_PREF_VERSION,IDC_PREF_URL_LABEL,IDC_PREF_URL})
+                for(int id:{IDC_PREF_NOTE,IDC_PREF_VERSION,IDC_PREF_URL_LABEL,IDC_PREF_URL,IDC_PREF_BACKUP_INFO,IDC_PREF_SHARED_INFO})
                     SendDlgItemMessageW(hwnd,id,WM_SETFONT,(WPARAM)smallFont,TRUE);
             }
             self->syncControls();self->select(IDC_PREF_START);return TRUE;
