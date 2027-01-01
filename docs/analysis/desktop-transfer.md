@@ -41,3 +41,23 @@ gh release view v1.1.0 --json assets 确认 Windows CEF ZIP SHA-256 366aec5e846d
 ## 2027-01-01 05:01 UTC · 正式构建与大书签库回归方案
 
 v1.2.0 由 7317d8c 触发 [53091448987](https://github.com/forever-zephyr/my_new_browser/actions/runs/53091448987)，SDK 下载、归档、Linux 及 APK 构建任务完成。另加手动工作流 gh workflow run windows-bookmarks.yml -f release=v1.2.0，在确认公开包后执行。tests/windows_bookmark_load.py 验证 Compact 归档版本，使用隔离回环服务生成 1000 个中文标题，导入前、导入后、重启后各采一次全部 mybrowser 进程的 PrivateMemorySize64 合计。用 WM_SETTEXT 反复提交末条标题和无结果查询各 30 次，计时到消息返回，断言列表条数。该时间不含屏幕合成或人的输入时间。导入和查找期间不应有本地目标请求，按回车后应只访问选中项。尚待运行。
+
+## 2027-01-01 05:12 UTC · v1.2.0 公开包
+
+[正式工作流](https://github.com/forever-zephyr/my_new_browser/actions/runs/53091448987) 的八项任务均成功。gh release view v1.2.0 返回 30 个附件，非草稿、非预发布。Windows CEF 作业 164403786498 的 ZIP 通过 40 次启动、脚本、退出，含首页搜索 10 次。日志确认旧扩展登记表、按钮隐藏与显示、弹窗、worker、迁移回滚、重启、AppContainer 文件访问。查看 screen-cef 18383370193 的 chrome-bookmarks.png，深色预览仅显示合并，焦点在取消。Android 模拟器适用 WebView 预览 APK，本次未重新编译独立 Android 内核。Windows SDK 与 v1.1.0 相同。
+
+| Windows ZIP | 字节 | SHA-256 |
+|---|---:|---|
+| cef | 237002752 | 5c0f26012ee02b57a5d2e0609a76cb5f17c5916143a962fbf21f8070043b595f |
+| compact | 222647325 | 73e2a7a3c410724c8c402c2f7329864f403a9d49d95d8d93039226bec7ad9480 |
+| static | 634727 | 38e323c75074ba5a1d6921e1d5f387810736b03ee70d711481670dc015a62f49 |
+
+[千条书签](https://github.com/forever-zephyr/my_new_browser/actions/runs/53092687182) 使用测试提交 e568fe5 和正式 Compact ZIP。作业 164407644620 成功，artifact 18382692264 的 [原始数据](windows-53092687182.json) 记录导入前、导入后、重启后分别为 77.13、84.17、77.60 MiB 私有提交内存，均为 4 个进程。每阶段仅采一次，包含文件选择器、缓存与分配器影响，不能作为每条书签的固定成本。导入后与重启后的末条命中中位数 1.643、1.630 毫秒，未命中 1.022、0.963 毫秒。列表上限 6 条，只在用户选中并回车后收到 /entry/999。未测屏幕绘制延迟或公网流量。
+
+## 2027-01-01 05:15 UTC · 升级、重启和测试服务时序
+
+[53092731463](https://github.com/forever-zephyr/my_new_browser/actions/runs/53092731463) 作业 164407779047 检查发布清单的 29 个附件摘要，并实际下载 Windows 三份完整 ZIP。使用 v1.1.0 各自的更新器，经由 static 598685、cef 805562、compact 802094 字节的增量 ZIP 更新。三组重启后对照全包文件，验证书签栏可见、中文分组、旧配置和额外用户文件保留。
+
+对已发布的 ZIP 运行 gh workflow run windows-stability.yml -f release=v1.2.0 并分别指定 edition=cef 和 compact。两项均 40/40，通过新解压、复用目录、启动首页和点击搜索框回车四种场景。完整记录为 [CEF](windows-53092752622.json)（作业 164407848312，附件 18381584819）和 [Compact](windows-53092741757.json)（作业 164407812839，附件 18382986355）。两台托管机不可直接互比。新解压到回环脚本回报中位数分别 3852、3844.5 毫秒，复用目录为 485、516 毫秒。搜索组为 492、523.5 毫秒。
+
+完整版本的 Python 3.12.10 回环 HTTP 服务有两次在 windows_stability.py:39 写入时报告 WinError 10053。浏览器的 40 组导航、脚本回报和退出断言全部成立。原测试在发送响应前就允许浏览器退出，并向空响应写空字节。调整为只在响应写完后通知退出，仍记录收到请求时刻，不吞掉异常。计划用同一正式 ZIP 重测。

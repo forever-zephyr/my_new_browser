@@ -30,13 +30,16 @@ class Fixture(BaseHTTPRequestHandler):
               input.value="{key}";
               if(input.value==="{key}")fetch("/ready/{key}");
               </script>""".encode()
-        events.setdefault(self.path,[]).append(time.monotonic())
+        arrived=time.monotonic()
         self.send_response(200 if data else 204)
         self.send_header("Content-Type","text/html")
         self.send_header("Cache-Control","no-store")
         self.send_header("Content-Length",str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        if data:self.wfile.write(data)
+        # Keep the request-arrival metric but let the server finish replying
+        # before the UI thread observes /ready and closes the browser.
+        events.setdefault(self.path,[]).append(arrived)
 
 def run(folder,base,row):
     number=row["number"]
