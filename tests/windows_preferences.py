@@ -66,6 +66,13 @@ def exercise(mode,home):
                 c.click(h,710)
                 c.wait(lambda:not saved("activity")["restore"],"prefer local")
                 section(702,722)
+                assert not check(720)
+                theme=data/"theme.txt"
+                for dark in (True,False):
+                    c.click(h,720)
+                    c.wait(lambda:check(720)==dark and theme.exists() and
+                           theme.read_text()==("dark" if dark else "light"),"persist theme")
+                    if dark:capture(h,"settings-night")
                 for i in (721,722,723):
                     c.click(h,i)
                 c.wait(lambda:saved("desktop").get("plain") and not saved("desktop")["showSites"],"appearance")
@@ -99,13 +106,17 @@ def exercise(mode,home):
                 c.wait(lambda:not check(750),"decline auto update")
                 assert not (data/"automatic-updates.txt").exists()
                 section(703,731)
+                c.dismiss(h,734)
+                c.notice("保留最近网页","没有可休眠")
+                h=prefs()
+                section(703,731)
                 c.dismiss(h,731)
                 c.dismiss(c.dialog("标签页资源"),2)
                 assert not hits,hits
             else:
                 assert text(ui.GetDlgItem(h,714))==home
                 section(702,722)
-                assert check(721) and check(722) and not check(723)
+                assert not check(720) and check(721) and check(722) and not check(723)
                 if cef:
                     section(703,733)
                     assert check(733) and check(730)

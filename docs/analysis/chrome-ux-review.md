@@ -307,3 +307,7 @@ My Browser 每次新增 8 个空标签不增进程，也没有新增文档请求
 ## 2027-01-01 02:53 UTC · Windows 下一轮优化基线
 
 项目根目录，main 9fb4713，开始时 git status -sb 与 origin/main 一致。阅读 src/win32/main.cpp、preferences.inl、tests/windows_compare.py 与 release.yml。当前网页以 900×500 创建，随后再次布局。后台网页加载回调每次遍历全部标签。计划保持同一 Chromium SDK 与默认站点隔离，先修正尺寸和事件范围，为多站阅读提供用户确认的近期保留操作。设置同步检查浅深色主题。将 v1.0.2 公开 ZIP 与候选版在同一 Windows 2022 机器交替运行，分开记录十站已加载和用户操作后的数字。尚无新结果。
+
+### 2027-01-01 02:58 UTC · 对照设计
+
+已用 gh release view v1.0.2 --json assets 确认完整版 SHA-256 为 b293dc1952f437fed81d96ec057a86c87758230ce359a5242be1be0e29b8c763。候选标签以 .opt 结尾，正式版可在 windows-compare.yml 选择 versions。每轮解压到独立目录，由 tests/windows_compare.ps1 临时映射十个 .test 域名，tests/windows_compare.py 核对页面及脚本、测首请求和响应。候选在全量采样之后重访第二个标签，先取消再确认休眠，资源窗口须显示第 1、3–8 页已休眠，第 2、9、10 页切换无新文档请求。后续仍测全后台休眠与唤醒。

@@ -281,3 +281,7 @@ v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的�
 ## 2027-01-01 02:53 UTC · Windows 下一轮优化基线
 
 项目根目录，main 9fb4713，开始时 git status -sb 与 origin/main 一致。阅读 src/win32/main.cpp、preferences.inl、tests/windows_compare.py 与 release.yml。当前网页以 900×500 创建，随后再次布局。后台网页加载回调每次遍历全部标签。计划保持同一 Chromium SDK 与默认站点隔离，先修正尺寸和事件范围，为多站阅读提供用户确认的近期保留操作。设置同步检查浅深色主题。将 v1.0.2 公开 ZIP 与候选版在同一 Windows 2022 机器交替运行，分开记录十站已加载和用户操作后的数字。尚无新结果。
+
+### 2027-01-01 02:58 UTC · 设置中心
+
+892dcab 的 [Windows 候选任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/53078805083) 已通过 SDK 取用与宿主编译，集成测试未完成。复看 v1.0.2 产物 18375970285 的 performance.png。选择项有圆角底色，但其余按钮使用灰色系统控件。继续保留原生的单选、复选、按键与命令处理，仅在设置打开期间重绘。计划在静态阅读版与 CEF 版运行 tests/windows_preferences.py，检查主题文件、原生选中状态、页签切换、休眠入口、重启后回读。tests/window_capture.ps1 将核验明暗两套侧栏和内容区颜色。高对比度模式回退到系统控件配色，尚未实机测试。

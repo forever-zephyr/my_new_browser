@@ -18,6 +18,17 @@ try { if (![Capture]::PrintWindow([IntPtr]$Handle,$dc,3)) {throw "PrintWindow fa
 finally {$graphics.ReleaseHdc($dc)}
 $image.Save("$env:RUNNER_TEMP\$Name.png",[System.Drawing.Imaging.ImageFormat]::Png)
 $graphics.Dispose()
+if ($Name -in @("preferences","settings-night","performance")) {
+    $rail=$image.GetPixel(6,6)
+    $content=$image.GetPixel($image.Width-6,6)
+    $night=$Name -eq "settings-night"
+    $expectedRail=if ($night) { "18,26,41" } else { "241,247,255" }
+    $expectedContent=if ($night) { "29,40,58" } else { "255,255,255" }
+    if ("$($rail.R),$($rail.G),$($rail.B)" -ne $expectedRail -or
+        "$($content.R),$($content.G),$($content.B)" -ne $expectedContent) {
+        throw "Settings theme mismatch in $Name. Sidebar $rail and panel $content"
+    }
+}
 if ($Name -eq "night") {
     $sky=$image.GetPixel(20,130)
     if ($sky.R -ne 18 -or $sky.G -ne 28 -or $sky.B -ne 46) { throw "Unexpected night sky: $sky" }

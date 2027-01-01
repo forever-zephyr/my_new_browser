@@ -64,6 +64,19 @@ void icon(HDC dc,int id,int x,int y,int size,COLORREF color){
         shape(g,RGB(61,161,250),{{1,10},{23,2},{10,15}});
         shape(g,RGB(12,55,154),{{10,15},{23,2},{8,20}});
         break;
+    case IDC_PREF_LOOK:
+        RoundRect(g.dc,g.X(2),g.Y(4),g.X(22),g.Y(18),g.X(4),g.Y(4));
+        line({{12,18},{12,21}});line({{8,21},{16,21}});break;
+    case IDC_PREF_PERF:
+        Arc(g.dc,g.X(2),g.Y(3),g.X(22),g.Y(23),g.X(21),g.Y(18),g.X(3),g.Y(18));
+        line({{12,15},{17,9}});line({{5,18},{19,18}});break;
+    case IDC_PREF_PRIVACY:
+        line({{12,2},{21,6},{20,14},{17,19},{12,22},{7,19},{4,14},{3,6},{12,2}});
+        line({{8,12},{11,15},{16,9}});break;
+    case IDC_PREF_TOOLS:
+        line({{3,7},{7,7}});line({{13,7},{21,7}});line({{3,17},{12,17}});line({{18,17},{21,17}});
+        Ellipse(g.dc,g.X(7),g.Y(4),g.X(13),g.Y(10));
+        Ellipse(g.dc,g.X(12),g.Y(14),g.X(18),g.Y(20));break;
     case SearchBox:Ellipse(g.dc,g.X(3),g.Y(3),g.X(17),g.Y(17));line({{15,15},{21,21}});break;
     case Back:line({{20,12},{4,12},{11,5}});line({{4,12},{11,19}});break;
     case Next:case SearchSubmit:line({{4,12},{20,12},{13,5}});line({{20,12},{13,19}});break;

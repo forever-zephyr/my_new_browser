@@ -2,6 +2,81 @@
 struct PreferenceCenter {
     HWND h{};
     int section=IDC_PREF_START;
+    bool highContrast=false;
+    static COLORREF rail(){return dark?strip:art::sky;}
+    static COLORREF highlight(){return dark?RGB(40,67,104):RGB(213,230,255);}
+    static void background(HWND hwnd,HDC dc){
+        RECT r{};GetClientRect(hwnd,&r);
+        box(dc,r,white);
+        RECT railRect{0,0,120,0};MapDialogRect(hwnd,&railRect);
+        railRect.bottom=r.bottom;
+        box(dc,railRect,rail());
+        RECT heading{132,38,427,39};MapDialogRect(hwnd,&heading);
+        heading.bottom=heading.top+px(1);
+        box(dc,heading,strip);
+        RECT brandRect{12,10,112,35};MapDialogRect(hwnd,&brandRect);
+        art::icon(dc,Tabs,brandRect.left+px(18),(brandRect.top+brandRect.bottom)/2,px(32),accent);
+        brandRect.left+=px(44);
+        label(dc,brandRect,L"My Browser",searchFont,ink,DT_LEFT);
+    }
+    static void paintButton(HWND child,HDC dc){
+        RECT r{};GetClientRect(child,&r);
+        int id=GetDlgCtrlID(child);
+        auto style=GetWindowLongPtrW(child,GWL_STYLE)&BS_TYPEMASK;
+        bool radio=style==BS_AUTORADIOBUTTON;
+        bool enabled=IsWindowEnabled(child)!=FALSE;
+        bool down=(SendMessageW(child,BM_GETSTATE,0,0)&BST_PUSHED)!=0;
+        bool focused=GetFocus()==child;
+        bool keyboard=focused&&!(SendMessageW(child,WM_QUERYUISTATE,0,0)&UISF_HIDEFOCUS);
+        box(dc,r,white);
+        if(radio||style==BS_AUTOCHECKBOX){
+            bool checked=SendMessageW(child,BM_GETCHECK,0,0)==BST_CHECKED;
+            auto tint=!enabled?muted:checked||focused?accent:muted;
+            int mid=r.bottom/2;
+            RECT mark{px(2),mid-px(9),px(20),mid+px(9)};
+            box(dc,mark,tint,radio?9:5);
+            InflateRect(&mark,-px(2),-px(2));
+            if(!checked||radio)box(dc,mark,down?highlight():white,radio?7:3);
+            if(checked&&radio){
+                InflateRect(&mark,-px(3),-px(3));box(dc,mark,tint,4);
+            }else if(checked){
+                art::Canvas g(dc,mark.left,mark.top,mark.right-mark.left,mark.bottom-mark.top,4,14,14);
+                auto pen=CreatePen(PS_SOLID,g.X(2),white);
+                auto old=SelectObject(g.dc,pen);
+                art::PointF points[]={{2,7},{5,10},{12,3}};
+                g.path(points,3,false);SelectObject(g.dc,old);DeleteObject(pen);
+            }
+            r.left=px(31);
+            label(dc,r,value(child),font,enabled?ink:muted,DT_LEFT);
+        }else{
+            bool primary=enabled&&(id==IDOK||id==IDC_PREF_SAVE);
+            box(dc,r,primary?accent:down||focused?highlight():field,20);
+            if(primary&&down){
+                InflateRect(&r,-px(3),-px(3));box(dc,r,highlight(),17);
+            }
+            label(dc,r,value(child),font,!enabled?muted:primary&&!down?white:accent);
+        }
+        if(keyboard){InflateRect(&r,-px(3),-px(3));DrawFocusRect(dc,&r);}
+    }
+    // Only replace painting. Win32 still handles focus, keyboard, accessibility and BM_CLICK.
+    static LRESULT CALLBACK buttonProc(HWND child,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
+        if(m==WM_NCDESTROY)RemoveWindowSubclass(child,buttonProc,1);
+        if(m==WM_ERASEBKGND)return 1;
+        if(m==WM_PAINT||m==WM_PRINTCLIENT){
+            PAINTSTRUCT ps{};
+            HDC dc=m==WM_PAINT?BeginPaint(child,&ps):reinterpret_cast<HDC>(w);
+            int saved=SaveDC(dc);
+            paintButton(child,dc);
+            RestoreDC(dc,saved);
+            if(m==WM_PAINT)EndPaint(child,&ps);
+            return 0;
+        }
+        auto result=DefSubclassProc(child,m,w,l);
+        if(m==BM_SETCHECK||m==BM_SETSTATE||m==BM_SETSTYLE||m==WM_ENABLE||
+           m==WM_SETFOCUS||m==WM_KILLFOCUS||m==WM_UPDATEUISTATE)
+            InvalidateRect(child,nullptr,FALSE);
+        return result;
+    }
     void check(int id,bool on){CheckDlgButton(h,id,on?BST_CHECKED:BST_UNCHECKED);}
 #ifdef MB_CEF
     // Only boolean preferences are read. The host does not handle login data.
@@ -48,7 +123,7 @@ struct PreferenceCenter {
             L"恢复会话会在本机保存网址和标签顺序。启动时只载入上次选中的网页。首页按钮始终使用上面保存的网址。",
             L"这些选项只保存在本机。新标签页由原生控件绘制，不会预先访问常用网站。",
 #ifdef MB_CEF
-            L"受保护站点照常加载。复用进程可能节省内存，同站网页也可能互相拖慢。手动休眠前请保存内容。",
+            L"同站网页共享进程可能互相拖慢。休眠前请保存表单。固定标签和受保护站点会保持打开。",
 #else
             L"阅读版只显示提取的文字和链接。手动休眠会释放后台文本，切回时重新加载。",
 #endif
@@ -126,7 +201,7 @@ struct PreferenceCenter {
             saveDesktop(std::move(next));buildBookmarks();layout();
         }else{
             int action=id==IDC_PREF_PERMISSIONS?SiteAccess:id==IDC_PREF_TASKS?ResourceView:id==IDC_PREF_SLEEP?SleepTabs:
-                id==IDC_PREF_EDIT?Customize:id==IDC_PREF_HISTORY?History:id==IDC_PREF_DOWNLOADS?Downloads:
+                id==IDC_PREF_RECENT?SleepOlder:id==IDC_PREF_EDIT?Customize:id==IDC_PREF_HISTORY?History:id==IDC_PREF_DOWNLOADS?Downloads:
                 id==IDC_PREF_EXTENSIONS?Extensions:id==IDC_PREF_UPDATE?UpdateNow:0;
             if(action)EndDialog(h,action);
             return;
@@ -141,23 +216,47 @@ struct PreferenceCenter {
             SetDlgItemTextW(hwnd,IDC_PREF_URL,wide(config.home).c_str());
             SetDlgItemTextW(hwnd,IDC_PREF_VERSION,caption.c_str());
             SendDlgItemMessageW(hwnd,IDC_PREF_HEADING,WM_SETFONT,(WPARAM)searchFont,TRUE);
+            HIGHCONTRASTW hc{sizeof(hc)};
+            self->highContrast=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0)&&
+                               (hc.dwFlags&HCF_HIGHCONTRASTON);
+            if(!self->highContrast){
+                for(auto child=GetWindow(hwnd,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)){
+                    if(GetDlgCtrlID(child)<IDC_PREF_LOCAL&&GetDlgCtrlID(child)!=IDOK)continue;
+                    wchar_t name[32]{};
+                    GetClassNameW(child,name,32);
+                    if(lstrcmpiW(name,L"Button")==0)SetWindowSubclass(child,buttonProc,1,0);
+                }
+                for(int id:{IDC_PREF_NOTE,IDC_PREF_VERSION,IDC_PREF_URL_LABEL,IDC_PREF_URL})
+                    SendDlgItemMessageW(hwnd,id,WM_SETFONT,(WPARAM)smallFont,TRUE);
+            }
             self->syncControls();self->select(IDC_PREF_START);return TRUE;
         }
         auto self=reinterpret_cast<PreferenceCenter*>(GetWindowLongPtrW(hwnd,DWLP_USER));
         if(!self)return FALSE;
         if(m==WM_CLOSE){EndDialog(hwnd,0);return TRUE;}
+        if(m==WM_ERASEBKGND&&!self->highContrast){
+            background(hwnd,reinterpret_cast<HDC>(w));return TRUE;
+        }
         if(m==WM_DRAWITEM){
             auto& d=*reinterpret_cast<DRAWITEMSTRUCT*>(l);
             bool active=d.CtlID==self->section;
             auto r=d.rcItem;
-            box(d.hDC,r,white);
-            if(active||(d.itemState&ODS_SELECTED))box(d.hDC,r,field,14);
-            r.left+=px(15);
-            label(d.hDC,r,value(d.hwndItem),font,active?accent:ink,DT_LEFT);
-            if(d.itemState&ODS_FOCUS)DrawFocusRect(d.hDC,&d.rcItem);
+            auto tint=active?accent:ink;
+            if(self->highContrast){
+                box(d.hDC,r,GetSysColor(active?COLOR_HIGHLIGHT:COLOR_BTNFACE));
+                tint=GetSysColor(active?COLOR_HIGHLIGHTTEXT:COLOR_BTNTEXT);
+            }else{
+                box(d.hDC,r,rail());
+                if(active||(d.itemState&ODS_SELECTED))box(d.hDC,r,highlight(),22);
+            }
+            art::icon(d.hDC,d.CtlID==IDC_PREF_START?Home:d.CtlID,px(25),r.bottom/2,px(20),tint);
+            r.left+=px(46);
+            label(d.hDC,r,value(d.hwndItem),font,tint,DT_LEFT);
+            if((d.itemState&ODS_FOCUS)&&!(d.itemState&ODS_NOFOCUSRECT))DrawFocusRect(d.hDC,&r);
             return TRUE;
         }
         if(m==WM_CTLCOLORDLG||m==WM_CTLCOLORSTATIC||m==WM_CTLCOLOREDIT||m==WM_CTLCOLORBTN){
+            if(self->highContrast)return FALSE;
             auto dc=(HDC)w;
             COLORREF bg=m==WM_CTLCOLOREDIT?field:white;
             SetTextColor(dc,GetDlgCtrlID((HWND)l)==IDC_PREF_NOTE?muted:ink);
