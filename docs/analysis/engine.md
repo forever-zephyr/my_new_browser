@@ -63,3 +63,13 @@
 计划 gh workflow run engine.yml -f mode=hosted，Windows 2025 标准公开机器。仅内核工作流在生成 GN 工程时临时覆盖固定版本生成器的单行调试默认值，随后还原，核对 args.gn、对象身份、SDK 导出与导入，不关闭 BackupRefPtr、沙箱或站点隔离。旧 SDK 维持原来源锁，不能混用。Windows 2022 编译同版宿主并走完整回归和四组共四十次实际启动，之后独立预发布。
 
 [52965325331](https://github.com/forever-zephyr/my_new_browser/actions/runs/52965325331) 在 12:33 UTC 用 fc7e631 启动，a0 和 a1 已分配运行机器。该运行与旧版 SDK 的发布分开。
+
+- 13:35 UTC · [a0](https://github.com/forever-zephyr/my_new_browser/actions/runs/52965325331/job/163987898139) 和 [a1](https://github.com/forever-zephyr/my_new_browser/actions/runs/52965325331/job/163987897762) 成功。两台主机均输出 Verified Release_GN_x64: enable_backup_ref_ptr_instance_tracer=false，分别导出 3045 和 3044 个对象，压缩后 44171589 和 47681590 字节。与先前相同的九层对象数为 6089、3373、268、49、8830、28779、476、8、484。
+
+## 2027-01-01 02:07 UTC · 重编内核通过
+
+[完整工作流](https://github.com/forever-zephyr/my_new_browser/actions/runs/52965325331) 于 2026-12-31 12:33:07–22:52:41 UTC 完成，约 10 小时 20 分，首次尝试即成功。22 个编译分组、[链接](https://github.com/forever-zephyr/my_new_browser/actions/runs/52965325331/job/164248789704)、[应用验收](https://github.com/forever-zephyr/my_new_browser/actions/runs/52965325331/job/164271705059) 与[预发布](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52965325331-1) 全部通过。test_profile 拒绝缺失、重复、错误配置和明确禁用指针保护的配置。test_transport 的临时重打包仅用于传输测试。
+
+gh release view cef-52965325331-1 --json url,assets,isDraft,isPrerelease 与 gh release download cef-52965325331-1 --pattern SHA256SUMS --output - 核对三项摘要。SDK 239136943 字节，SHA-256 为 84f8e7bf894f7213b979f4dd608072db02567a07064a020506462b029ce40c17。来源清单 755 字节，摘要 67f02347722cd6ffaca1b2c9bdc3ac66e9e0668773b97c5ff5052a9c9aab6feb。以原始字节更新 ci/source-sdk.json，并将新配置固定到 ci/engine.json，去掉临时的工作流环境选择。
+
+[四组启动样本](windows-52965325331.json) 来自 18365785774。Windows 2022 托管机，搜索点击提交、自动首页、复用目录、全新解压的进程启动至脚本回报中位数分别为 375、359.5、359.5 和 4289 毫秒。所有 40 次正常退出。还通过中文搜索、20 次双击、MV3 工作线程和消息、按需加载、下载、取消退出、登录偏好和临时权限。不同批次主机不能用于归因或证明所有挂起都已消除。下一步用 gh workflow run engine-image.yml -f platform=windows-x64 -f repository=foreverzephyr/my-new-browser-engine -f publish=true 发布独立标记并验证匿名拉取。

@@ -6,7 +6,7 @@
 
 [共享 C++](src/core/) · [Windows](src/win32/) · [Android](android/) · [Linux](src/linux/) · [构建脚本](ci/) 均在本公开仓库。自研部分暂未指定开源许可证，第三方许可保持不变。
 
-Windows 完整版使用本项目从源码构建的 **Chromium 150.0.7871.323 和 CEF 150.0.26**。只需下载浏览器 ZIP，SDK 供开发者使用。v0.2.0 使用过上游预编译包。[内核构建指南](docs/ENGINE_BUILD.md) · [实测记录](docs/analysis/engine.md) · [SDK 及校验表](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52562253571-2)
+Windows 完整版使用本项目从源码构建的 **Chromium 150.0.7871.323 和 CEF 150.0.26**。只需下载浏览器 ZIP，SDK 供开发者使用。v0.2.0 使用过上游预编译包。[内核构建指南](docs/ENGINE_BUILD.md) · [实测记录](docs/analysis/engine.md) · [SDK 及校验表](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52965325331-1)
 
 ## 下载与启动
 

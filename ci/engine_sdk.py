@@ -7,10 +7,6 @@ import re
 from zipfile import ZipFile, ZIP_DEFLATED
 
 LOCK = json.loads(Path(__file__).with_name("engine.json").read_text())
-# Keep normal application builds pinned to the previous, validated SDK while
-# a new source profile is built. Never accept an archive from the other profile.
-if os.environ.get("MB_ENGINE_PROFILE") == "production":
-    LOCK["enable_backup_ref_ptr_instance_tracer"] = False
 ARCHIVE = "cef-windows-x64.zip"
 REQUIRED = ("LICENSE.txt", "cmake/FindCEF.cmake", "include/cef_app.h", "include/cef_version.h",
             "Release/libcef.dll", "Release/libcef.lib", "Release/bootstrap.exe",

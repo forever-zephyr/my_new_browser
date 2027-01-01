@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- implemented · Windows 同版本 Chromium 已全量重编，去掉 CEF 指针实例调试记录。通过设置、下载、MV3、临时权限和 40 次启动回归。见 [内核验证](docs/analysis/engine.md)。
 - implemented · Windows 完整版和 Compact 共用同站进程复用设置，重启后生效，默认关闭。五轮开关对照与适用边界见 [评审](docs/analysis/chrome-ux-review.md)。
 - implemented · v0.9 候选版的三组启动、登录偏好和扩展回归通过。见 tests/windows_stability.py、tests/windows_preferences.py 和 tests/windows_extensions.py。尚不能断言已解决全部偶发等待。
 - implemented · v0.8 原生设置中心与独立启动选项，见 src/win32/preferences.inl 和 tests/windows_preferences.py。Windows 完整版增加内存临时标签和当前来源的通知、麦克风与摄像头权限，见 tests/windows_temporary.py 与 tests/windows_permissions.py。已验证软件权限状态，未调用物理设备。
@@ -41,7 +42,6 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## Planned Features
 - in progress · v1.0 Windows Compact 保留三种界面语言，归档差异、实际启动和更新回滚验证通过。仍需验证正式发布包。
-- in progress · 同版本 Chromium 全量重编，去掉 CEF 额外的指针实例调试记录。见 [内核验证](docs/analysis/engine.md)。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
 

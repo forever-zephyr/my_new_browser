@@ -9,8 +9,6 @@ on:
         options: [inspect, graph, hosted]
 permissions:
   contents: read
-env:
-  MB_ENGINE_PROFILE: production
 jobs:
   first:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner

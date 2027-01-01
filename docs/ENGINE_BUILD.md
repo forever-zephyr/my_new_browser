@@ -24,7 +24,7 @@ Windows 完整版包含 CEF minimal SDK 所需的运行库。Chromium 源码包�
 
 ### Windows 实例调试追踪
 
-原有 SDK 采用 CEF 150 的默认值。新内核工作流用 MB_ENGINE_PROFILE=production 区分正在验收的构建，保留同一版本。非官方 Windows CEF 在 GN_DEFINES 之后会强制开启额外跟踪。ci/engine_build.py 在生成项目期间只将 enable_backup_ref_ptr_instance_tracer 的强制值改为 false，随后恢复生成器原文。不会关闭 BackupRefPtr 保护。此项影响 C++ 对象布局，新旧内核不可共用编译对象。生成后、SDK 打包和导入时均检查生成的 args.gn。参见[故障与证据](analysis/engine.md)。
+原有 SDK 采用 CEF 150 的默认值。[第二份 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52965325331-1) 保留同一版本，已通过四组共四十次启动及界面回归。追踪选项已固定在 ci/engine.json。非官方 Windows CEF 在 GN_DEFINES 之后会强制开启额外跟踪。ci/engine_build.py 在生成项目期间只将 enable_backup_ref_ptr_instance_tracer 的强制值改为 false，随后恢复生成器原文。不会关闭 BackupRefPtr 保护。此项影响 C++ 对象布局，新旧内核不可共用编译对象。生成后、SDK 打包和导入时均检查生成的 args.gn。参见[故障与证据](analysis/engine.md)。
 
 ## 触发与验收
 
