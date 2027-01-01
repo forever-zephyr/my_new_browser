@@ -27,10 +27,10 @@
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 namespace {
 using namespace mb;
-constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
+constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5,SubmitNew=WM_APP+13,SelectTabId=WM_APP+14;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,BackupProfile,RestoreProfile,ImportChrome,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,BackupProfile,RestoreProfile,ImportChrome,MovePrevious,MoveNext,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -712,15 +712,24 @@ void focusBorder(HWND input){
 }
 void choosePage(){
     HMENU menu=CreatePopupMenu();
+    std::vector<int> ids;
     AppendMenuW(menu,MF_STRING,SearchTabs,L"搜索标签页…\tCtrl+Shift+A");
     AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
     for(int i=0;i<int(pages.size());++i){
         auto& p=pages[i];wstring title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
         if(p.temporary)title=L"[临时] "+title;
-        AppendMenuW(menu,MF_STRING|(i==selected?MF_CHECKED:0),SelectAt+i,title.substr(0,90).c_str());
+        if(p.pinned)title=L"[固定] "+title;
+        if(p.sleeping)title=(p.deferred?L"[待加载] ":L"[休眠] ")+title;
+        title=title.substr(0,90);
+        for(size_t pos=0;(pos=title.find(L'&',pos))!=wstring::npos;pos+=2)title.insert(pos,1,L'&');
+        ids.push_back(p.id);
+        AppendMenuW(menu,MF_STRING|(i==selected?MF_CHECKED:0),SelectAt+i,title.c_str());
     }
     RECT rc{};GetWindowRect(GetDlgItem(win,TabList),&rc);
-    TrackPopupMenu(menu,TPM_RIGHTALIGN,rc.right,rc.bottom,0,win,nullptr);DestroyMenu(menu);
+    int key=TrackPopupMenu(menu,TPM_RIGHTALIGN|TPM_RETURNCMD,rc.right,rc.bottom,0,win,nullptr);
+    DestroyMenu(menu);
+    if(key==SearchTabs)PostMessageW(win,WM_COMMAND,SearchTabs,0);
+    if(key>=SelectAt&&key<SelectAt+int(ids.size()))PostMessageW(win,SelectTabId,ids[key-SelectAt],0);
 }
 bool canDiscard(const Tab& t){
     if(&t==&current()||t.pinned||t.sleeping||t.loading||!is_url(t.url)||
@@ -864,14 +873,17 @@ LRESULT CALLBACK settingsProc(HWND h,UINT m,WPARAM w,LPARAM l){
     }
     return DefWindowProcW(h,m,w,l);
 }
-void submitInput(HWND input){
+void submitInput(HWND input,bool newTab=false){
     if(quitting||pages.empty()||!IsWindowVisible(input))return;
     auto text=value(input);
     auto first=text.find_first_not_of(L" \t\r\n　");
     if(first==wstring::npos){SetFocus(input);return;}
     auto url=address(utf8(text.substr(first,text.find_last_not_of(L" \t\r\n　")-first+1)));
-    resetAddress();
-    navigate(url);
+    if(newTab){
+        if(pages.size()>=64)throw Error("64 tabs open");
+        resetAddress();updateBar();
+        createTab(url,false,current().temporary);
+    }else {resetAddress();navigate(url);}
 }
 void command(int id,int change){
     if(quitting||pages.empty())return;
@@ -890,6 +902,10 @@ void command(int id,int change){
     if(id==NextTab||id==PrevTab)id=SelectAt+(selected+(id==NextTab?1:-1)+int(pages.size()))%int(pages.size());
     if(id>=SelectAt&&id<SelectAt+int(pages.size())){
         selected=id-SelectAt;showPage();
+    }
+    else if(id==MovePrevious||id==MoveNext){
+        int to=selected+(id==MoveNext?1:-1);
+        if(to>=0&&to<int(pages.size())&&pages[to].pinned==p.pinned)moveTab(selected,to);
     }
     else if(id>=FindPage&&id<=FindPreviousPage)inpage::open(id);
     else if(id==SearchTabs)TabSearch{}.show();
@@ -941,6 +957,7 @@ void command(int id,int change){
     else if(id==Remove||(id>=CloseAt&&id<CloseAt+int(pages.size()))){
         auto& closing=id==Remove?p:pages[id-CloseAt];
 #ifdef MB_CEF
+        if(closing.discarding){note("标签页正在休眠，请稍后再关闭。");return;}
         if(closing.web&&downloads->busy(closing.web->GetIdentifier())){
             downloads->show();note("请等待下载完成或先取消下载，再关闭来源标签。");return;
         }
@@ -1010,6 +1027,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
             return 0;
         }
         break;
+    case SelectTabId:
+        if(auto p=findTab(int(w));p&&!quitting){selected=int(p-pages.data());showPage();}
+        return 0;
+    case SubmitNew:
+        if(!pages.empty()&&current().id==int(w)&&(HWND)l==bar)submitInput(bar,true);
+        return 0;
     case SubmitEdit:
         if(!pages.empty() && current().id==int(w) && ((HWND)l==bar||(HWND)l==search))submitInput((HWND)l);
         return 0;

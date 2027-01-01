@@ -2,7 +2,7 @@ void saveDesktop(Desktop next){
     save(root/L"desktop.json",next.dump());
     bool changed=desktop.sleepMinutes!=next.sleepMinutes;
     desktop=std::move(next);
-    if(changed)scheduleSleep(true);
+    scheduleSleep(changed);
 }
 struct SiteEditor {
     HWND h{};

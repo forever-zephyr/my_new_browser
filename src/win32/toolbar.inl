@@ -21,8 +21,8 @@ void theme(bool night){
     if(win)RedrawWindow(win,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
 }
 HWND visibleWeb{};
-int tabWidth(int w){return std::clamp(w/std::max(1,int(pages.size())),px(120),px(232));}
-int tabSlots(int w){return std::max(1,w/tabWidth(w));}
+struct TabCell { int index,left,right; };
+std::vector<TabCell> tabCells;
 void box(HDC dc,RECT rc,COLORREF color,int radius=0){
     if(radius){art::pill(dc,rc,radius,color);return;}
     auto brush=SelectObject(dc,GetStockObject(DC_BRUSH));
@@ -39,10 +39,25 @@ void label(HDC dc,RECT rc,const wstring& s,HFONT face,COLORREF color,UINT align=
 }
 void layoutTabs(int w){
     int width=std::max(px(120),w-px(102));
-    int slots=tabSlots(width);
-    firstTab=std::clamp(firstTab,std::max(0,selected-slots+1),selected);
-    firstTab=std::min(firstTab,std::max(0,int(pages.size())-slots));
-    int used=tabWidth(width)*std::min(int(pages.size()),slots);
+    tabCells.clear();
+    int count=int(pages.size()),pins=0,used=0;
+    while(pins<count&&pages[pins].pinned)++pins;
+    const int compact=px(46),minimum=px(120);
+    // Reserve one ordinary cell when both groups overflow.
+    int fixed=std::min(pins,(width-(pins<count?minimum:0))/compact);
+    int start=selected<pins?std::max(0,selected-fixed+1):0;
+    auto append=[&](int i,int size){
+        tabCells.push_back({i,used,used+size});used+=size;
+    };
+    for(int i=0;i<fixed;++i)append(start+i,compact);
+    if(count>pins){
+        int available=width-used;
+        int slots=std::min(count-pins,available/minimum);
+        int size=std::min(px(232),available/slots);
+        firstTab=std::clamp(firstTab,pins,count-slots);
+        if(selected>=pins)firstTab=std::clamp(firstTab,selected-slots+1,selected);
+        for(int i=0;i<slots;++i)append(firstTab+i,size);
+    }else firstTab=pins;
     MoveWindow(tabs,px(8),0,used,px(43),TRUE);
     MoveWindow(GetDlgItem(win,Add),px(12)+used,px(5),px(34),px(34),TRUE);
     MoveWindow(GetDlgItem(win,TabList),w-px(42),px(5),px(34),px(34),TRUE);
@@ -52,23 +67,23 @@ int hovered=-1,draggedId=0,dropAt=-1;
 POINT dragStart{};
 int hitTab(HWND h,LPARAM l){
     RECT r{};GetClientRect(h,&r);
-    int visible=std::min(int(pages.size())-firstTab,tabSlots(r.right));
     int x=short(LOWORD(l));
-    if(visible<1||x<0||x>=r.right)return -1;
-    return firstTab+std::min(visible-1,x/std::max(1,int(r.right)/visible));
+    if(!PtInRect(&r,{x,short(HIWORD(l))}))return -1;
+    for(auto cell:tabCells)
+        if(x>=cell.left&&x<cell.right&&cell.index<int(pages.size()))return cell.index;
+    return -1;
 }
 void paintTabs(HWND h,HDC dc){
     RECT r{};GetClientRect(h,&r);
     auto mem=CreateCompatibleDC(dc);
     auto bitmap=CreateCompatibleBitmap(dc,r.right,r.bottom);auto old=SelectObject(mem,bitmap);
     box(mem,r,strip);
-    int visible=std::min(int(pages.size())-firstTab,tabSlots(r.right));
-    int width=r.right/std::max(1,visible);
     POINT mouse{};GetCursorPos(&mouse);ScreenToClient(h,&mouse);
-    for(int n=0;n<visible;++n){
-        int i=firstTab+n,x=n*width;
+    for(auto slot:tabCells){
+        int i=slot.index,x=slot.left;
+        if(i>=int(pages.size()))continue;
         auto& p=pages[i];
-        RECT cell{x,px(6),x+width-px(2),r.bottom};
+        RECT cell{x,px(6),slot.right-px(2),r.bottom};
         if(i==selected){
             box(mem,cell,white,12);box(mem,{x,px(26),cell.right,r.bottom},white);
         }else if(PtInRect(&cell,mouse))box(mem,cell,field,12);
@@ -80,7 +95,10 @@ void paintTabs(HWND h,HDC dc){
         else if(p.icon.paint(mem,x+px(13),px(16),px(16),i==selected?white:PtInRect(&cell,mouse)?field:strip)){}
 #endif
         else art::icon(mem,Tabs,x+px(21),px(24),px(18),accent);
-        if(p.pinned)box(mem,{x+px(10),r.bottom-px(3),x+px(32),r.bottom},accent,2);
+        if(p.pinned){
+            box(mem,{x+px(10),r.bottom-px(3),x+px(32),r.bottom},accent,2);
+            continue;
+        }
         auto title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
 #ifdef MB_CEF
         if(p.temporary)title=L"[临时] "+title;
@@ -99,6 +117,15 @@ LRESULT CALLBACK stripProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case WM_ERASEBKGND:return 1;
     case WM_PAINT:{PAINTSTRUCT ps{};paintTabs(h,BeginPaint(h,&ps));EndPaint(h,&ps);return 0;}
     case WM_PRINTCLIENT:paintTabs(h,(HDC)w);return 0;
+    case WM_MOUSEWHEEL:{
+        if(GET_KEYSTATE_WPARAM(w)&(MK_CONTROL|MK_SHIFT))break;
+        static int wheel=0;
+        wheel+=GET_WHEEL_DELTA_WPARAM(w);
+        while(std::abs(wheel)>=WHEEL_DELTA){
+            PostMessageW(win,WM_COMMAND,wheel>0?PrevTab:NextTab,0);
+            wheel+=wheel>0?-WHEEL_DELTA:WHEEL_DELTA;
+        }
+        return 0;}
     case WM_RBUTTONUP:{
         int i=hitTab(h,l);
         if(i>=0){
@@ -131,14 +158,12 @@ LRESULT CALLBACK stripProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
             if(to>=0&&to<int(pages.size())&&source->pinned==pages[to].pinned)moveTab(int(source-pages.data()),to);
             return 0;
         }
-        RECT r{};GetClientRect(h,&r);
-        int visible=std::min(int(pages.size())-firstTab,tabSlots(r.right));
-        if(visible<=0)return 0;
-        int width=std::max(1,int(r.right)/visible),x=LOWORD(l);
-        int i=firstTab+x/width;
-        if(i>=firstTab+visible)return 0;
-        if(m==WM_MBUTTONUP||x%width>=width-px(31))PostMessageW(win,WM_APP+10,pages[i].id,0);
-        else PostMessageW(win,WM_COMMAND,SelectAt+i,0);
+        if(to<0||to>=int(pages.size()))return 0;
+        for(auto cell:tabCells)if(cell.index==to){
+            bool close=m==WM_MBUTTONUP||(!pages[to].pinned&&short(LOWORD(l))>=cell.right-px(31));
+            PostMessageW(win,close?WM_APP+10:SelectTabId,pages[to].id,0);
+            break;
+        }
         return 0;}
     }
     return DefWindowProcW(h,m,w,l);
@@ -212,6 +237,9 @@ void paintButton(const DRAWITEMSTRUCT& d){
     }
 }
 int shortcut(int key,bool ctrl,bool shift,bool alt){
+    if((key==VK_F6&&!alt&&!ctrl&&!shift)||(key=='D'&&alt&&!ctrl&&!shift))return FocusAddress;
+    if(ctrl&&!alt&&key==VK_PRIOR)return shift?MovePrevious:PrevTab;
+    if(ctrl&&!alt&&key==VK_NEXT)return shift?MoveNext:NextTab;
     if(key==VK_ESCAPE&&shift&&!ctrl&&!alt)return ResourceView;
     if(key==VK_F3&&!alt&&!ctrl)return shift?FindPreviousPage:FindNextPage;
     if(ctrl){
@@ -244,6 +272,18 @@ int shortcut(int key,bool ctrl,bool shift,bool alt){
 }
 LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
     bool input=h==bar||h==search;
+    if(h==bar){
+        static bool selectOnClick=false;
+        if(m==WM_LBUTTONDOWN)selectOnClick=GetFocus()!=bar&&!(w&MK_SHIFT);
+        if(m==WM_KILLFOCUS||m==WM_CANCELMODE||m==WM_LBUTTONDBLCLK)selectOnClick=false;
+        if(m==WM_LBUTTONUP&&selectOnClick){
+            selectOnClick=false;
+            auto result=DefSubclassProc(h,m,w,l);
+            DWORD a{},b{};SendMessageW(h,EM_GETSEL,(WPARAM)&a,(LPARAM)&b);
+            if(a==b&&GetFocus()==bar)SendMessageW(h,EM_SETSEL,0,-1);
+            return result;
+        }
+    }
     if(GetDlgCtrlID(h)==SearchSubmit){
         // Use the actual message coordinates, including on remote desktops.
         // Route submission through the same tab-checked path as Return.
@@ -290,6 +330,10 @@ LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR)
     if(m==WM_KEYDOWN||m==WM_SYSKEYDOWN){
         int id=shortcut(int(w),GetKeyState(VK_CONTROL)<0,GetKeyState(VK_SHIFT)<0,GetKeyState(VK_MENU)<0);
         if(id){PostMessageW(win,WM_COMMAND,id,0);return 0;}
+        if(h==bar&&w==VK_RETURN&&GetKeyState(VK_MENU)<0&&GetKeyState(VK_CONTROL)>=0){
+            if(!(l&(1L<<30))&&!pages.empty())PostMessageW(win,SubmitNew,current().id,(LPARAM)h);
+            return 0;
+        }
         if(h==bar&&!(l&(1L<<30)&&w==VK_RETURN)){
             try{if(suggestions::key(int(w)))return 0;}
             catch(const std::exception& e){error(e.what());return 0;}
@@ -311,7 +355,7 @@ LRESULT CALLBACK controlProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR)
             SendMessageW(h,BM_CLICK,0,0);return 0;
         }
     }
-    if(m==WM_CHAR&&input&&(w==VK_RETURN||w==VK_ESCAPE||w==VK_TAB))return 0;
+    if((m==WM_CHAR||m==WM_SYSCHAR)&&input&&(w==VK_RETURN||w==VK_ESCAPE||w==VK_TAB))return 0;
     if(m==WM_MOUSEMOVE&&!input){
         TRACKMOUSEEVENT ev{sizeof(ev),TME_LEAVE,h,0};TrackMouseEvent(&ev);
         if(!GetPropW(h,L"mb.hover")){

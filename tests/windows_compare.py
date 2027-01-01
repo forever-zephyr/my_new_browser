@@ -165,6 +165,8 @@ def native(root,row):
             row["widgets_ms"]=timestamps["message loop"]-timestamps["initialized"]
             if "host entry" in timestamps:
                 row["pre_host_ms"]=timestamps["host entry"]-start_tick
+                row["execute_ms"]=timestamps["browser process"]-timestamps["host entry"]
+                row["paths_ms"]=timestamps["paths"]-timestamps["browser process"]
                 row["file_access_ms"]=timestamps["prepared"]-timestamps["paths"]
             # Revisit an early tab. Selection order, not strip position, decides who stays.
             cmd(201)

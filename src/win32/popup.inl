@@ -3,6 +3,7 @@
 HWND actionWindow{};
 CefRefPtr<CefBrowser> actionBrowser;
 bool actionClosing=false,optionsWindow=false;
+string activeExtensionPage;
 void closeAction(){
     if(!actionWindow||actionClosing)return;
     actionClosing=true;
@@ -61,7 +62,10 @@ public:
 void openExtensionPage(const extensions::Action& item,int index){
     bool options=index<0;
     if(actionWindow){
-        if(optionsWindow)SetForegroundWindow(actionWindow);
+        if(optionsWindow){
+            if(activeExtensionPage!=item.url)note("请先保存并关闭已打开的扩展选项。");
+            SetForegroundWindow(actionWindow);
+        }
         else closeAction();
         return;
     }
@@ -81,6 +85,7 @@ void openExtensionPage(const extensions::Action& item,int index){
         x=area.left+(area.right-area.left-width)/2;
         y=area.top+(area.bottom-area.top-height)/2;
     }
+    activeExtensionPage=item.url;
     optionsWindow=options;
     actionClosing=false;
     actionWindow=CreateWindowExW(options?0:WS_EX_TOOLWINDOW,L"MBAction",item.title.c_str(),

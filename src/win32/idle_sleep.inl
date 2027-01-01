@@ -10,7 +10,11 @@ void scheduleSleep(bool restart){
     for(auto& p:pages){
         if(!p.backgroundSince||p.temporary||p.sleeping||!p.lastViewed||&p==&current())continue;
         if(restart)p.backgroundSince=now;
-        if(pages.size()<4||!outsideRecent(p))continue;
+        if(pages.size()<4||p.pinned||p.editing||!outsideRecent(p)||
+           desktop.protectedSites.contains(siteOf(p.url)))continue;
+#ifdef MB_CEF
+        if(p.interactive||p.discarding)continue;
+#endif
         auto idle=now-p.backgroundSince;
         waiting=true;
         // An overdue page may still be loading or protected. Retry slowly.

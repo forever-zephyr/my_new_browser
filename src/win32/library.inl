@@ -45,7 +45,9 @@ void startSession(){
             pages.push_back(std::move(t));
         }
         for(int i:activity.pinned)pages[i].pinned=true;
-        selected=activity.selected;showPage();
+        int active=pages[activity.selected].id;
+        std::stable_partition(pages.begin(),pages.end(),[](const Tab& t){return t.pinned;});
+        selected=int(findTab(active)-pages.data());showPage();
     }else createTab(startAtHome()?config.home:"");
 }
 struct Library {

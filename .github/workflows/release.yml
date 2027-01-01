@@ -81,7 +81,7 @@ jobs:
         timeout-minutes: 6
         run: ./ci/windows.ps1 cef compact
       - name: Exercise forty launches on release and stress builds
-        if: matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || !contains(github.ref_name, '-'))
+        if: matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || contains(github.ref_name, '-rc.') || !contains(github.ref_name, '-'))
         timeout-minutes: 30
         env:
           RELEASE: ${{ github.ref_name }}
@@ -89,7 +89,7 @@ jobs:
           Copy-Item out/mybrowser-windows-cef-x64.zip .
           python -u tests/windows_stability.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always() && matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || !contains(github.ref_name, '-'))
+        if: always() && matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || contains(github.ref_name, '-rc.') || !contains(github.ref_name, '-'))
         with:
           name: startup-results
           path: stability.json
@@ -109,6 +109,7 @@ jobs:
           name: screen-${{ matrix.flavor }}
           path: |
             ${{ runner.temp }}/new-tab.png
+            ${{ runner.temp }}/compact-tabs.png
             ${{ runner.temp }}/loaded-page.png
             ${{ runner.temp }}/extensions.png
             ${{ runner.temp }}/extensions-night.png

@@ -58,7 +58,8 @@ void update(){
         for(auto& row:rows)if(row.url==url)return;
         rows.push_back({tab,url,type+(title.empty()?wstring():wide(title).substr(0,44)+L"  ·  ")+line});
     };
-    for(auto& p:pages)if(&p!=&current()&&p.temporary==current().temporary)add(p.id,p.url,L"切换到标签页    ",p.title);
+    for(auto& p:pages)if(&p!=&current()&&p.temporary==current().temporary)add(p.id,p.url,
+        p.deferred?L"加载标签页    ":p.sleeping?L"唤醒标签页    ":L"切换到标签页    ",p.title);
     for(auto& url:config.bookmarks){
         if(rows.size()==6)break;
         auto title=desktop.titles.find(url);
@@ -104,6 +105,8 @@ struct TabSearch {
         for(auto& page:pages){
             wstring line=page.url.empty()?L"新标签页":wide(page.title.empty()?page.url:page.title+"    "+page.url);
             if(page.temporary)line=L"[临时] "+line;
+            if(page.pinned)line=L"[固定] "+line;
+            if(page.sleeping)line=(page.deferred?L"[待加载] ":L"[休眠] ")+line;
             if(!suggestions::contains(line,query))continue;
             matches.push_back(page.id);
             SendMessageW(list,LB_ADDSTRING,0,(LPARAM)line.c_str());
