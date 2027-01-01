@@ -2,6 +2,7 @@
 import ctypes
 from ctypes import wintypes as wt
 import json
+import errno
 import os
 from pathlib import Path
 import subprocess
@@ -61,7 +62,17 @@ class Controls:
         while time.monotonic()<end:
             if self.app.poll() is not None:
                 raise AssertionError((label,"exit",self.app.returncode))
-            result=fn()
+            try:
+                result=fn()
+            except PermissionError as exc:
+                # An atomic MoveFileEx replacement can briefly deny a file
+                # probe. Keep the original deadline and report persistent locks.
+                code=getattr(exc,"winerror",None)
+                if not exc.filename or not (code in (5,32,33) or (code is None and exc.errno==errno.EACCES)):
+                    raise
+                if time.monotonic()+.08>=end:raise
+                print("Retrying file probe during replacement",Path(exc.filename).name,code or exc.errno,flush=True)
+                result=None
             if result:
                 return result
             time.sleep(.08)
