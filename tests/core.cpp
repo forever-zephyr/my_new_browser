@@ -88,6 +88,15 @@ int main(){
     require(!Desktop::parse(desk.dump()).lazyBackground);
     require(!Desktop::parse(desk.dump()).reuseSiteProcesses);
     rejects([]{Desktop::parse(R"({"schema":1,"sites":[],"folders":{},"bookmarkBar":false,"showSites":true,"plain":false,"reuseSiteProcesses":"yes"})");});
+    require(Desktop::parse(desk.dump()).sleepMinutes==0&&desk.dump().find("sleepMinutes")==string::npos);
+    for(int interval:{1,10,30,60}){
+        desk.sleepMinutes=interval;
+        require(Desktop::parse(desk.dump()).sleepMinutes==interval);
+    }
+    for(auto bad:{"-1","2","60.1","true","4294967297","null"}){
+        auto doc=desk.dump();doc.replace(doc.find("\"sleepMinutes\":60"),17,string("\"sleepMinutes\":")+bad);
+        rejects([&]{Desktop::parse(doc);});
+    }
     desk.reuseSiteProcesses=true;
     desk.lazyBackground=true;
     auto layout=Desktop::parse(desk.dump());

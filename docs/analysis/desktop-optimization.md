@@ -11,3 +11,7 @@
 ## 2027-01-01 05:32 UTC · 实验一
 
 Tavily 查阅 V8 optimize_for_size 并由固定版 Chromium DEPS 定位 [V8 定义](https://github.com/v8/v8/blob/d9b4f81cb6f4941a85d31b20f9646eb64a45e604/src/flags/flag-definitions.h) 和 [CEF 设置](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/internal/cef_types.h)。候选 v1.3.0-cef.1.opt 尝试 --optimize-for-size，保留 JIT。增加启动阶段测量，移除首次选中标签前重复的空布局。tests/windows_compare.ps1 固定 v1.2.0 摘要。取五轮十站、保留最近三页与延迟数据，收益不明确则移除实验参数。
+
+## 2027-01-01 05:39 UTC · 自动休眠
+
+[53095183354](https://github.com/forever-zephyr/my_new_browser/actions/runs/53095183354) 在测 7761a8e，后续开发先恢复默认 V8 参数。src/win32/idle_sleep.inl 以离开标签的时刻计时，一个窗口计时器，仅在开启并有最近三页以外的后台页时运行。支持关闭、1、10、30、60 分钟，默认关闭。跳过未访问、临时、固定、受保护、加载中、地址编辑、下载中的页面。CEF 另外跳过检测到可编辑字段键盘输入、非 GET 导航、采集音视频源的页面，收到离开确认则取消自动关闭。不能完全识别播放和未保存状态。tests/windows_recent.py 计划在 Win32 两档验证真实一分钟、取消、保留和重载，测试步骤延长到九分钟。

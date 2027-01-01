@@ -9,6 +9,7 @@ struct Shortcut {string name,url;};
 struct Desktop {
     std::vector<Shortcut> sites;
     bool showSites=true,plain=false,bookmarkBar=false,lazyBackground=false,reuseSiteProcesses=false;
+    int sleepMinutes=0;
     std::map<string,string> folders,titles;
     void pruneBookmarks(const std::vector<string>& urls);
     std::set<string> protectedSites;

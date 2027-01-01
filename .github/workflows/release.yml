@@ -96,7 +96,7 @@ jobs:
           if-no-files-found: warn
       - name: Extract the Windows ZIP and exercise the browser
         if: "!cancelled() && steps.packaged.outcome == 'success'"
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: ./ci/windows.ps1 ${{ matrix.flavor }} launch
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -127,6 +127,7 @@ jobs:
             ${{ runner.temp }}/permissions.png
             ${{ runner.temp }}/login-preferences.png
             ${{ runner.temp }}/performance.png
+            ${{ runner.temp }}/idle-sleep.png
             ${{ runner.temp }}/local-suggestions.png
             ${{ runner.temp }}/shortcuts.png
             ${{ runner.temp }}/site-icon.png
@@ -276,6 +277,7 @@ jobs:
           cp windows-preview/chrome-bookmarks.png out/windows-chrome-import.png
           cp windows-preview/settings-night.png out/windows-settings-night.png
           cp windows-preview/performance.png out/windows-performance.png
+          cp windows-preview/idle-sleep.png out/windows-idle-sleep.png
           cp windows-preview/temporary.png out/windows-temporary.png
           cp windows-preview/permissions.png out/windows-permissions.png
           test -s out/licenses.zip

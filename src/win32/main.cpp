@@ -34,7 +34,7 @@ enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Li
 struct Tab {
     int id{};
     unsigned seq{};
-    ULONGLONG lastViewed{};
+    ULONGLONG lastViewed{},backgroundSince{};
     string url,title;
     wstring draft,typed;
     bool sleeping=false,pinned=false,editing=false,loading=false,deferred=false,temporary=false;
@@ -43,6 +43,7 @@ struct Tab {
     CefRefPtr<CefBrowser> web;
     CefRefPtr<CefRequestContext> context;
     bool pending=false,discarding=false,muted=false;
+    bool automaticClose=false,mediaAccess=false,interactive=false;
     string queued,iconUrl;
     extensions::Bitmap icon;
 #else
@@ -100,6 +101,7 @@ void checkpoint(const char* stage,int tab=0,ULONGLONG when=0){
 namespace suggestions { void hide(); bool key(int); }
 int toolbarInset{};
 void bookmarksChanged();
+void scheduleSleep(bool restart=false);
 #include "toolbar.inl"
 int pageTop(){return px(desktop.bookmarkBar?126:94);}
 #include "find.inl"
@@ -240,6 +242,8 @@ public:
     CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override{return this;}
     bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent& event,CefEventHandle,bool*) override{
         if(event.type!=KEYEVENT_RAWKEYDOWN)return false;
+        // Be conservative with pages that might contain edited form fields.
+        if(event.focus_on_editable_field)if(auto p=findTab(id))p->interactive=true;
         if(event.windows_key_code==VK_ESCAPE&&inpage::owner==id&&
            !(event.modifiers&(EVENTFLAG_SHIFT_DOWN|EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN))){
             inpage::dismiss(true);return true;
@@ -251,6 +255,12 @@ public:
     }
     bool OnBeforeUnloadDialog(CefRefPtr<CefBrowser>,const CefString&,bool,
                               CefRefPtr<CefJSDialogCallback> callback) override{
+        if(auto p=findTab(id);p&&p->automaticClose){
+            p->automaticClose=false;p->discarding=false;p->interactive=true;
+            callback->Continue(false,CefString());
+            if(quitting)PostMessageW(win,WM_APP+9,0,0);
+            return true;
+        }
         const bool leave=MessageBoxW(win,L"此页面可能有尚未保存的内容。确定离开？",caption.c_str(),
                                       MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)==IDYES;
         if(!leave){
@@ -273,6 +283,9 @@ public:
                           CefRequestHandler::WindowOpenDisposition disposition,bool gesture) override{
         if(disposition==CEF_WOD_CURRENT_TAB)return !is_url(url.ToString());
         return routeLink(id,url,disposition,gesture);
+    }
+    void OnMediaAccessChange(CefRefPtr<CefBrowser>,bool video,bool audio) override{
+        if(auto p=findTab(id))p->mediaAccess=video||audio;
     }
     void OnFaviconURLChange(CefRefPtr<CefBrowser> b,const std::vector<CefString>& icons) override{
         auto p=findTab(id);
@@ -339,7 +352,10 @@ public:
         }
     }
     bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> f,CefRefPtr<CefRequest> r,bool,bool) override{
-        if(f->IsMain())checkpoint("before browse",id);
+        if(f->IsMain()){
+            checkpoint("before browse",id);
+            if(r->GetMethod().ToString()!="GET")if(auto p=findTab(id))p->interactive=true;
+        }
         return f->IsMain()&&!is_url(r->GetURL().ToString());
     }
     void OnLoadStart(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefLoadHandler::TransitionType) override{
@@ -371,6 +387,7 @@ public:
         if(!p||!p->web||!p->web->IsSame(b))return;
         if(visibleWeb==b->GetHost()->GetWindowHandle())visibleWeb=nullptr;
         p->web=nullptr;
+        p->automaticClose=false;p->mediaAccess=false;p->interactive=false;
         p->loading=false;
         if(quitting){
             if(closingId==id)closingId=0;
@@ -389,6 +406,12 @@ void markViewed(){
     if(!current().temporary&&!current().url.empty())current().lastViewed=++viewSequence;
 }
 void showPage(){
+    static int previous=0;
+    if(previous!=current().id){
+        if(auto p=findTab(previous))p->backgroundSince=GetTickCount64();
+        current().backgroundSince=0;
+        previous=current().id;
+    }
     markViewed();
     if(inpage::strip&&inpage::owner!=current().id)inpage::dismiss(false);
     if(current().sleeping){
@@ -396,6 +419,7 @@ void showPage(){
         current().sleeping=false;
         try{navigate(url,false);current().deferred=false;}catch(...){current().sleeping=true;current().url=url;throw;}
     }
+    scheduleSleep();
     if(activity.restore)queueActivity();
 #ifdef MB_CEF
     EnableWindow(GetDlgItem(win,Star),!current().temporary);
@@ -486,7 +510,7 @@ void navigate(string url,bool remember){
     SetWindowTextW(view,L"");SendMessageW(links,CB_RESETCONTENT,0,0);
 #endif
     if(fromStart){
-        markViewed();p.draft.clear();layout();
+        markViewed();scheduleSleep();p.draft.clear();layout();
 #ifdef MB_CEF
         if(activity.restore)queueActivity();
         // Show feedback while CEF is creating the first native widget.
@@ -536,7 +560,7 @@ void eraseTab(int id){
     bool active=p==&current();
     int i=int(p-pages.data());pages.erase(pages.begin()+i);
     if(i<selected||selected>=int(pages.size()))--selected;
-    if(active)showPage();else layout();
+    if(active)showPage();else {scheduleSleep();layout();}
 }
 void tryExit(){
     if(!quitting||workers)return;
@@ -707,15 +731,26 @@ bool canDiscard(const Tab& t){
     return !t.page.text.empty()||!t.page.title.empty();
 #endif
 }
-bool olderPage(const Tab& tab){
+bool outsideRecent(const Tab& tab){
     // Unread background links and temporary tabs never enter the recent list.
-    if(tab.temporary||!tab.lastViewed||!canDiscard(tab))return false;
+    if(tab.temporary||!tab.lastViewed||tab.sleeping)return false;
     int newer=0;
     for(const auto& other:pages)
         if(!other.temporary&&!other.sleeping&&other.lastViewed>tab.lastViewed&&
            is_url(other.url)&&++newer==3)return true;
     return false;
 }
+bool olderPage(const Tab& tab){return outsideRecent(tab)&&canDiscard(tab);}
+void discardPage(Tab& tab,bool automatic){
+#ifdef MB_CEF
+    tab.discarding=true;
+    tab.automaticClose=automatic;
+    tab.web->GetHost()->CloseBrowser(false);
+#else
+    tab.page={};tab.sleeping=true;
+#endif
+}
+#include "idle_sleep.inl"
 void sleepBackground(int only=0,bool keepRecent=false){
     if(pages.size()<2&&!keepRecent)return;
     struct Candidate {int id;ULONGLONG viewed;string url;};
@@ -736,12 +771,7 @@ void sleepBackground(int only=0,bool keepRecent=false){
         auto p=findTab(candidate.id);
         if(!p||quitting||p->url!=candidate.url||p->lastViewed!=candidate.viewed||
            !(keepRecent?olderPage(*p):canDiscard(*p)))continue;
-#ifdef MB_CEF
-        p->discarding=true;
-        p->web->GetHost()->CloseBrowser(false);
-#else
-        p->page={};p->sleeping=true;
-#endif
+        discardPage(*p,false);
     }
     retitle();
 }
@@ -962,6 +992,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         }
         break;
     case WM_TIMER:
+        if(w==IdleTimer){sleepIdlePages();return 0;}
         if(w==StatusTimer){note("");return 0;}
         if(w==UpdateTimer){checkUpdateResult();return 0;}
         if(w==ActivityTimer){
@@ -1224,8 +1255,6 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     CefString(&settings.root_cache_path)=(root/L"chromium").wstring();
     CefString(&settings.cache_path)=(root/L"chromium"/L"default").wstring();
     settings.command_line_args_disabled=true;
-    // Candidate measurement only. Keep the JIT, site isolation and sandbox.
-    CefString(&settings.javascript_flags)="--optimize-for-size";
     if(GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0){
         CefString(&settings.log_file)=(root.parent_path()/L"cef-test.log").wstring();
         settings.log_severity=LOGSEVERITY_VERBOSE;
