@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- implemented · [v1.2.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.2.0) 于 2027-01-01 发布。三种 Windows 增量升级、公开包共 120 次启动及千条书签联想见 [桌面验收](docs/analysis/desktop-transfer.md)。与 Chrome 及 v1.1.0 的同机结果见 [资源评审](docs/analysis/chrome-ux-review.md)。
 - implemented · 2027-01-01 导入 Chrome 导出的 UTF-8 书签 HTML，保留本机标题与最内层分组，Chrome 159 实际导出与阅读版导入通过。见 [验收记录](docs/analysis/desktop-transfer.md)。
 - implemented · 2027-01-01 桌面迁移。保留跨端 JSON，新增带预览的 Windows 桌面备份和书签合并。src/core/profile.cpp 与 src/win32/migration.inl 负责校验及本地应用，验证取消、损坏、回滚和重启。
 - implemented · 2027-01-01 本地 MV3 管理增加工具栏固定和隐藏，区分按钮可见性与扩展启用状态，验证重启、权限变化和临时标签。
