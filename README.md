@@ -16,7 +16,7 @@ Windows 完整版使用本项目从源码构建的 **Chromium 150.0.7871.323 和
 
 | 压缩包 | 解压后如何使用 | 网页能力 |
 |---|---|---|
-| Windows x64 Compact（候选，尚未正式发布） | 完整解压后启动 mybrowser.exe，适合使用中英文界面 | 与完整版使用相同内核和扩展，精简界面翻译资源 |
+| [Windows x64 Compact](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-compact-x64.zip) | 完整解压后启动 mybrowser.exe，适合使用中英文界面 | 与完整版使用相同内核和扩展，精简界面翻译资源 |
 | [Windows x64 完整版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-cef-x64.zip) | 解压到本人可写的 NTFS 目录，保留 DLL、资源和 locales，双击 mybrowser.exe | 自带 Chromium、Blink、V8 和 CEF 沙箱 |
 | [Windows x64 静态阅读版](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-windows-static-x64.zip) | 双击 mybrowser.exe，只依赖 Windows 系统 DLL | 文本和链接，不执行脚本 |
 | [Linux x64 CLI](https://github.com/forever-zephyr/my_new_browser/releases/latest/download/mybrowser-linux-x64.tar.gz) | 用 tar 解压，进入目录后执行 ./mybrowser -i https://example.org/ | 文本和链接，含静态与常规两个构建 |
@@ -212,7 +212,7 @@ Windows 完整版的“标签页资源”窗口可选“节省内存，后台链
 
 v0.7.0 五轮测试中，中键打开九个后台链接后，默认立即加载占用 567 MiB，选中后加载占用 158 MiB。后者此时尚未访问九个目标页面。首次选中到本地测试页脚本回报约 734 毫秒。实际等待时间随网站和网络变化。
 
-### Windows 设置中心（候选版）
+### Windows 设置中心
 
 使用菜单 → 设置或按 Ctrl+, 打开启动与首页、外观、性能、隐私与网站、工具与更新。启动时可选择本地新标签页、首页或恢复上次标签。填写完整的 HTTP(S) 网址后点“保存网址”，保留首页按钮的目标。其他开关更改时立即保存。关闭历史记录只影响后续记录和历史联想，已保存的历史、会话和网站数据仍可能保留。
 

@@ -73,3 +73,7 @@
 gh release view cef-52965325331-1 --json url,assets,isDraft,isPrerelease 与 gh release download cef-52965325331-1 --pattern SHA256SUMS --output - 核对三项摘要。SDK 239136943 字节，SHA-256 为 84f8e7bf894f7213b979f4dd608072db02567a07064a020506462b029ce40c17。来源清单 755 字节，摘要 67f02347722cd6ffaca1b2c9bdc3ac66e9e0668773b97c5ff5052a9c9aab6feb。以原始字节更新 ci/source-sdk.json，并将新配置固定到 ci/engine.json，去掉临时的工作流环境选择。
 
 [四组启动样本](windows-52965325331.json) 来自 18365785774。Windows 2022 托管机，搜索点击提交、自动首页、复用目录、全新解压的进程启动至脚本回报中位数分别为 375、359.5、359.5 和 4289 毫秒。所有 40 次正常退出。还通过中文搜索、20 次双击、MV3 工作线程和消息、按需加载、下载、取消退出、登录偏好和临时权限。不同批次主机不能用于归因或证明所有挂起都已消除。下一步用 gh workflow run engine-image.yml -f platform=windows-x64 -f repository=foreverzephyr/my-new-browser-engine -f publish=true 发布独立标记并验证匿名拉取。
+
+## 2027-01-01 02:11 UTC · Docker Hub 新构建
+
+[53073762920](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920) 使用 0634516。[发布任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920/job/164347115097) 通过两个镜像测试，发布 windows-x64-150.0.7871.323-52965325331-1。[匿名拉取任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920/job/164347388816) 用时 11 秒，镜像摘要 0538c40f35e439dd3c19675e5c0197eccb37a44df8e14ae1c2cf96987d7eb884，SDK 字节数和摘要与上文相同。用 gh variable set 和 gh variable get 切换并读回 WINDOWS_ENGINE_IMAGE，同步 ci/engine-images.json。原镜像 344cf3a5fe8ba09bcc969289f1229a8bea9a17e0378b5658281cf9070dec11bc 未删除。Android 两项保持原值。

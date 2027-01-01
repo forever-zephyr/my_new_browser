@@ -40,7 +40,7 @@ sha256sum ./engine/*.zip
 [Docker Hub](https://hub.docker.com/r/foreverzephyr/my-new-browser-engine) 上的 Windows 固定引用如下。SDK 源码版本为 Chromium 150.0.7871.323 和 CEF 150.0.26。该引用与仓库变量 WINDOWS_ENGINE_IMAGE 一致。
 
 ~~~bash
-IMAGE=foreverzephyr/my-new-browser-engine@sha256:344cf3a5fe8ba09bcc969289f1229a8bea9a17e0378b5658281cf9070dec11bc
+IMAGE=foreverzephyr/my-new-browser-engine@sha256:0538c40f35e439dd3c19675e5c0197eccb37a44df8e14ae1c2cf96987d7eb884
 docker pull "$IMAGE"
 ~~~
 
@@ -67,7 +67,7 @@ docker pull "$IMAGE"
 
 | 构建输入 | 匿名拉取并核验 | 浏览器发布 |
 |---|---|---|
-| Windows CEF SDK | [约 11 秒](https://github.com/forever-zephyr/my_new_browser/actions/runs/52692716470/job/163073384980) | [Windows 稳定版](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.2.1) 使用同一 SDK |
+| Windows CEF SDK | [约 11 秒](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920/job/164347388816) | [重编 SDK 和验证包](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52965325331-1) |
 | Android Full | [约 9 秒](https://github.com/forever-zephyr/my_new_browser/actions/runs/52777821181/job/163359151424) | [完整语言预览版](https://github.com/forever-zephyr/my_new_browser/releases/tag/android-52757492077-1) |
 | Android Compact | [约 8 秒](https://github.com/forever-zephyr/my_new_browser/actions/runs/52777792623/job/163359003712) | [中英文预览版](https://github.com/forever-zephyr/my_new_browser/releases/tag/android-52757508097-1) |
 

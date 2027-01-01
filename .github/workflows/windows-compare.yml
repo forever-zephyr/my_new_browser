@@ -10,7 +10,7 @@ on:
         default: chrome
       release:
         description: Released My Browser version
-        default: v1.0.1
+        default: v1.0.2
         required: true
 permissions:
   contents: read

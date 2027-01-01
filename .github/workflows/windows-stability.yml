@@ -1,4 +1,5 @@
 name: Windows startup stability
+run-name: Windows startup · ${{ inputs.release }} · ${{ inputs.edition }}
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +11,7 @@ on:
         required: true
       release:
         description: Public Windows CEF release to exercise
-        default: v1.0.1
+        default: v1.0.2
         required: true
 permissions:
   contents: read

@@ -1,5 +1,5 @@
 {
-  "windows-x64": "foreverzephyr/my-new-browser-engine@sha256:344cf3a5fe8ba09bcc969289f1229a8bea9a17e0378b5658281cf9070dec11bc",
+  "windows-x64": "foreverzephyr/my-new-browser-engine@sha256:0538c40f35e439dd3c19675e5c0197eccb37a44df8e14ae1c2cf96987d7eb884",
   "android-arm64-full": "foreverzephyr/my-new-browser-engine@sha256:06558e9d5798e3844d6bcbda85cc74ceb4eb522b575782f854ce1b9bf3ee85bd",
   "android-arm64-compact": "foreverzephyr/my-new-browser-engine@sha256:32fb5df5e355b1221af2fd85bd7d8a1da161ed346cf850eb4499802480557920"
 }
