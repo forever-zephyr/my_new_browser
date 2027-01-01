@@ -56,6 +56,16 @@ def exercise(urls,automatic=False):
             assert send_checked(addr,0xc,0,ctypes.addressof(buf))
             command(108)
             c.wait(lambda:"/6" in requests,"temporary document")
+        draft_index=6+int(cef)
+        if automatic:
+            command(172 if cef else 105)
+            c.wait(lambda:send_checked(tabs,0x130b,0,0)==draft_index,"draft tab")
+            buf=ctypes.create_unicode_buffer(urls[7])
+            assert send_checked(addr,0xc,0,ctypes.addressof(buf))
+            command(108)
+            c.wait(lambda:history(7),"draft document")
+            draft=ctypes.create_unicode_buffer("未提交的地址")
+            assert send_checked(addr,0xc,0,ctypes.addressof(draft))
         # Make 4, 2 and 3 the latest. Only page 5 may sleep. This also checks
         # that the pinned, protected and temporary pages do not get discarded.
         for i in (4,2,3):select(i)
@@ -96,7 +106,7 @@ def exercise(urls,automatic=False):
                 manager=c.dialog("标签页资源")
                 items=ui.GetDlgItem(manager,631)
                 asleep=[]
-                for i in range(6+int(cef)):
+                for i in range(draft_index+1):
                     line=ctypes.create_unicode_buffer(512)
                     assert 0<send_checked(items,0x18a,i,0)<len(line)
                     send_checked(items,0x189,i,ctypes.addressof(line))
@@ -115,6 +125,14 @@ def exercise(urls,automatic=False):
             c.dismiss(idle,1)
             c.dismiss(prefs,1)
             assert "sleepMinutes" not in json.loads(desktop.read_bytes())
+            command(200+draft_index)
+            c.wait(lambda:text(addr)==draft.value,"protected draft")
+            assert requests.count("/7")==1
+            select(3)
+            command(300+draft_index)
+            c.wait(lambda:send_checked(tabs,0x1304,0,0)==draft_index,"close draft tab")
+            for i in (4,2,3):select(i)
+            print("Verified automatic sleep preserves address drafts",flush=True)
         else:
             tidy(7)
             tidy(6)
@@ -138,7 +156,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Article) as normal, ThreadingHTTPServer
     for server in (normal,keep):
         Thread(target=server.serve_forever,daemon=True).start()
     protected=f"http://127.0.0.1:{keep.server_port}"
-    urls=[f"http://127.0.0.1:{normal.server_port}/{i}" for i in range(7)]
+    urls=[f"http://127.0.0.1:{normal.server_port}/{i}" for i in range(8)]
     urls[1]=protected+"/1"
     assert not activity.exists() and not desktop.exists() and not (data/"settings.json").exists()
     try:

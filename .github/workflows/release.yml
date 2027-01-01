@@ -232,6 +232,27 @@ jobs:
         with:
           name: notices
           path: out/licenses.zip
+  candidate-inventory:
+    if: contains(github.ref_name, '-rc.')
+    needs: [linux, windows, android, android-ui, packaging]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: '{linux,windows-static,windows-cef,android,notices}'
+          merge-multiple: true
+          path: out
+      - name: Check five complete archives, originals and manifests before merge
+        run: |
+          test -s out/licenses.zip
+          python3 tests/bundles.py
+          python3 ci/package.py
+          cd out
+          sha256sum -c SHA256SUMS
   release:
     if: >-
       !cancelled() && !contains(github.ref_name, '-') &&
@@ -266,6 +287,7 @@ jobs:
         run: |
           cp THIRD_PARTY.md out/
           cp windows-preview/new-tab.png out/windows-home.png
+          cp windows-preview/compact-tabs.png out/windows-tabs.png
           cp windows-preview/extensions.png out/windows-extensions.png
           cp windows-preview/extensions-night.png out/windows-extensions-night.png
           cp windows-preview/night.png out/windows-night.png

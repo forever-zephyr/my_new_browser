@@ -31,3 +31,9 @@ Tavily 查阅 V8 optimize_for_size 并由固定版 Chromium DEPS 定位 [V8 定�
 [扩展候选](https://github.com/forever-zephyr/my_new_browser/actions/runs/53096068710) 通过，作业 164418322835 确认两类选项页、运行时来源、无按钮时 storage 读写。af04baa 的 [桌面测试](https://github.com/forever-zephyr/my_new_browser/actions/runs/53097150049) 在阅读版作业 164421714778 右键关闭左侧后等待 12 个标签超时。右侧新建曾先追加到末尾再移动至目标，窄窗口发生两次滚动。改为按源编号一次插入目标位置，保留相同测试坐标。
 
 通过 Tavily 查阅 CEF 主线程生命周期并复核[固定版 cef_app.h](https://github.com/chromiumembedded/cef/blob/34573699afcaa0ef039de4fcd52ae1eff62fdd75/include/cef_app.h)。试验仅在命令行严格等于可执行文件路径且未创建 data 时，先运行同一窗口的原生输入、草稿与空标签。主线程收到首个需要内核的操作后才进入 CEF 初始化并投递命令。子进程、有参数或已有配置时沿用原流程。首次网页仍需承担内核载入开销，可能有同步等待。tests/windows_search.py 新增首次输入、合成输入法、草稿、无配置文件及一次初始化断言。通过独立测量首页和网页脚本来区分转移的等待与真实提速。
+
+## 2027-01-01 06:09 UTC · 开发分支交付集成
+
+af04baa 的 CEF 作业 164421714790 同样失败在关闭左侧后的选中页检查。[55206a3](https://github.com/forever-zephyr/my_new_browser/actions/runs/53097714214) 的 Windows 作业 164423502101 和 164423502110 退出 0，两档确认紧凑固定、滚轮、右侧新建、左侧关闭、溢出、地址全选、Alt+Enter、键盘移动与重启会话。Compact 和完整 CEF 分别记录 Verified typing and tab drafts before first engine load。查看阅读版截图 18385012989/compact-tabs.png，固定页位于左侧，选中末页可见。Linux、SDK、打包作业成功。独立对照任务 164426082947 还在执行。
+
+集成前补充首次只输入并关闭时单进程和不写 data 断言，以及包含未提交地址的旧页保护回归。候选标签格式 v1.3.0-rc.N.opt，同时运行五包核对、模拟器、启动和同机基准。正式标签门槛保持独立，增量生成仍仅适用于正式版本。测试工作流基线调整到 v1.2.0。

@@ -89,6 +89,23 @@ def check_browser(folder, legacy):
     assert not (folder/"data/settings.json").exists()
     pristine=not (folder/"data").exists() and (folder/"libcef.dll").exists()
     (folder/"startup.log").unlink(missing_ok=True)
+    if pristine and not legacy:
+        app=subprocess.Popen([folder/"mybrowser.exe"],cwd=folder)
+        try:
+            main=wait_for(window,"Close initial home without starting Chromium")
+            click(ui.GetDlgItem(main,124))
+            assert write(ui.GetDlgItem(main,124),"本地草稿")
+            stats=subprocess.check_output(["powershell.exe","-NoProfile","-Command",
+                "$p=@(Get-Process mybrowser | Where-Object { $_.Path -eq $env:BROWSER_EXE }); "
+                "$p.Count; ($p | Measure-Object PrivateMemorySize64 -Sum).Sum"],
+                env=dict(os.environ,BROWSER_EXE=str(folder/"mybrowser.exe")),timeout=15)
+            count,size=map(int,stats.split())
+            print("Native first input processes and private bytes",count,size,flush=True)
+            assert count==1 and size>0
+            assert ui.PostMessageW(main,0x10,0,0)
+            assert app.wait(15)==0 and not (folder/"data").exists()
+        finally:
+            if app.poll() is None:app.terminate();app.wait(10)
     app = subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_STARTUP_TRACE="1"))
     try:
         main = wait_for(window, "Clean first launch")
@@ -133,7 +150,7 @@ def check_browser(folder, legacy):
         ui.PostMessageW(edit,0x100,13,1)
         ui.PostMessageW(edit,0x101,13,1)
         wait_for(lambda: text(address).startswith("https://duckduckgo.com/?q="), "Submit a UTF-8 search")
-        if pristine:
+        if pristine and not legacy:
             assert (folder/"startup.log").read_text().count(" initialized")==1
         target = text(address)
         print("Search target", ascii(target), flush=True)
