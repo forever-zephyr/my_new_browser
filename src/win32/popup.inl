@@ -2,7 +2,7 @@
 // It has a separate client so extension origins never enter normal tab navigation.
 HWND actionWindow{};
 CefRefPtr<CefBrowser> actionBrowser;
-bool actionClosing=false;
+bool actionClosing=false,optionsWindow=false;
 void closeAction(){
     if(!actionWindow||actionClosing)return;
     actionClosing=true;
@@ -16,7 +16,7 @@ LRESULT CALLBACK actionProc(HWND h,UINT m,WPARAM w,LPARAM l){
         if(host)MoveWindow(host->GetWindowHandle(),0,0,LOWORD(l),HIWORD(l),TRUE);
         return 0;
     }
-    if(m==WM_ACTIVATE && LOWORD(w)==WA_INACTIVE && (HWND)l==win)
+    if(!optionsWindow && m==WM_ACTIVATE && LOWORD(w)==WA_INACTIVE && (HWND)l==win)
         PostMessageW(h,WM_CLOSE,0,0);
     if(m==WM_KEYDOWN && w==VK_ESCAPE){closeAction();return 0;}
     return DefWindowProcW(h,m,w,l);
@@ -58,24 +58,32 @@ public:
     }
     IMPLEMENT_REFCOUNTING(PopupClient);
 };
-void openAction(size_t index){
-    if(index>=extensionManager.actions.size())return;
-    const auto& item=extensionManager.actions[index];
-    if(actionWindow){closeAction();return;}
+void openExtensionPage(const extensions::Action& item,int index){
+    bool options=index<0;
+    if(actionWindow){
+        if(optionsWindow)SetForegroundWindow(actionWindow);
+        else closeAction();
+        return;
+    }
     if(item.url.empty()){
         MessageBoxW(win,L"此扩展未提供可用的本地 default_popup 页面。",item.title.c_str(),MB_OK);
         return;
     }
-    RECT anchor{};HWND button=GetDlgItem(win,ActionFirst+int(index));
+    RECT anchor{};HWND button=GetDlgItem(win,options?Extensions:ActionFirst+index);
     GetWindowRect(IsWindowVisible(button)?button:GetDlgItem(win,Extensions),&anchor);
     MONITORINFO monitor{sizeof(monitor)};
     GetMonitorInfoW(MonitorFromWindow(win,MONITOR_DEFAULTTONEAREST),&monitor);
     auto area=monitor.rcWork;
-    int width=std::min<int>(px(390),area.right-area.left),height=std::min<int>(px(490),area.bottom-area.top);
+    int width=std::min<int>(px(options?780:390),area.right-area.left),height=std::min<int>(px(options?640:490),area.bottom-area.top);
     int x=std::clamp<LONG>(anchor.right-width,area.left,area.right-width);
     int y=std::clamp<LONG>(anchor.bottom+px(5),area.top,area.bottom-height);
+    if(options){
+        x=area.left+(area.right-area.left-width)/2;
+        y=area.top+(area.bottom-area.top-height)/2;
+    }
+    optionsWindow=options;
     actionClosing=false;
-    actionWindow=CreateWindowExW(WS_EX_TOOLWINDOW,L"MBAction",item.title.c_str(),
+    actionWindow=CreateWindowExW(options?0:WS_EX_TOOLWINDOW,L"MBAction",item.title.c_str(),
         WS_POPUP|WS_CAPTION|WS_SYSMENU|WS_THICKFRAME|WS_CLIPCHILDREN,x,y,width,height,
         win,nullptr,GetModuleHandleW(nullptr),nullptr);
     if(!actionWindow)throw Error("无法创建扩展弹窗。");

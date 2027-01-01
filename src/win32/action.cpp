@@ -52,6 +52,25 @@ static fs::path resource(const fs::path& dir,const string& relative){
     return fs::is_regular_file(file)?file:fs::path{};
 }
 
+Action parseOptions(const fs::path& directory,const string& approved,const wstring& name){
+    auto doc=json::parse(approved);
+    string path;
+    if(doc.contains("options_ui")){
+        const auto& ui=doc.at("options_ui");
+        if(!ui.is_object()||!ui.contains("page")||!ui["page"].is_string())return {};
+        path=ui.at("page").get<string>();
+    }else if(doc.contains("options_page")&&doc["options_page"].is_string())
+        path=doc.at("options_page").get<string>();
+    if(path.empty())return {};
+    if(path.front()=='/')path.erase(0,1);
+    if(resource(directory,path.substr(0,path.find_first_of("?#"))).empty())return {};
+    Action page;
+    page.title=L"扩展选项 · "+name;
+    page.origin="chrome-extension://"+extensionId(directory,doc)+"/";
+    page.url=page.origin+path;
+    return page;
+}
+
 Action parseAction(const fs::path& directory,const string& approved,const wstring& name){
     auto doc=json::parse(approved);
     if(!doc.contains("action") || !doc.at("action").is_object())return {};

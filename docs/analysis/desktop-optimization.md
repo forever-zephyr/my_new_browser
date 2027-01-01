@@ -15,3 +15,7 @@ Tavily 查阅 V8 optimize_for_size 并由固定版 Chromium DEPS 定位 [V8 定�
 ## 2027-01-01 05:39 UTC · 自动休眠
 
 [53095183354](https://github.com/forever-zephyr/my_new_browser/actions/runs/53095183354) 在测 7761a8e，后续开发先恢复默认 V8 参数。src/win32/idle_sleep.inl 以离开标签的时刻计时，一个窗口计时器，仅在开启并有最近三页以外的后台页时运行。支持关闭、1、10、30、60 分钟，默认关闭。跳过未访问、临时、固定、受保护、加载中、地址编辑、下载中的页面。CEF 另外跳过检测到可编辑字段键盘输入、非 GET 导航、采集音视频源的页面，收到离开确认则取消自动关闭。不能完全识别播放和未保存状态。tests/windows_recent.py 计划在 Win32 两档验证真实一分钟、取消、保留和重载，测试步骤延长到九分钟。
+
+## 2027-01-01 05:43 UTC · 扩展选项
+
+自动休眠候选 27645be 已启动 [53095715800](https://github.com/forever-zephyr/my_new_browser/actions/runs/53095715800)，Ubuntu 核心回归通过。扩展选项候选用 src/win32/action.cpp 校验 options_ui.page 或 options_page 本地资源，仅对普通会话启动时列入加载且清单仍一致的扩展显示可用按钮。选项使用独立的可调整大小窗口，仅允许同扩展来源的顶层导航。未模拟 Chrome 设置页内嵌方式。tests/windows_extensions.py 增加无 action 扩展、临时标签禁用、清单更改、真实 runtime 和 storage.local 验证。

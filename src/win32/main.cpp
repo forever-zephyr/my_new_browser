@@ -924,9 +924,14 @@ void command(int id,int change){
     else if(id==SiteAccess)SitePermissions{}.show();
     else if(id==PrivateTab)createTab("",false,true);
     else if(id==NormalTab)createTab("");
-    else if(id>=ActionFirst&&id<ActionFirst+16&&!p.temporary)openAction(id-ActionFirst);
+    else if(id>=ActionFirst&&id<ActionFirst+int(extensionManager.actions.size())&&!p.temporary)
+        openExtensionPage(extensionManager.actions[id-ActionFirst],id-ActionFirst);
     else if(id==Downloads)downloads->show();
-    else if(id==Extensions||id==Manage){extensionManager.show(win);layout();}
+    else if(id==Extensions||id==Manage){
+        auto options=extensionManager.show(win,!p.temporary);
+        layout();
+        if(!options.url.empty()&&!quitting&&!pages.empty()&&!current().temporary)openExtensionPage(options,-1);
+    }
 #endif
     else if(id==Home||id==StartHome){resetAddress();navigate(config.home);}
     else if(id==Add)createTab("",false,p.temporary);

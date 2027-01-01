@@ -108,6 +108,7 @@ wstring Manager::startup(const fs::path& data){
                     if(paths.size()+path.size()>16000)throw Error("Extension path too long");
                     if(!paths.empty())paths+=L",";
                     paths+=path;
+                    item.loaded=true;
                     try{
                         auto action=parseAction(path,item.approval,item.name);
                         if(!action.title.empty()){
@@ -166,11 +167,22 @@ static INT_PTR CALLBACK approvalProc(HWND h,UINT m,WPARAM w,LPARAM l){
     return dialogColors(h,m,w,l);
 }
 
+Action Manager::optionsFor(const Entry& item) const{
+    if(!allowOptions||!item.loaded||!item.enabled)return {};
+    auto actual=item;
+    inspect(actual);
+    if(actual.approval!=item.approval)return {};
+    return parseOptions(localFolder(base,item.directory),item.approval,item.name);
+}
+
 void Manager::describe(HWND h) const{
     int i=int(SendDlgItemMessageW(h,IDC_EXT_LIST,LB_GETCURSEL,0,0));
     bool valid=i>=0 && i<int(entries.size());
     EnableWindow(GetDlgItem(h,IDC_EXT_REMOVE),valid);
     EnableWindow(GetDlgItem(h,IDC_EXT_TOGGLE),valid);
+    bool options=false;
+    if(valid)try{options=!optionsFor(entries[i]).url.empty();}catch(const std::exception&){}
+    EnableWindow(GetDlgItem(h,IDC_EXT_OPTIONS),options);
     bool canPin=valid&&entries[i].actionIndex>=0;
     EnableWindow(GetDlgItem(h,IDC_EXT_PIN),canPin);
     SetDlgItemTextW(h,IDC_EXT_PIN,canPin&&entries[i].pinned?L"从工具栏隐藏":L"固定到工具栏");
@@ -242,6 +254,14 @@ void Manager::action(HWND h,int command){
         next.push_back(Entry{!rel.empty() && *rel.begin()!=L".."?rel:dir});
     }
     if(index<0 || index>=int(next.size()))return;
+    if(command==IDC_EXT_OPTIONS){
+        selectedOptions=optionsFor(next[index]);
+        if(selectedOptions.url.empty()){
+            describe(h);
+            throw Error("扩展选项不可用，请核对清单并重启浏览器。");
+        }
+        EndDialog(h,IDOK);return;
+    }
     if(command==IDC_EXT_PIN){
         auto& entry=next[index];
         if(entry.actionIndex<0||entry.actionIndex>=int(actions.size()))return;
@@ -272,6 +292,7 @@ void Manager::action(HWND h,int command){
             item.enabled=false;
             item.changed=false;
         }else{
+            if(actual.approval!=item.approval)actual.loaded=false;
             item=std::move(actual);
             auto result=DialogBoxParamW(module(),MAKEINTRESOURCEW(IDD_APPROVE),h,approvalProc,(LPARAM)prompt.c_str());
             if(result==-1)throw Error("无法打开权限确认页。");
@@ -302,7 +323,7 @@ INT_PTR CALLBACK Manager::dialogProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case IDC_EXT_LIST:
         if(HIWORD(w)==LBN_SELCHANGE)self->describe(h);
         return TRUE;
-    case IDC_EXT_ADD:case IDC_EXT_TOGGLE:case IDC_EXT_REMOVE:case IDC_EXT_PIN:
+    case IDC_EXT_ADD:case IDC_EXT_TOGGLE:case IDC_EXT_REMOVE:case IDC_EXT_PIN:case IDC_EXT_OPTIONS:
         if(HIWORD(w)==BN_CLICKED)self->action(h,LOWORD(w));
         return TRUE;
     }
@@ -315,7 +336,9 @@ INT_PTR CALLBACK Manager::dialogProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     return TRUE;
 }
 
-void Manager::show(HWND owner){
+Action Manager::show(HWND owner,bool ordinary){
+    allowOptions=ordinary;
+    selectedOptions={};
     for(auto& item:entries){
         try{
             Entry actual=item;
@@ -330,5 +353,6 @@ void Manager::show(HWND owner){
     }
     if(DialogBoxParamW(module(),MAKEINTRESOURCEW(IDD_EXTENSIONS),owner,dialogProc,(LPARAM)this)==-1)
         throw Error("无法打开扩展管理窗口。");
+    return std::move(selectedOptions);
 }
 }

@@ -7,7 +7,7 @@ struct Entry {
     fs::path directory;
     wstring name;
     string approval;
-    bool enabled=false;
+    bool enabled=false,loaded=false;
     bool changed=false;
     bool unavailable=false;
     bool pinned=true;
@@ -17,7 +17,9 @@ class Manager {
     fs::path base, settings;
     std::vector<Entry> entries;
     wstring inspect(Entry& item) const;
-    bool pending=false;
+    bool pending=false,allowOptions=false;
+    Action selectedOptions;
+    Action optionsFor(const Entry& entry) const;
     wstring details(Entry& item) const;
     void refresh(HWND dialog,int selection) const;
     void describe(HWND dialog) const;
@@ -27,6 +29,6 @@ class Manager {
 public:
     std::vector<Action> actions;
     wstring startup(const fs::path& data);
-    void show(HWND owner);
+    Action show(HWND owner,bool ordinary);
 };
 }

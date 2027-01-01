@@ -17,5 +17,6 @@ struct Action : Bitmap {
     bool pinned=true,decoded=false;
     void decode();
 };
+Action parseOptions(const fs::path& directory,const string& approved,const wstring& name);
 Action parseAction(const fs::path& directory,const string& approved,const wstring& name);
 }
