@@ -7,6 +7,7 @@
 #define IDC_EXT_STATUS 506
 #define IDC_EXT_PIN 507
 #define IDC_EXT_TITLE 508
+#define IDC_EXT_OPTIONS 509
 #define IDD_APPROVE 510
 #define IDD_DOWNLOADS 520
 #define IDC_DL_LIST 521

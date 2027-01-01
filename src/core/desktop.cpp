@@ -38,6 +38,11 @@ string Desktop::dump()const{
         if(!is_url(url))throw Error("Invalid bookmark URL");
         checkLabel(name);
     }
+    if(sleepMinutes){
+        if(sleepMinutes!=1&&sleepMinutes!=10&&sleepMinutes!=30&&sleepMinutes!=60)
+            throw Error("Invalid sleep interval");
+        data["sleepMinutes"]=sleepMinutes;
+    }
     if(reuseSiteProcesses)data["reuseSiteProcesses"]=true;
     if(lazyBackground)data["lazyBackground"]=true;
     if(protectedSites.size()>128)throw Error("Too many protected sites");
@@ -63,6 +68,11 @@ Desktop Desktop::parse(const string& input){
         result.bookmarkBar=data.at("bookmarkBar").get<bool>();
         result.reuseSiteProcesses=data.value("reuseSiteProcesses",false);
         result.lazyBackground=data.value("lazyBackground",false);
+        if(data.contains("sleepMinutes")){
+            const auto& interval=data.at("sleepMinutes");
+            if(!interval.is_number_integer()||interval<0||interval>60)throw Error("Invalid sleep interval");
+            result.sleepMinutes=interval.get<int>();
+        }
         result.folders=data.at("folders").get<std::map<string,string>>();
         if(data.contains("titles")){
             if(!data.at("titles").is_object())throw Error("Invalid bookmark titles");

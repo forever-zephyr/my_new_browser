@@ -20,7 +20,7 @@ jobs:
         run: python -u tests/windows_chrome_export.py "$env:RUNNER_TEMP/bookmarks.html"
       - name: Build the lightweight Windows browser and test the same core
         env:
-          MB_TEST_VERSION: 1.2.0-test
+          MB_TEST_VERSION: 1.3.0-test
         run: |
           ./ci/windows.ps1 static prepare
           ./ci/windows.ps1 static link

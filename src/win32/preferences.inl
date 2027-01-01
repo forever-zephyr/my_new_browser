@@ -121,6 +121,9 @@ struct PreferenceCenter {
         check(IDC_PREF_SITES,desktop.showSites);
         check(IDC_PREF_LAZY,desktop.lazyBackground);
         check(IDC_PREF_REUSE,desktop.reuseSiteProcesses);
+        wstring idle=desktop.sleepMinutes?L"自动休眠    ·    "+std::to_wstring(desktop.sleepMinutes)+L" 分钟后…":
+                                           L"自动休眠    ·    已关闭…";
+        SetDlgItemTextW(h,IDC_PREF_IDLE,idle.c_str());
         check(IDC_PREF_SCRIPT,config.javascript);
         check(IDC_PREF_AUTO,automaticUpdates());
 #ifdef MB_CEF
@@ -205,6 +208,9 @@ struct PreferenceCenter {
         }else if(id==IDC_PREF_DARK){
             save(root/L"theme.txt",dark?"light":"dark");theme(!dark);
             RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
+        }else if(id==IDC_PREF_IDLE){
+            if(DialogBoxParamW(reinterpret_cast<HINSTANCE>(&__ImageBase),MAKEINTRESOURCEW(IDD_IDLE),
+                               h,IdleOptions::proc,0)<0)throw Error("无法打开自动休眠设置");
         }else if(id==IDC_PREF_AUTO)toggleUpdates(h);
         else if(id==IDC_PREF_BAR||id==IDC_PREF_PLAIN||id==IDC_PREF_SITES||id==IDC_PREF_LAZY||id==IDC_PREF_REUSE){
             auto next=desktop;

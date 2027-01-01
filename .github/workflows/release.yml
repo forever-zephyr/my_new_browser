@@ -81,7 +81,7 @@ jobs:
         timeout-minutes: 6
         run: ./ci/windows.ps1 cef compact
       - name: Exercise forty launches on release and stress builds
-        if: matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || !contains(github.ref_name, '-'))
+        if: matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || contains(github.ref_name, '-rc.') || !contains(github.ref_name, '-'))
         timeout-minutes: 30
         env:
           RELEASE: ${{ github.ref_name }}
@@ -89,14 +89,14 @@ jobs:
           Copy-Item out/mybrowser-windows-cef-x64.zip .
           python -u tests/windows_stability.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always() && matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || !contains(github.ref_name, '-'))
+        if: always() && matrix.flavor == 'cef' && (endsWith(github.ref_name, '.stress') || contains(github.ref_name, '-rc.') || !contains(github.ref_name, '-'))
         with:
           name: startup-results
           path: stability.json
           if-no-files-found: warn
       - name: Extract the Windows ZIP and exercise the browser
         if: "!cancelled() && steps.packaged.outcome == 'success'"
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: ./ci/windows.ps1 ${{ matrix.flavor }} launch
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -109,6 +109,7 @@ jobs:
           name: screen-${{ matrix.flavor }}
           path: |
             ${{ runner.temp }}/new-tab.png
+            ${{ runner.temp }}/compact-tabs.png
             ${{ runner.temp }}/loaded-page.png
             ${{ runner.temp }}/extensions.png
             ${{ runner.temp }}/extensions-night.png
@@ -127,6 +128,7 @@ jobs:
             ${{ runner.temp }}/permissions.png
             ${{ runner.temp }}/login-preferences.png
             ${{ runner.temp }}/performance.png
+            ${{ runner.temp }}/idle-sleep.png
             ${{ runner.temp }}/local-suggestions.png
             ${{ runner.temp }}/shortcuts.png
             ${{ runner.temp }}/site-icon.png
@@ -230,6 +232,27 @@ jobs:
         with:
           name: notices
           path: out/licenses.zip
+  candidate-inventory:
+    if: contains(github.ref_name, '-rc.')
+    needs: [linux, windows, android, android-ui, packaging]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: '{linux,windows-static,windows-cef,android,notices}'
+          merge-multiple: true
+          path: out
+      - name: Check five complete archives, originals and manifests before merge
+        run: |
+          test -s out/licenses.zip
+          python3 tests/bundles.py
+          python3 ci/package.py
+          cd out
+          sha256sum -c SHA256SUMS
   release:
     if: >-
       !cancelled() && !contains(github.ref_name, '-') &&
@@ -264,6 +287,7 @@ jobs:
         run: |
           cp THIRD_PARTY.md out/
           cp windows-preview/new-tab.png out/windows-home.png
+          cp windows-preview/compact-tabs.png out/windows-tabs.png
           cp windows-preview/extensions.png out/windows-extensions.png
           cp windows-preview/extensions-night.png out/windows-extensions-night.png
           cp windows-preview/night.png out/windows-night.png
@@ -276,6 +300,7 @@ jobs:
           cp windows-preview/chrome-bookmarks.png out/windows-chrome-import.png
           cp windows-preview/settings-night.png out/windows-settings-night.png
           cp windows-preview/performance.png out/windows-performance.png
+          cp windows-preview/idle-sleep.png out/windows-idle-sleep.png
           cp windows-preview/temporary.png out/windows-temporary.png
           cp windows-preview/permissions.png out/windows-permissions.png
           test -s out/licenses.zip

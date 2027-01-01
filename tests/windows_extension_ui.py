@@ -148,7 +148,7 @@ class Manager(Controls):
         path.write_bytes(original)
         self.pick(path)
         prompt=self.dialog("确认本地扩展权限")
-        path.write_text(json.dumps(dict(json.loads(original),permissions=["storage"])))
+        path.write_text(json.dumps(dict(json.loads(original),permissions=["alarms"])))
         self.dismiss(prompt,6)
         self.notice("无法更新扩展","确认期间清单已更改")
         assert not registry.exists() and self.count()==0
@@ -165,6 +165,7 @@ class Manager(Controls):
         assert json.loads(record["manifest"])==json.loads(path.read_bytes())
         assert "重启" in text(ui.GetDlgItem(self.h,506)) or "退出" in text(ui.GetDlgItem(self.h,506))
         assert not ui.IsWindowEnabled(ui.GetDlgItem(self.h,507))
+        assert not ui.IsWindowEnabled(ui.GetDlgItem(self.h,509))
         self.pick(path)
         self.notice("本地扩展","已经登记")
         assert self.count()==1

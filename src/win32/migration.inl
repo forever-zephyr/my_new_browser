@@ -29,6 +29,8 @@ struct ImportPreview {
                     (incoming.config.javascript?L"开启":L"关闭");
                 if(self.full)details+=wstring(L"    ")+(incoming.dark?L"深色":L"浅色")+
                     (incoming.homeOnStart?L"    启动时打开首页":L"    启动时打开新标签页");
+                if(self.full&&incoming.desktop.sleepMinutes)
+                    details+=L"\r\n自动休眠    "+std::to_wstring(incoming.desktop.sleepMinutes)+L" 分钟后，保留最近 3 页";
                 details+=L"\r\n首页  "+wide(incoming.config.home);
             }
             SetDlgItemTextW(h,IDC_MIG_DETAILS,details.c_str());
@@ -102,6 +104,7 @@ void importExport(int command)try{
     if(!merge&&full){
         activity.startup=next.homeOnStart?Activity::Startup::Home:Activity::Startup::Local;
         theme(next.dark);
+        scheduleSleep(true);
     }
     buildBookmarks();layout();updateBar();
     note(merge?"已新增 "+std::to_string(count)+" 个书签":"已导入配置，重启后全部生效");

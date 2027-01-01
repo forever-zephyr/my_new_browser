@@ -7,6 +7,9 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- in progress · v1.3 桌面性能与交互。按阶段测量首次启动和多站资源，可选闲置自动休眠，增加本地扩展选项页和标签、地址栏、右键操作。先合入集成分支，完整回归后再合入 main。见 [验收记录](docs/analysis/desktop-optimization.md)。
+- implemented · Windows 可选后台自动休眠。按最近访问顺序和离开时间决定候选，默认关闭。tests/windows_recent.py 覆盖两类宿主真实一分钟、站点保护、唤醒和会话。
+- implemented · Windows 完整版与 Compact 的扩展管理器支持两类 MV3 选项页。tests/windows_extensions.py 覆盖选项页来源、storage.local、无按钮、临时禁用和清单变化。
 - implemented · [v1.2.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.2.0) 于 2027-01-01 发布。三种 Windows 增量升级、公开包共 120 次启动及千条书签联想见 [桌面验收](docs/analysis/desktop-transfer.md)。与 Chrome 及 v1.1.0 的同机结果见 [资源评审](docs/analysis/chrome-ux-review.md)。
 - implemented · 2027-01-01 导入 Chrome 导出的 UTF-8 书签 HTML，保留本机标题与最内层分组，Chrome 159 实际导出与阅读版导入通过。见 [验收记录](docs/analysis/desktop-transfer.md)。
 - implemented · 2027-01-01 桌面迁移。保留跨端 JSON，新增带预览的 Windows 桌面备份和书签合并。src/core/profile.cpp 与 src/win32/migration.inl 负责校验及本地应用，验证取消、损坏、回滚和重启。
@@ -48,7 +51,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 
 ## Planned Features
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
-- deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
+- deferred · 自动识别所有媒体播放和编辑状态、跨设备会话续接尚未实现。当前 WebDAV 只同步配置与书签。
 
 ## Technical Principles
 只在 GitHub 构建。静态 ELF 检查动态段与解释器，Windows 静态编入运行时并审计 DLL，WebDAV 口令不入配置。

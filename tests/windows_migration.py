@@ -54,6 +54,8 @@ def exercise(tmp,restart):
             h=settings()
             assert text(ui.GetDlgItem(h,714))=="https://example.org/imported"
             assert ui.SendMessageW(ui.GetDlgItem(h,710),0xf0,0,0)==1
+            c.click(h,703)
+            c.wait(lambda:"30 分钟" in text(ui.GetDlgItem(h,735)),"restored sleep preference")
             c.click(h,702)
             c.wait(lambda:ui.IsWindowVisible(ui.GetDlgItem(h,720)),"appearance")
             assert all(ui.SendMessageW(ui.GetDlgItem(h,i),0xf0,0,0)==1 for i in (720,721,722))
@@ -92,7 +94,7 @@ def exercise(tmp,restart):
             payload["settings"].update(bookmarks=[one,two],home="https://example.org/imported",zoom=120,javascript=False)
             payload["desktop"].update(bookmarkBar=True,plain=True,sites=[dict(name="常用",url=two)],
                                       folders={one:"新分组",two:"阅读"},protectedSites=["https://example.org"],
-                                      lazyBackground=True,reuseSiteProcesses=True)
+                                      lazyBackground=True,reuseSiteProcesses=True,sleepMinutes=30)
             payload["dark"]=True
             write(backup,payload)
             h=preview()

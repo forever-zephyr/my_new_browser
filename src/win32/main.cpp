@@ -27,14 +27,14 @@
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 namespace {
 using namespace mb;
-constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
+constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5,SubmitNew=WM_APP+13,SelectTabId=WM_APP+14;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,BackupProfile,RestoreProfile,ImportChrome,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,BackupProfile,RestoreProfile,ImportChrome,MovePrevious,MoveNext,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
-    ULONGLONG lastViewed{};
+    ULONGLONG lastViewed{},backgroundSince{};
     string url,title;
     wstring draft,typed;
     bool sleeping=false,pinned=false,editing=false,loading=false,deferred=false,temporary=false;
@@ -43,6 +43,7 @@ struct Tab {
     CefRefPtr<CefBrowser> web;
     CefRefPtr<CefRequestContext> context;
     bool pending=false,discarding=false,muted=false;
+    bool automaticClose=false,mediaAccess=false,interactive=false;
     string queued,iconUrl;
     extensions::Bitmap icon;
 #else
@@ -77,7 +78,7 @@ void note(const string& s);
 void error(const string& s){MessageBoxW(win,wide(s).c_str(),caption.c_str(),MB_OK|MB_ICONWARNING);}
 void layout();
 void navigate(string url,bool remember=true);
-void createTab(string url,bool background=false,bool temporary=false);
+void createTab(string url,bool background=false,bool temporary=false,int afterId=0);
 void tabMenu(int id,POINT point);
 void moveTab(int from,int to);
 void resetAddress();
@@ -86,13 +87,36 @@ void showPage();
 void tryExit();
 #ifdef MB_CEF
 extensions::Manager extensionManager;
+// Only a pristine, argument-free first launch can enter this state. Until
+// Chromium starts, the window owns blank tabs and native edit controls only.
+bool nativeOnly=false;
+MSG firstCommand{};
+bool deferFirstCommand(UINT message,WPARAM w,LPARAM l){
+    if(!nativeOnly)return false;
+    if(message==WM_COMMAND){
+        int id=LOWORD(w);
+        if(id==Address||id==SearchBox||id==FocusAddress||id==Add||id==Remove||
+           id==NextTab||id==PrevTab||id==MovePrevious||id==MoveNext||
+           (id>=SelectAt&&id<CloseAt+64))return false;
+    }else if(message==SubmitEdit||message==SubmitNew){
+        auto input=reinterpret_cast<HWND>(l);
+        if((input!=bar&&input!=search)||pages.empty()||current().id!=int(w))return true;
+        if(value(input).find_first_not_of(L" \t\r\n　")==wstring::npos){SetFocus(input);return true;}
+    }else return false;
+    if(!firstCommand.message){
+        firstCommand={win,message,w,l};
+        // Wake GetMessage even for synchronous SendMessage from a native control.
+        PostMessageW(win,WM_NULL,0,0);
+    }
+    return true;
+}
 // Host-only diagnostics keep Chromium's production logging level and never record URLs.
-void checkpoint(const char* stage,int tab=0){
+void checkpoint(const char* stage,int tab=0,ULONGLONG when=0){
     static const bool enabled=GetEnvironmentVariableW(L"MB_STARTUP_TRACE",nullptr,0)>0||
                               GetEnvironmentVariableW(L"MB_CEF_TEST_LOG",nullptr,0)>0;
     if(!enabled)return;
     std::ofstream log(root.parent_path()/L"startup.log",std::ios::app);
-    log<<GetTickCount64()<<" "<<stage;
+    log<<(when?when:GetTickCount64())<<" "<<stage;
     if(tab)log<<" tab="<<tab;
     log<<"\n";
 }
@@ -100,6 +124,7 @@ void checkpoint(const char* stage,int tab=0){
 namespace suggestions { void hide(); bool key(int); }
 int toolbarInset{};
 void bookmarksChanged();
+void scheduleSleep(bool restart=false);
 #include "toolbar.inl"
 int pageTop(){return px(desktop.bookmarkBar?126:94);}
 #include "find.inl"
@@ -240,6 +265,8 @@ public:
     CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override{return this;}
     bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent& event,CefEventHandle,bool*) override{
         if(event.type!=KEYEVENT_RAWKEYDOWN)return false;
+        // Be conservative with pages that might contain edited form fields.
+        if(event.focus_on_editable_field)if(auto p=findTab(id))p->interactive=true;
         if(event.windows_key_code==VK_ESCAPE&&inpage::owner==id&&
            !(event.modifiers&(EVENTFLAG_SHIFT_DOWN|EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN))){
             inpage::dismiss(true);return true;
@@ -251,6 +278,12 @@ public:
     }
     bool OnBeforeUnloadDialog(CefRefPtr<CefBrowser>,const CefString&,bool,
                               CefRefPtr<CefJSDialogCallback> callback) override{
+        if(auto p=findTab(id);p&&p->automaticClose){
+            p->automaticClose=false;p->discarding=false;p->interactive=true;
+            callback->Continue(false,CefString());
+            if(quitting)PostMessageW(win,WM_APP+9,0,0);
+            return true;
+        }
         const bool leave=MessageBoxW(win,L"此页面可能有尚未保存的内容。确定离开？",caption.c_str(),
                                       MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)==IDYES;
         if(!leave){
@@ -273,6 +306,9 @@ public:
                           CefRequestHandler::WindowOpenDisposition disposition,bool gesture) override{
         if(disposition==CEF_WOD_CURRENT_TAB)return !is_url(url.ToString());
         return routeLink(id,url,disposition,gesture);
+    }
+    void OnMediaAccessChange(CefRefPtr<CefBrowser>,bool video,bool audio) override{
+        if(auto p=findTab(id))p->mediaAccess=video||audio;
     }
     void OnFaviconURLChange(CefRefPtr<CefBrowser> b,const std::vector<CefString>& icons) override{
         auto p=findTab(id);
@@ -339,7 +375,10 @@ public:
         }
     }
     bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> f,CefRefPtr<CefRequest> r,bool,bool) override{
-        if(f->IsMain())checkpoint("before browse",id);
+        if(f->IsMain()){
+            checkpoint("before browse",id);
+            if(r->GetMethod().ToString()!="GET")if(auto p=findTab(id))p->interactive=true;
+        }
         return f->IsMain()&&!is_url(r->GetURL().ToString());
     }
     void OnLoadStart(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefLoadHandler::TransitionType) override{
@@ -371,6 +410,7 @@ public:
         if(!p||!p->web||!p->web->IsSame(b))return;
         if(visibleWeb==b->GetHost()->GetWindowHandle())visibleWeb=nullptr;
         p->web=nullptr;
+        p->automaticClose=false;p->mediaAccess=false;p->interactive=false;
         p->loading=false;
         if(quitting){
             if(closingId==id)closingId=0;
@@ -389,6 +429,12 @@ void markViewed(){
     if(!current().temporary&&!current().url.empty())current().lastViewed=++viewSequence;
 }
 void showPage(){
+    static int previous=0;
+    if(previous!=current().id){
+        if(auto p=findTab(previous))p->backgroundSince=GetTickCount64();
+        current().backgroundSince=0;
+        previous=current().id;
+    }
     markViewed();
     if(inpage::strip&&inpage::owner!=current().id)inpage::dismiss(false);
     if(current().sleeping){
@@ -396,6 +442,7 @@ void showPage(){
         current().sleeping=false;
         try{navigate(url,false);current().deferred=false;}catch(...){current().sleeping=true;current().url=url;throw;}
     }
+    scheduleSleep();
     if(activity.restore)queueActivity();
 #ifdef MB_CEF
     EnableWindow(GetDlgItem(win,Star),!current().temporary);
@@ -486,7 +533,7 @@ void navigate(string url,bool remember){
     SetWindowTextW(view,L"");SendMessageW(links,CB_RESETCONTENT,0,0);
 #endif
     if(fromStart){
-        markViewed();p.draft.clear();layout();
+        markViewed();scheduleSleep();p.draft.clear();layout();
 #ifdef MB_CEF
         if(activity.restore)queueActivity();
         // Show feedback while CEF is creating the first native widget.
@@ -495,7 +542,7 @@ void navigate(string url,bool remember){
     }
     updateBar();
 }
-void createTab(string url,bool background,bool temporary){
+void createTab(string url,bool background,bool temporary,int afterId){
     if(pages.size()>=64) throw Error("64 tabs open");
     Tab tab{++lastId};
 #ifdef MB_CEF
@@ -520,8 +567,14 @@ void createTab(string url,bool background,bool temporary){
     }
 #endif
     int previous=selected;
-    pages.push_back(std::move(tab));selected=int(pages.size())-1;
-    try{if(!url.empty())navigate(url);}catch(...){pages.pop_back();selected=previous;throw;}
+    int pos=int(pages.size());
+    if(auto source=findTab(afterId)){
+        pos=int(source-pages.data())+1;
+        while(pos<int(pages.size())&&pages[pos].pinned)++pos;
+    }
+    pages.insert(pages.begin()+pos,std::move(tab));selected=pos;
+    try{if(!url.empty())navigate(url);}
+    catch(...){pages.erase(pages.begin()+pos);selected=previous;throw;}
     showPage();
     if(url.empty())SetFocus(bar);
 }
@@ -536,7 +589,7 @@ void eraseTab(int id){
     bool active=p==&current();
     int i=int(p-pages.data());pages.erase(pages.begin()+i);
     if(i<selected||selected>=int(pages.size()))--selected;
-    if(active)showPage();else layout();
+    if(active)showPage();else {scheduleSleep();layout();}
 }
 void tryExit(){
     if(!quitting||workers)return;
@@ -688,15 +741,24 @@ void focusBorder(HWND input){
 }
 void choosePage(){
     HMENU menu=CreatePopupMenu();
+    std::vector<int> ids;
     AppendMenuW(menu,MF_STRING,SearchTabs,L"搜索标签页…\tCtrl+Shift+A");
     AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
     for(int i=0;i<int(pages.size());++i){
         auto& p=pages[i];wstring title=p.url.empty()?L"新标签页":wide(p.title.empty()?p.url:p.title);
         if(p.temporary)title=L"[临时] "+title;
-        AppendMenuW(menu,MF_STRING|(i==selected?MF_CHECKED:0),SelectAt+i,title.substr(0,90).c_str());
+        if(p.pinned)title=L"[固定] "+title;
+        if(p.sleeping)title=(p.deferred?L"[待加载] ":L"[休眠] ")+title;
+        title=title.substr(0,90);
+        for(size_t pos=0;(pos=title.find(L'&',pos))!=wstring::npos;pos+=2)title.insert(pos,1,L'&');
+        ids.push_back(p.id);
+        AppendMenuW(menu,MF_STRING|(i==selected?MF_CHECKED:0),SelectAt+i,title.c_str());
     }
     RECT rc{};GetWindowRect(GetDlgItem(win,TabList),&rc);
-    TrackPopupMenu(menu,TPM_RIGHTALIGN,rc.right,rc.bottom,0,win,nullptr);DestroyMenu(menu);
+    int key=TrackPopupMenu(menu,TPM_RIGHTALIGN|TPM_RETURNCMD,rc.right,rc.bottom,0,win,nullptr);
+    DestroyMenu(menu);
+    if(key==SearchTabs)PostMessageW(win,WM_COMMAND,SearchTabs,0);
+    if(key>=SelectAt&&key<SelectAt+int(ids.size()))PostMessageW(win,SelectTabId,ids[key-SelectAt],0);
 }
 bool canDiscard(const Tab& t){
     if(&t==&current()||t.pinned||t.sleeping||t.loading||!is_url(t.url)||
@@ -707,15 +769,26 @@ bool canDiscard(const Tab& t){
     return !t.page.text.empty()||!t.page.title.empty();
 #endif
 }
-bool olderPage(const Tab& tab){
+bool outsideRecent(const Tab& tab){
     // Unread background links and temporary tabs never enter the recent list.
-    if(tab.temporary||!tab.lastViewed||!canDiscard(tab))return false;
+    if(tab.temporary||!tab.lastViewed||tab.sleeping)return false;
     int newer=0;
     for(const auto& other:pages)
         if(!other.temporary&&!other.sleeping&&other.lastViewed>tab.lastViewed&&
            is_url(other.url)&&++newer==3)return true;
     return false;
 }
+bool olderPage(const Tab& tab){return outsideRecent(tab)&&canDiscard(tab);}
+void discardPage(Tab& tab,bool automatic){
+#ifdef MB_CEF
+    tab.discarding=true;
+    tab.automaticClose=automatic;
+    tab.web->GetHost()->CloseBrowser(false);
+#else
+    tab.page={};tab.sleeping=true;
+#endif
+}
+#include "idle_sleep.inl"
 void sleepBackground(int only=0,bool keepRecent=false){
     if(pages.size()<2&&!keepRecent)return;
     struct Candidate {int id;ULONGLONG viewed;string url;};
@@ -736,12 +809,7 @@ void sleepBackground(int only=0,bool keepRecent=false){
         auto p=findTab(candidate.id);
         if(!p||quitting||p->url!=candidate.url||p->lastViewed!=candidate.viewed||
            !(keepRecent?olderPage(*p):canDiscard(*p)))continue;
-#ifdef MB_CEF
-        p->discarding=true;
-        p->web->GetHost()->CloseBrowser(false);
-#else
-        p->page={};p->sleeping=true;
-#endif
+        discardPage(*p,false);
     }
     retitle();
 }
@@ -834,14 +902,17 @@ LRESULT CALLBACK settingsProc(HWND h,UINT m,WPARAM w,LPARAM l){
     }
     return DefWindowProcW(h,m,w,l);
 }
-void submitInput(HWND input){
+void submitInput(HWND input,bool newTab=false){
     if(quitting||pages.empty()||!IsWindowVisible(input))return;
     auto text=value(input);
     auto first=text.find_first_not_of(L" \t\r\n　");
     if(first==wstring::npos){SetFocus(input);return;}
     auto url=address(utf8(text.substr(first,text.find_last_not_of(L" \t\r\n　")-first+1)));
-    resetAddress();
-    navigate(url);
+    if(newTab){
+        if(pages.size()>=64)throw Error("64 tabs open");
+        resetAddress();updateBar();
+        createTab(url,false,current().temporary);
+    }else {resetAddress();navigate(url);}
 }
 void command(int id,int change){
     if(quitting||pages.empty())return;
@@ -860,6 +931,10 @@ void command(int id,int change){
     if(id==NextTab||id==PrevTab)id=SelectAt+(selected+(id==NextTab?1:-1)+int(pages.size()))%int(pages.size());
     if(id>=SelectAt&&id<SelectAt+int(pages.size())){
         selected=id-SelectAt;showPage();
+    }
+    else if(id==MovePrevious||id==MoveNext){
+        int to=selected+(id==MoveNext?1:-1);
+        if(to>=0&&to<int(pages.size())&&pages[to].pinned==p.pinned)moveTab(selected,to);
     }
     else if(id>=FindPage&&id<=FindPreviousPage)inpage::open(id);
     else if(id==SearchTabs)TabSearch{}.show();
@@ -894,9 +969,14 @@ void command(int id,int change){
     else if(id==SiteAccess)SitePermissions{}.show();
     else if(id==PrivateTab)createTab("",false,true);
     else if(id==NormalTab)createTab("");
-    else if(id>=ActionFirst&&id<ActionFirst+16&&!p.temporary)openAction(id-ActionFirst);
+    else if(id>=ActionFirst&&id<ActionFirst+int(extensionManager.actions.size())&&!p.temporary)
+        openExtensionPage(extensionManager.actions[id-ActionFirst],id-ActionFirst);
     else if(id==Downloads)downloads->show();
-    else if(id==Extensions||id==Manage){extensionManager.show(win);layout();}
+    else if(id==Extensions||id==Manage){
+        auto options=extensionManager.show(win,!p.temporary);
+        layout();
+        if(!options.url.empty()&&!quitting&&!pages.empty()&&!current().temporary)openExtensionPage(options,-1);
+    }
 #endif
     else if(id==Home||id==StartHome){resetAddress();navigate(config.home);}
     else if(id==Add)createTab("",false,p.temporary);
@@ -906,6 +986,7 @@ void command(int id,int change){
     else if(id==Remove||(id>=CloseAt&&id<CloseAt+int(pages.size()))){
         auto& closing=id==Remove?p:pages[id-CloseAt];
 #ifdef MB_CEF
+        if(closing.discarding){note("标签页正在休眠，请稍后再关闭。");return;}
         if(closing.web&&downloads->busy(closing.web->GetIdentifier())){
             downloads->show();note("请等待下载完成或先取消下载，再关闭来源标签。");return;
         }
@@ -950,6 +1031,9 @@ void command(int id,int change){
     }
 }
 LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
+#ifdef MB_CEF
+    if(nativeOnly&&h==win&&deferFirstCommand(m,w,l))return 0;
+#endif
     switch(m){
     case WM_GETMINMAXINFO: ((MINMAXINFO*)l)->ptMinTrackSize={px(640),px(420)};return 0;
     case WM_ERASEBKGND:return 1;
@@ -962,6 +1046,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         }
         break;
     case WM_TIMER:
+        if(w==IdleTimer){sleepIdlePages();return 0;}
         if(w==StatusTimer){note("");return 0;}
         if(w==UpdateTimer){checkUpdateResult();return 0;}
         if(w==ActivityTimer){
@@ -974,6 +1059,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
             return 0;
         }
         break;
+    case SelectTabId:
+        if(auto p=findTab(int(w));p&&!quitting){selected=int(p-pages.data());showPage();}
+        return 0;
+    case SubmitNew:
+        if(!pages.empty()&&current().id==int(w)&&(HWND)l==bar)submitInput(bar,true);
+        return 0;
     case SubmitEdit:
         if(!pages.empty() && current().id==int(w) && ((HWND)l==bar||(HWND)l==search))submitInput((HWND)l);
         return 0;
@@ -1051,6 +1142,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case WM_CLOSE:
         if(quitting)return 0;
 #ifdef MB_CEF
+        if(nativeOnly){quitting=true;DestroyWindow(h);return 0;}
         if(downloads&&downloads->busy()&&MessageBoxW(win,L"仍有下载任务，确定取消下载并退出？",L"退出浏览器",
             MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return 0;
 #endif
@@ -1066,7 +1158,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case WM_DESTROY:
         if(updateProcess){CloseHandle(updateProcess);updateProcess=nullptr;}
 #ifdef MB_CEF
-        CefQuitMessageLoop();
+        if(nativeOnly)PostQuitMessage(0);else CefQuitMessageLoop();
 #else
         PostQuitMessage(0);
 #endif
@@ -1074,10 +1166,13 @@ LRESULT CALLBACK windowProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     }
     return DefWindowProcW(h,m,w,l);
 }catch(const std::exception& e){error(e.what());return 0;}
-int run(HINSTANCE instance){
+void createWindowUI(HINSTANCE instance){
     INITCOMMONCONTROLSEX init{sizeof(init),ICC_STANDARD_CLASSES};
     init.dwICC|=ICC_WIN95_CLASSES;
     InitCommonControlsEx(&init);
+#ifdef MB_CEF
+    if(!nativeOnly)
+#endif
     config=load(file);
     desktop.pruneBookmarks(config.bookmarks);
     try{if(fs::exists(root/L"theme.txt"))theme(read(root/L"theme.txt")=="dark");}
@@ -1154,15 +1249,27 @@ int run(HINSTANCE instance){
     if(links)SetWindowSubclass(links,controlProc,1,0);
     // Publish the window only after the selected tab and its edit controls
     // agree. A first keystroke must not race the initial address update.
-    buildBookmarks();layout();
+    buildBookmarks(); // startSession lays out the selected tab once.
 #ifdef MB_CEF
     checkpoint("window ready");
+    if(nativeOnly)createTab("");else
 #endif
     startSession();
     ShowWindow(win,SW_SHOW);
     if(current().url.empty())SetFocus(bar);
+}
+void releaseWindowUI(){
+    for(auto f:{font,searchFont,smallFont,brand})DeleteObject(f);
+    DeleteObject(paper);
+}
+int run(HINSTANCE instance){
+    if(!win)createWindowUI(instance);
     if(automaticUpdates())checkUpdates(true);
 #ifdef MB_CEF
+    if(firstCommand.message){
+        note("");
+        PostMessageW(win,firstCommand.message,firstCommand.wParam,firstCommand.lParam);
+    }
     checkpoint("message loop");
     CefRunMessageLoop();
     pages.clear(); // Release the last temporary request context before CefShutdown.
@@ -1170,8 +1277,7 @@ int run(HINSTANCE instance){
     MSG msg;
     while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
 #endif
-    for(auto f:{font,searchFont,smallFont,brand})DeleteObject(f);
-    DeleteObject(paper);
+    releaseWindowUI();
     return 0;
 }
 void paths(){
@@ -1208,11 +1314,44 @@ INT_PTR mb::dialogColors(HWND dialog,UINT message,WPARAM w,LPARAM l){
 }
 #ifdef MB_CEF
 CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_version_info_t*)try{
+    auto entry=GetTickCount64();
+    // Do not load shell or UI libraries in a sandbox child. Anything except
+    // the bare executable path follows CEF's normal dispatcher immediately.
+    wchar_t exe[32768]{};
+    DWORD length=GetModuleFileNameW(nullptr,exe,32768);
+    const wchar_t* line=GetCommandLineW();
+    if(sandbox&&length&&length<32768&&line&&
+       (!wcscmp(line,exe)||wstring(line)==L"\""+wstring(exe)+L"\"")){
+        auto data=fs::path(exe).parent_path()/L"data";
+        if(!fs::exists(data)){
+            root=data;file=root/L"settings.json";
+            nativeOnly=true;
+            checkpoint("native start");
+            createWindowUI(h);
+            checkpoint("native input");
+            MSG msg{};
+            while(!firstCommand.message&&!quitting&&GetMessageW(&msg,nullptr,0,0)>0){
+                TranslateMessage(&msg);DispatchMessageW(&msg);
+            }
+            if(quitting||!firstCommand.message){
+                pages.clear();releaseWindowUI();return 0;
+            }
+            if(fs::exists(root))throw Error("配置目录已由其他进程创建，请重新打开浏览器。");
+            note("首次启动 Chromium，正在准备网页…");
+            UpdateWindow(status);
+        }
+    }
+    auto dispatch=GetTickCount64();
     CefMainArgs args(h);
     int code=CefExecuteProcess(args,nullptr,sandbox);
     if(code>=0)return code;
     if(!sandbox)return 2;
+    auto browser=GetTickCount64();
     paths();
+    checkpoint("host entry",0,entry);
+    checkpoint("dispatch",0,dispatch);
+    checkpoint("browser process",0,browser);
+    checkpoint("paths");
     mb::cef_files::prepare(root.parent_path());
     checkpoint("prepared");
     CefSettings settings;
@@ -1228,6 +1367,8 @@ CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_ver
     CefRefPtr<CefApp> app=new BrowserApp(std::move(folders),desktop.reuseSiteProcesses);
     if(!CefInitialize(args,settings,app,sandbox))return CefGetExitCode();
     checkpoint("initialized");
+    if(quitting){CefShutdown();releaseWindowUI();return 0;}
+    nativeOnly=false;
     downloads=new DownloadManager;
     int statusCode=run(h);
     downloads=nullptr;

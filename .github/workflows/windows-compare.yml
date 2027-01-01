@@ -5,12 +5,12 @@ on:
     inputs:
       workload:
         type: choice
-        description: Compare Chrome, background loading, same-site reuse or v1.1.0 (versions)
+        description: Compare Chrome, background loading, same-site reuse or v1.2.0 (versions)
         options: [chrome, domain, cross, background, reuse, versions]
         default: chrome
       release:
         description: Released My Browser version
-        default: v1.2.0
+        default: v1.3.0
         required: true
 permissions:
   contents: read

@@ -517,7 +517,7 @@ Windows 的复用单位是带头文件、导入库、运行时与资源的 CEF S
 
 Activity 与 WebDAV 使用的 Config 独立，校验恢复数量、活动索引和 URL 协议。历史去重后按最近访问排序，延迟 600 ms 合并写入，退出前保存待写状态。会话恢复默认关闭。后台标签只保留 URL，选中时才请求页面。管理窗口通过 library.rc 在两种 Win32 构建中复用，书签增删仍写入共享配置。测试见 tests/core.cpp 与 tests/windows_activity.py。
 
-休眠由用户主动触发，CEF 后台页使用 CloseBrowser(false) 并等待 OnBeforeClose，保留离开页面的确认。下载与加载中的网页会跳过。阅读模式释放 Page 内容。选回标签时通过原导航入口重新加载。tests/windows_activity.py 同时采样同目录进程数和私有字节，验证切换后真实 HTTP 请求次数，不将单次数据视为所有机器的性能承诺。
+手动休眠由用户主动触发，CEF 后台页使用 CloseBrowser(false) 并等待 OnBeforeClose，保留离开页面的确认。下载与加载中的网页会跳过。阅读模式释放 Page 内容。选回标签时通过原导航入口重新加载。tests/windows_activity.py 同时采样同目录进程数和私有字节，验证切换后真实 HTTP 请求次数，不将单次数据视为所有机器的性能承诺。
 
 ### Windows 增量更新
 
@@ -578,3 +578,11 @@ Windows 自编 SDK 从 52965325331-1 起保持 Chromium 150.0.7871.323 与 CEF 1
 Windows CEF 宿主在 OnBeforeCommandLineProcessing 中保留已有的 disable-features 列表，追加 HeapProfilerReporting，避免为宿主用不到的性能报告采样。启用同站复用时再追加 ProcessPerSiteForDSE。主线程的栈采样器初始化更早，两项机制互相独立。此调整没有关闭沙箱、站点隔离或挂起检测，尚不能将此前的首次导航等待归因于采样。
 
 tests/windows_stability.py 以全新目录、已有目录、自动首页和首页搜索提交各十次核对窗口、首次文档、脚本回报和退出。tests/windows_compare.py 对照单 IP、单域名、十个独立域名以及两种省内存开关，记录跨进程总私有字节数。不同域名送到同一回环服务器，每份网页和脚本回报都核对 Host，避免单域名对照遗漏跨站差异。窗口首次可见、从启动到网页脚本、从发出导航到脚本是三个时间点，不能混用。见[实测记录](docs/analysis/chrome-ux-review.md)。
+
+### Windows v1.3 的启动、休眠与操作
+
+首次无参数且无 data 目录时，RunWinMain 先创建同一个 Win32 主窗口，使用原生消息循环处理文本输入与空标签。第一次网页提交或工具命令会唤醒主线程，退出初始循环，走 CefExecuteProcess、文件权限准备与 CefInitialize，再交由 CefRunMessageLoop 处理。传参的子进程直接进入 CEF，已有配置沿用原初始化顺序。MB_STARTUP_TRACE 只在显式开启时记录阶段和标签编号。tests/windows_compare.py 分开计算可见首页、首个请求、脚本就绪及十站私有提交内存。初始化时间可能转移至首次操作。
+
+desktop.json 中 sleepMinutes 缺省为 0。src/win32/idle_sleep.inl 用一个窗口计时器，按 GetTickCount64 记录各标签进入后台的时刻，按 lastViewed 排除最近三页。到期后再次检查加载、下载、站点保护、固定、临时与编辑状态。收到 beforeunload 时取消自动关闭。不能完整判断媒体播放或表单改动。关闭后保留网址，切换时恢复，不保存网页执行状态。
+
+标签栏使用同一份可见单元范围进行绘制与鼠标命中，恢复会话时稳定地将固定组移至左侧。右键和标签选择按标签编号定位，避免异步关闭后下标漂移。扩展设置页通过管理器在打开前复核本地清单，使用独立 PopupClient 限制主框架来源，复用普通 CEF 配置。详见[桌面优化记录](docs/analysis/desktop-optimization.md)。

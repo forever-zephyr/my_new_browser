@@ -85,6 +85,8 @@ if ($Flavor -eq "cef"){
 }
 try { python -u tests/windows_activity.py "$another/$name" }
 catch { $failed+="activity"; Write-Warning $_ }
+try { python -u tests/windows_tab_ux.py "$another/$name" }
+catch { $failed+="tab UX"; Write-Warning $_ }
 try { python -u tests/windows_local.py "$another/$name" }
 catch { $failed+="local"; Write-Warning $_ }
 try { python -u tests/windows_preferences.py "$another/$name" $Flavor }

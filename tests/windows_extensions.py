@@ -38,7 +38,9 @@ def chunk(tag,data):
 native=str(directory)
 digest=hashlib.sha256((native[0].upper()+native[1:]).encode("utf-16-le")).hexdigest()[:32]
 extension_id="".join(chr(97+int(n,16)) for n in digest)
-manifest={"action":{"default_title":"Test popup","default_popup":"popup.html","default_icon":{"32":"icon.png"}},
+(directory/"settings.html").write_text('<title>Waiting</title><script src="settings.js"></script>')
+(directory/"settings.js").write_text("if(chrome.runtime.id===location.host)document.title='Settings '+chrome.runtime.id;")
+manifest={"options_ui":{"page":"settings.html","open_in_tab":False},"action":{"default_title":"Test popup","default_popup":"popup.html","default_icon":{"32":"icon.png"}},
           "manifest_version":3,"name":"Local check","version":"1.0",
           "content_scripts":[{"matches":["http://127.0.0.1/*"],"js":["mark.js"],"run_at":"document_end"}]}
 path=directory/"manifest.json"
@@ -79,7 +81,7 @@ def check(expected,action=None):
         assert window and ui.GetDlgItem(window,131)
         controls=Controls(app,window)
         button=ui.GetDlgItem(window,150)
-        assert bool(button)==expected
+        assert bool(button)==(expected and action!="standalone")
         def popup():
             assert text(button)=="Test popup"
             if ui.IsWindowVisible(button):controls.click(window,150)
@@ -92,13 +94,21 @@ def check(expected,action=None):
                 raise
             print("Extension popup runtime ID matches Chromium path ID",flush=True)
             return h
-        if expected:
+        if expected and action!="standalone":
             assert bool(ui.IsWindowVisible(button))==(action!="pin")
             if action!="pin":capture(window,"extension-action")
             print("Opening action popup",flush=True)
             h=popup()
             ui.PostMessageW(h,0x10,0,0)
             controls.wait(lambda:not ui.IsWindow(h),"popup close")
+        if action=="pin":
+            manager=Manager(app,window)
+            controls.dismiss(manager.h,509)
+            options=controls.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mbaction"),None),"options")
+            controls.wait(lambda:text(options).endswith("Settings "+extension_id),"options_ui runtime")
+            assert ui.PostMessageW(options,0x10,0,0)
+            controls.wait(lambda:not ui.IsWindow(options),"options closed")
+            print("Verified options_ui runtime and extension origin",flush=True)
         if expected and action=="disable":
             # The same local MV3 fixture must run only in the ordinary profile.
             ready.clear()
@@ -106,6 +116,9 @@ def check(expected,action=None):
             assert ui.PostMessageW(window,0x111,171,0)
             controls.wait(lambda:"临时浏览" in text(window),"temporary title")
             assert not ui.IsWindowVisible(button)
+            manager=Manager(app,window)
+            assert not ui.IsWindowEnabled(ui.GetDlgItem(manager.h,509))
+            manager.close()
             url=ctypes.create_unicode_buffer(f"http://127.0.0.1:{server.server_port}/")
             assert ui.SendMessageW(ui.GetDlgItem(window,107),0xc,0,ctypes.addressof(url))
             assert ui.PostMessageW(window,0x111,108,0)
@@ -127,6 +140,9 @@ def check(expected,action=None):
                 before=registry.read_bytes()
                 original=path.read_bytes()
                 path.write_text(json.dumps(dict(manifest,permissions=["storage"])))
+                manager.click(manager.h,509)
+                manager.notice("无法更新扩展","扩展选项不可用")
+                assert not ui.IsWindowEnabled(ui.GetDlgItem(manager.h,509))
                 manager.click(manager.h,504)
                 manager.approve(False,"storage")
                 assert registry.read_bytes()==before
@@ -143,6 +159,15 @@ def check(expected,action=None):
             assert ui.PostMessageW(h,0x10,0,0)
             controls.wait(lambda:not ui.IsWindow(h),"popup after pin change")
             print("Verified toolbar visibility and popup with pin",pin,flush=True)
+        elif action=="standalone":
+            manager=Manager(app,window)
+            assert not ui.IsWindowEnabled(ui.GetDlgItem(manager.h,507))
+            controls.dismiss(manager.h,509)
+            options=controls.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mbaction"),None),"standalone options")
+            controls.wait(lambda:text(options).endswith("Stored "+extension_id),"options_page storage.local")
+            assert ui.PostMessageW(options,0x10,0,0)
+            controls.wait(lambda:not ui.IsWindow(options),"standalone options closed")
+            print("Verified options_page and storage without an action",flush=True)
         elif action:
             manager=Manager(app,window)
             if action=="add":
@@ -208,6 +233,20 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
         check(True,"remove")
         print("Verified MV3 service worker, runtime messaging and storage.local",flush=True)
         check(False)
+        standalone=dict(manifest,options_page="settings.html",permissions=["storage"])
+        del standalone["action"],standalone["options_ui"]
+        (directory/"settings.js").write_text("""
+          (async()=>{
+            await chrome.storage.local.set({optionsValue:42});
+            if ((await chrome.storage.local.get('optionsValue')).optionsValue===42)
+              document.title='Stored '+chrome.runtime.id;
+          })();
+        """)
+        assert json.loads(registry.read_bytes())==[]
+        registry.unlink()
+        path.write_text(json.dumps(standalone))
+        check(False,"add")
+        check(True,"standalone")
         # An older registry entry cannot opt a V2 manifest into loading.
         legacy=dict(manifest,manifest_version=2)
         path.write_text(json.dumps(legacy))

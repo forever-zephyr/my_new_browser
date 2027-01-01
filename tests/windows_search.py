@@ -87,7 +87,25 @@ def check_browser(folder, legacy):
         return ui.GetGUIThreadInfo(tid, buf) and wt.HWND.from_buffer(buf, 8+ctypes.sizeof(wt.HWND)).value == h
 
     assert not (folder/"data/settings.json").exists()
+    pristine=not (folder/"data").exists() and (folder/"libcef.dll").exists()
     (folder/"startup.log").unlink(missing_ok=True)
+    if pristine and not legacy:
+        app=subprocess.Popen([folder/"mybrowser.exe"],cwd=folder)
+        try:
+            main=wait_for(window,"Close initial home without starting Chromium")
+            click(ui.GetDlgItem(main,124))
+            assert write(ui.GetDlgItem(main,124),"本地草稿")
+            stats=subprocess.check_output(["powershell.exe","-NoProfile","-Command",
+                "$p=@(Get-Process mybrowser | Where-Object { $_.Path -eq $env:BROWSER_EXE }); "
+                "$p.Count; ($p | Measure-Object PrivateMemorySize64 -Sum).Sum"],
+                env=dict(os.environ,BROWSER_EXE=str(folder/"mybrowser.exe")),timeout=15)
+            count,size=map(int,stats.split())
+            print("Native first input processes and private bytes",count,size,flush=True)
+            assert count==1 and size>0
+            assert ui.PostMessageW(main,0x10,0,0)
+            assert app.wait(15)==0 and not (folder/"data").exists()
+        finally:
+            if app.poll() is None:app.terminate();app.wait(10)
     app = subprocess.Popen([str(folder/"mybrowser.exe")],cwd=folder,env=dict(os.environ,MB_STARTUP_TRACE="1"))
     try:
         main = wait_for(window, "Clean first launch")
@@ -112,6 +130,15 @@ def check_browser(folder, legacy):
             time.sleep(.3)
             assert window() and text(address)=="" and text(search)=="本地输入"
             print("Composition Return kept the draft",flush=True)
+            if pristine:
+                stages=(folder/"startup.log").read_text()
+                assert "native input" in stages and "initialized" not in stages,stages
+                assert not (folder/"data/chromium").exists()
+                send_checked(main,0x111,105,0)
+                assert text(search)==""
+                send_checked(main,0x111,106,0)
+                assert text(search)=="本地输入" and not (folder/"data").exists()
+                print("Verified typing and tab drafts before first engine load",flush=True)
             send_checked(search,0x100,27,1)
             assert text(search) == ""
             assert ui.GetDlgItem(main,129)
@@ -123,6 +150,8 @@ def check_browser(folder, legacy):
         ui.PostMessageW(edit,0x100,13,1)
         ui.PostMessageW(edit,0x101,13,1)
         wait_for(lambda: text(address).startswith("https://duckduckgo.com/?q="), "Submit a UTF-8 search")
+        if pristine and not legacy:
+            assert (folder/"startup.log").read_text().count(" initialized")==1
         target = text(address)
         print("Search target", ascii(target), flush=True)
         assert parse_qs(urlsplit(target).query)["q"] == [query]
