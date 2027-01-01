@@ -132,7 +132,7 @@ def check(expected,action=None):
                 assert registry.read_bytes()==before
                 path.write_bytes(original)
             manager.click(manager.h,507)
-            controls.wait(lambda:json.loads(registry.read_bytes())[0]["pinned"]==pin,"persist toolbar choice")
+            controls.wait(lambda:json.loads(registry.read_bytes())[0].get("pinned")==pin,"persist toolbar choice")
             assert json.loads(registry.read_bytes())[0]["enabled"]
             manager.close()
             controls.wait(lambda:bool(ui.IsWindowVisible(button))==pin,"toolbar updated after closing manager")

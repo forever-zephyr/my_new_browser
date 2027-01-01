@@ -126,7 +126,7 @@ struct PreferenceCenter {
 #ifdef MB_CEF
         for(int id:{IDC_PREF_SAVE_PROMPT,IDC_PREF_AUTO_SIGNIN})loginOption(id,false);
 #endif
-        for(int id:{IDC_PREF_SAVE,IDC_PREF_URL,IDC_PREF_SCRIPT,IDC_PREF_BACKUP,IDC_PREF_RESTORE_FILE,IDC_PREF_SHARED_EXPORT,IDC_PREF_SHARED_IMPORT})EnableWindow(GetDlgItem(h,id),!syncing);
+        for(int id:{IDC_PREF_SAVE,IDC_PREF_URL,IDC_PREF_SCRIPT,IDC_PREF_BACKUP,IDC_PREF_RESTORE_FILE,IDC_PREF_SHARED_EXPORT,IDC_PREF_SHARED_IMPORT,IDC_PREF_CHROME})EnableWindow(GetDlgItem(h,id),!syncing);
         bool updater=fs::is_regular_file(root.parent_path()/L"mb-update.exe");
         for(int id:{IDC_PREF_AUTO,IDC_PREF_UPDATE})EnableWindow(GetDlgItem(h,id),updater);
     }
@@ -148,7 +148,7 @@ struct PreferenceCenter {
             L"自动更新默认关闭。启用后，启动时连接 GitHub 下载新版，正常退出后安装。",
             L"备份文件含明文网址，请妥善保管。不会导出历史、标签、密码、网站数据或扩展授权。导入前可选择只合并书签。"
         };
-        for(int n=IDC_PREF_LOCAL;n<=IDC_PREF_SHARED_INFO;++n){
+        for(int n=IDC_PREF_LOCAL;n<=IDC_PREF_CHROME;++n){
             auto control=GetDlgItem(h,n);if(!control)continue;
             bool shown=n>=IDC_PREF_BACKUP?id==IDC_PREF_TRANSFER:
                 (n-IDC_PREF_LOCAL)/10==id-IDC_PREF_START;
@@ -219,7 +219,7 @@ struct PreferenceCenter {
                 id==IDC_PREF_RECENT?SleepOlder:id==IDC_PREF_EDIT?Customize:id==IDC_PREF_HISTORY?History:id==IDC_PREF_DOWNLOADS?Downloads:
                 id==IDC_PREF_EXTENSIONS?Extensions:id==IDC_PREF_UPDATE?UpdateNow:
                 id==IDC_PREF_BACKUP?BackupProfile:id==IDC_PREF_RESTORE_FILE?RestoreProfile:
-                id==IDC_PREF_SHARED_EXPORT?Export:id==IDC_PREF_SHARED_IMPORT?Import:0;
+                id==IDC_PREF_SHARED_EXPORT?Export:id==IDC_PREF_SHARED_IMPORT?Import:id==IDC_PREF_CHROME?ImportChrome:0;
             if(action)EndDialog(h,action);
             return;
         }

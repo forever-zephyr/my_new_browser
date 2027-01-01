@@ -1,7 +1,8 @@
 // Backups contain data only. Never restore executable paths or extension approvals.
 struct ImportPreview {
     const Profile& source;
-    bool full;
+    bool full,chrome;
+    size_t skipped;
     static INT_PTR CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l)try{
         if(m==WM_INITDIALOG){
             auto& self=*reinterpret_cast<ImportPreview*>(l);
@@ -10,18 +11,26 @@ struct ImportPreview {
             auto duplicates=std::count_if(list.begin(),list.end(),[](const string& url){
                 return std::find(config.bookmarks.begin(),config.bookmarks.end(),url)!=config.bookmarks.end();
             });
-            auto title=wstring(self.full?L"桌面备份":L"跨端配置")+L"    ·    "+
+            auto title=wstring(self.chrome?L"Chrome 书签":self.full?L"桌面备份":L"跨端配置")+L"    ·    "+
                 std::to_wstring(list.size())+L" 个书签，可新增 "+std::to_wstring(list.size()-duplicates)+L" 个";
             SetDlgItemTextW(h,IDC_MIG_DESCRIPTION,title.c_str());
             styleDialog(h,IDC_MIG_DESCRIPTION,IDOK);
             wstring details=L"本机有 "+std::to_wstring(config.bookmarks.size())+L" 个书签。";
-            if(self.full)details+=L"备份含 "+std::to_wstring(incoming.desktop.sites.size())+
-                L" 个常用网站、"+std::to_wstring(incoming.desktop.protectedSites.size())+L" 个受保护站点。";
-            details+=L"\r\n缩放 "+std::to_wstring(incoming.config.zoom)+L"%    JavaScript "+
-                (incoming.config.javascript?L"开启":L"关闭");
-            if(self.full)details+=wstring(L"    ")+(incoming.dark?L"深色":L"浅色")+
-                (incoming.homeOnStart?L"    启动时打开首页":L"    启动时打开新标签页");
-            details+=L"\r\n首页  "+wide(incoming.config.home);
+            if(self.chrome){
+                ShowWindow(GetDlgItem(h,IDC_MIG_REPLACE),SW_HIDE);
+                details+=L"已跳过文件中重复或不支持的链接 "+std::to_wstring(self.skipped)+L" 个。";
+                details+=L"\r\n"+std::to_wstring(incoming.desktop.folders.size())+
+                    L" 个书签带有分组。嵌套文件夹只保留最内层名称。";
+                details+=L"\r\n已有网址沿用本机标题和分组，首页和浏览偏好保持不变。";
+            }else{
+                if(self.full)details+=L"备份含 "+std::to_wstring(incoming.desktop.sites.size())+
+                    L" 个常用网站、"+std::to_wstring(incoming.desktop.protectedSites.size())+L" 个受保护站点。";
+                details+=L"\r\n缩放 "+std::to_wstring(incoming.config.zoom)+L"%    JavaScript "+
+                    (incoming.config.javascript?L"开启":L"关闭");
+                if(self.full)details+=wstring(L"    ")+(incoming.dark?L"深色":L"浅色")+
+                    (incoming.homeOnStart?L"    启动时打开首页":L"    启动时打开新标签页");
+                details+=L"\r\n首页  "+wide(incoming.config.home);
+            }
             SetDlgItemTextW(h,IDC_MIG_DETAILS,details.c_str());
             CheckDlgButton(h,IDC_MIG_MERGE,BST_CHECKED);
             SetFocus(GetDlgItem(h,IDCANCEL));return FALSE;
@@ -41,14 +50,16 @@ struct ImportPreview {
 
 void importExport(int command)try{
     bool full=command==RestoreProfile||command==BackupProfile;
-    bool importing=command==Import||command==RestoreProfile;
+    bool chrome=command==ImportChrome;
+    bool importing=chrome||command==Import||command==RestoreProfile;
     wchar_t name[4096]{};
     if(!importing)wcscpy_s(name,full?L"mybrowser-desktop.json":L"mybrowser.json");
     OPENFILENAMEW dlg{sizeof(dlg)};
     dlg.hwndOwner=win;dlg.lpstrFile=name;dlg.nMaxFile=4096;
-    dlg.lpstrTitle=full?(importing?L"选择桌面备份":L"备份桌面配置"):
+    dlg.lpstrTitle=chrome?L"选择 Chrome 书签文件":full?(importing?L"选择桌面备份":L"备份桌面配置"):
                         (importing?L"选择跨端配置":L"导出跨端配置");
-    dlg.lpstrDefExt=L"json";dlg.lpstrFilter=L"JSON\0*.json\0\0";
+    dlg.lpstrDefExt=chrome?L"html":L"json";
+    dlg.lpstrFilter=chrome?L"HTML\0*.html;*.htm\0\0":L"JSON\0*.json\0\0";
     dlg.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|OFN_DONTADDTORECENT|OFN_EXPLORER|
               (importing?OFN_FILEMUSTEXIST:OFN_OVERWRITEPROMPT);
     if(!(importing?GetOpenFileNameW(&dlg):GetSaveFileNameW(&dlg))){
@@ -67,12 +78,14 @@ void importExport(int command)try{
         note(full?"已备份桌面配置":"已导出跨端配置");return;
     }
     Profile incoming;
-    if(full)incoming=Profile::loadBackup(name);
+    size_t skipped=0;
+    if(chrome)incoming=Profile::chromeBookmarks(readBounded(name,Profile::htmlLimit),skipped);
+    else if(full)incoming=Profile::loadBackup(name);
     else incoming.config=Config::parse(read(name));
-    auto choice=ImportPreview{incoming,full}.show();
+    auto choice=ImportPreview{incoming,full,chrome,skipped}.show();
     if(choice<0)throw Error("无法显示导入预览。");
     if(!choice||quitting||syncing)return;
-    bool merge=choice==IDC_MIG_MERGE;
+    bool merge=chrome||choice==IDC_MIG_MERGE;
     Profile next{config,desktop,dark,startAtHome()};
     size_t count=0;
     if(merge){
@@ -81,10 +94,7 @@ void importExport(int command)try{
     }else if(full)next=std::move(incoming);
     else{
         next.config=std::move(incoming.config);
-        const auto& urls=next.config.bookmarks;
-        std::erase_if(next.desktop.folders,[&](const auto& entry){
-            return std::find(urls.begin(),urls.end(),entry.first)==urls.end();
-        });
+        next.desktop.pruneBookmarks(next.config.bookmarks);
     }
     next.apply(root,snapshotActivity(),merge||!full);
     config=std::move(next.config);

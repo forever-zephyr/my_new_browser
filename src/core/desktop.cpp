@@ -17,8 +17,14 @@ static void checkLabel(const string& s){
         throw Error("Invalid name");
     for(unsigned char c:s)if(c<32||c==127)throw Error("Invalid character in name");
 }
+void Desktop::pruneBookmarks(const std::vector<string>& urls){
+    std::set<string> retained(urls.begin(),urls.end());
+    auto stale=[&](const auto& pair){return !retained.contains(pair.first);};
+    std::erase_if(folders,stale);
+    std::erase_if(titles,stale);
+}
 string Desktop::dump()const{
-    if(sites.size()>6||folders.size()>1000)throw Error("Too many desktop entries");
+    if(sites.size()>6||folders.size()>1000||titles.size()>1000)throw Error("Too many desktop entries");
     json data={{"schema",1},{"sites",json::array()},{"showSites",showSites},{"plain",plain},
                {"bookmarkBar",bookmarkBar},{"folders",folders}};
     std::set<string> saved;
@@ -27,7 +33,8 @@ string Desktop::dump()const{
         if(!is_url(s.url)||!saved.insert(s.url).second)throw Error("Invalid or duplicate shortcut URL");
         data["sites"].push_back({{"name",s.name},{"url",s.url}});
     }
-    for(auto& [url,name]:folders){
+    if(!titles.empty())data["titles"]=titles;
+    for(auto labels:{&folders,&titles})for(auto& [url,name]:*labels){
         if(!is_url(url))throw Error("Invalid bookmark URL");
         checkLabel(name);
     }
@@ -57,6 +64,10 @@ Desktop Desktop::parse(const string& input){
         result.reuseSiteProcesses=data.value("reuseSiteProcesses",false);
         result.lazyBackground=data.value("lazyBackground",false);
         result.folders=data.at("folders").get<std::map<string,string>>();
+        if(data.contains("titles")){
+            if(!data.at("titles").is_object())throw Error("Invalid bookmark titles");
+            result.titles=data.at("titles").get<std::map<string,string>>();
+        }
         for(auto& site:data.at("sites"))result.sites.push_back({site.at("name").get<string>(),site.at("url").get<string>()});
         if(data.contains("protectedSites")){
             auto& keys=data.at("protectedSites");

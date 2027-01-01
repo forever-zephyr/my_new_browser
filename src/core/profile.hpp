@@ -12,6 +12,8 @@ struct Profile {
     string dump() const;
     static Profile parse(const string& bytes);
     static Profile loadBackup(const fs::path& path);
+    static constexpr size_t htmlLimit=16*1024*1024;
+    static Profile chromeBookmarks(const string& html,size_t& skipped);
     size_t mergeBookmarks(const Profile& source);
     // Only local startup preference may change. History and session never come
     // from the backup. Merge mode writes only bookmarks and their folder data.

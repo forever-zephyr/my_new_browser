@@ -30,7 +30,7 @@ using namespace mb;
 constexpr UINT DONE=WM_APP+1,SubmitEdit=WM_APP+5;
 enum Command { Back=100,Next,Reload,Home,Tabs,Add,Remove,Address,Go,Star,Menu,Link,
                SetHome,Export,Import,Sync,Pull,Push,ZoomIn,ZoomOut,ToggleJS,Submit,Cancel,TabList,SearchBox,StartHome,Saved,
-               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,BackupProfile,RestoreProfile,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
+               PrevTab,NextTab,SearchSubmit,FocusAddress,Extensions,Manage,Downloads,History,Reopen,ThemeLight,ThemeDark,SleepTabs,UpdateNow,UpdateAuto,ResetZoom,StopPage,FindPage,FindNextPage,FindPreviousPage,SearchTabs,Customize,ToggleBookmarks,ResourceView,ActionFirst=150,Preferences=170,PrivateTab,NormalTab,SiteAccess,SleepOlder,BackupProfile,RestoreProfile,ImportChrome,SelectAt=200,CloseAt=300,SiteFirst=610,BookmarkFirst=620 };
 struct Tab {
     int id{};
     unsigned seq{};
@@ -791,6 +791,7 @@ void settingsMenu(){
     item(Preferences,L"设置…\tCtrl+,");
     HMENU data=CreatePopupMenu();
     AppendMenuW(data,MF_STRING,RestoreProfile,L"从桌面备份导入…");
+    AppendMenuW(data,MF_STRING,ImportChrome,L"导入 Chrome 书签…");
     AppendMenuW(data,MF_STRING,BackupProfile,L"备份桌面配置…");
     AppendMenuW(data,MF_SEPARATOR,0,nullptr);
     AppendMenuW(data,MF_STRING,Import,L"导入跨端配置…");AppendMenuW(data,MF_STRING,Export,L"导出跨端配置…");
@@ -933,7 +934,7 @@ void command(int id,int change){
     }
 #endif
     else if(syncing)return;
-    else if(id==Import||id==Export||id==BackupProfile||id==RestoreProfile)importExport(id);
+    else if(id==Import||id==Export||id==BackupProfile||id==RestoreProfile||id==ImportChrome)importExport(id);
     else if(id==Sync||id==Pull||id==Push)dav(id);
     else if(id==SetHome||id==Star||id==ZoomIn||id==ZoomOut||id==ResetZoom||id==ToggleJS){
         auto updated=config;
@@ -1078,6 +1079,7 @@ int run(HINSTANCE instance){
     init.dwICC|=ICC_WIN95_CLASSES;
     InitCommonControlsEx(&init);
     config=load(file);
+    desktop.pruneBookmarks(config.bookmarks);
     try{if(fs::exists(root/L"theme.txt"))theme(read(root/L"theme.txt")=="dark");}
     catch(const std::exception&){theme(false);}
     paper=CreateSolidBrush(white);

@@ -16,6 +16,7 @@ config,desktop,activity,theme=[data/name for name in ("settings.json","desktop.j
 one="https://example.org/one"
 two="https://example.org/two"
 old="https://example.org/old"
+new="https://example.org/saved?a=1&b=2"
 local=dict(schema=1,home="https://example.org/",bookmarks=[old,one],javascript=True,zoom=100)
 layout=dict(schema=1,bookmarkBar=False,showSites=True,sites=[],plain=False,folders={one:"本机"})
 record=dict(schema=1,restore=False,record=False,history=["https://example.org/private-history"],tabs=[],selected=0,startup="local")
@@ -59,6 +60,17 @@ def exercise(tmp,restart):
             c.dismiss(h,1)
             assert ui.IsWindowVisible(ui.GetDlgItem(main,610))
             assert ui.IsWindowVisible(ui.GetDlgItem(main,620))
+            assert "中文" in text(ui.GetDlgItem(main,622))
+            query=ctypes.create_unicode_buffer("资料库")
+            assert ui.PostMessageW(main,0x111,126,0)
+            library=c.dialog("我的书签")
+            assert ui.SendMessageW(ui.GetDlgItem(library,541),0xc,0,ctypes.addressof(query))
+            c.wait(lambda:text(ui.GetDlgItem(library,543))==new,"bookmark manager title match")
+            c.dismiss(library,2)
+            ui.SendMessageW(main,0x111,130,0)
+            assert ui.SendMessageW(ui.GetDlgItem(main,107),0xc,0,ctypes.addressof(query))
+            c.wait(lambda:ui.IsWindowVisible(ui.GetDlgItem(main,600)) and
+                   ui.SendMessageW(ui.GetDlgItem(main,600),0x18b,0,0)==1,"address suggestion by title")
         else:
             backup=tmp/"desktop.json"
             shared=tmp/"shared.json"
@@ -116,6 +128,32 @@ def exercise(tmp,restart):
             migrate(783,"选择跨端配置",shared)
             c.dismiss(c.dialog("确认导入"),2)
             assert snapshot()==before
+            bookmarks=tmp/"bookmarks.html"
+            bookmarks.write_text(f"""<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+    <DT><H3 ADD_DATE="0">中文 &amp; 研究</H3>
+    <DL><p>
+        <DT><A HREF="{new}" ADD_DATE="1">资料库 &amp; 示例</A>
+        <DT><A HREF="{one}">已收藏</A>
+        <DT><A HREF="{new}">重复</A>
+        <DT><A HREF="chrome://settings/">设置</A>
+    </DL><p>
+</DL><p>
+""",encoding="utf-8")
+            for accept in (False,True):
+                migrate(786,"选择 Chrome 书签文件",bookmarks)
+                h=c.dialog("确认导入")
+                assert "可新增 1 个" in text(ui.GetDlgItem(h,791))
+                assert "链接 2 个" in text(ui.GetDlgItem(h,794))
+                assert not ui.IsWindowVisible(ui.GetDlgItem(h,792))
+                if not accept:capture(h,"chrome-bookmarks")
+                c.dismiss(h,1 if accept else 2)
+                if not accept:assert snapshot()==before
+            c.wait(lambda:read(desktop).get("titles",{}).get(new)=="资料库 & 示例","import Chrome HTML")
+            assert read(config)==dict(payload["settings"],bookmarks=[one,two,new])
+            assert read(desktop)["folders"]=={one:"新分组",two:"阅读",new:"中文 & 研究"}
+            assert snapshot()[2:]==before[2:]
+            print("Verified Chrome HTML preview, cancel, deduplication, folder and title",flush=True)
         assert ui.PostMessageW(main,0x10,0,0)
         assert app.wait(30)==0
         print("Verified desktop backup, shared export, invalid schema, cancel, rollback, merge and restore, restart",restart,flush=True)

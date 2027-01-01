@@ -77,6 +77,7 @@ struct Library {
         visible.clear();
         for(auto& url:saved?config.bookmarks:activity.history){
             auto line=wide(url);
+            if(saved&&desktop.titles.contains(url))line=wide(desktop.titles.at(url))+L"   ·   "+line;
             if(saved&&desktop.folders.contains(url))line=L"["+wide(desktop.folders.at(url))+L"]   "+line;
             if(!filter.empty()&&FindStringOrdinal(FIND_FROMSTART,line.c_str(),-1,filter.c_str(),-1,TRUE)<0)continue;
             SendMessageW(list,LB_ADDSTRING,0,(LPARAM)line.c_str());

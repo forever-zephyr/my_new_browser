@@ -10,7 +10,56 @@ template<class F> void rejects(F fn){
     try{fn();}catch(const Error&){return;}
     throw Error("Unexpected acceptance");
 }
+static void chromeImport(){
+    size_t skipped=0;
+    const string header="\xef\xbb\xbf<!DOCTYPE NETSCAPE-Bookmark-file-1>\r\n"
+                        "<TITLE>Bookmarks</TITLE>\r\n<DL><p>\r\n";
+    const string end="</DL><p>\r\n";
+    const string html=header+R"BOOKMARK(<DT><H3 ADD_DATE="0" PERSONAL_TOOLBAR_FOLDER="true">书签栏</H3>
+    <DL><p>
+        <DT><A HREF="https://example.org/?a=1&b=2" ICON="data:image/png;base64,AA==">搜索 &amp; 研究</A>
+        <DT><H3>外层</H3>
+        <DL><p>
+            <DT><H3>内层 &amp; 收藏</H3>
+            <DL><p>
+                <DT><A HREF="https://example.org/doc">中文 &lt;标题&gt; &#39; &quot;</A>
+                <DT><A HREF="https://example.org/doc">重复</A>
+                <DT><A HREF="chrome://settings/">设置</A>
+                <DT><A HREF="javascript:void(0)">脚本</A>
+                <DT><A HREF="https://bad host/">无效</A>
+            </DL><p>
+        </DL><p>
+    </DL><p>
+)BOOKMARK"+end;
+    auto p=Profile::chromeBookmarks(html,skipped);
+    const string doc="https://example.org/doc",query="https://example.org/?a=1&b=2";
+    require(skipped==4&&p.config.bookmarks==std::vector<string>{query,doc});
+    require(p.desktop.folders.size()==1&&p.desktop.folders.at(doc)=="内层 & 收藏");
+    require(p.desktop.titles.at(query)=="搜索 & 研究"&&p.desktop.titles.at(doc)=="中文 <标题> ' \"");
+    Profile local;
+    local.config.bookmarks={query};local.desktop.titles[query]="本地";
+    require(local.mergeBookmarks(p)==1&&local.mergeBookmarks(p)==0);
+    require(local.desktop.titles.at(query)=="本地"&&local.desktop.titles.at(doc)==p.desktop.titles.at(doc));
+    require(Profile::parse(local.dump()).desktop.titles==local.desktop.titles);
+    local.config.bookmarks={query};
+    rejects([&]{local.dump();});
+    local.desktop.pruneBookmarks(local.config.bookmarks);
+    require(local.desktop.titles.size()==1&&local.desktop.folders.empty());
+    for(const auto& invalid:{string{},header+end,header+"<DT><A HREF=\"x\">\n"+end,
+                             html.substr(0,html.size()-end.size()),html+end})
+        rejects([&]{Profile::chromeBookmarks(invalid,skipped);});
+    auto nested=header;
+    for(int i=0;i<64;++i)nested+="<DT><H3>nested</H3>\n<DL><p>\n";
+    nested+="<DT><A HREF=\"http://example.org/\">test</A>\n";
+    for(int i=0;i<65;++i)nested+=end;
+    rejects([&]{Profile::chromeBookmarks(nested,skipped);});
+    auto many=header;
+    for(int i=0;i<1001;++i)many+="<DT><A HREF=\"https://example.org/"+std::to_string(i)+"\">test</A>\n";
+    rejects([&]{Profile::chromeBookmarks(many+end,skipped);});
+    rejects([&]{Profile::chromeBookmarks(html+string(Profile::htmlLimit,' '),skipped);});
+}
 int main(){
+    chromeImport();
     Config a,b;
     require(a.toggle("https://example.org/书签"));
     require(Config::parse(a.dump()).bookmarks==a.bookmarks);
@@ -22,6 +71,10 @@ int main(){
     rejects([]{Config::parse(string(config_limit+1,'x'));});
     rejects([&]{b.toggle("https://name:pass@example.org");});
     auto path=fs::temp_directory_path()/("mb-"+std::to_string(std::random_device{}()))/"test.json";
+    rejects([&]{readBounded(path,1);});
+    save(path,"");require(readBounded(path,0).empty());
+    save(path,"abc");require(readBounded(path,3)=="abc");
+    rejects([&]{readBounded(path,2);});
     save(path,b.dump());save(path,a.dump());
     require(load(path).dump()==a.dump());
     Desktop desk;

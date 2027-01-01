@@ -59,7 +59,12 @@ void update(){
         rows.push_back({tab,url,type+(title.empty()?wstring():wide(title).substr(0,44)+L"  ·  ")+line});
     };
     for(auto& p:pages)if(&p!=&current()&&p.temporary==current().temporary)add(p.id,p.url,L"切换到标签页    ",p.title);
-    for(auto& url:config.bookmarks){if(rows.size()==6)break;add(0,url,L"书签    ",{});}
+    for(auto& url:config.bookmarks){
+        if(rows.size()==6)break;
+        auto title=desktop.titles.find(url);
+        if(title==desktop.titles.end())add(0,url,L"书签    ",{});
+        else add(0,url,L"书签    ",title->second);
+    }
     if(!current().temporary&&activity.record)for(auto& url:activity.history){if(rows.size()==6)break;add(0,url,L"历史记录    ",{});}
     if(rows.empty())return;
     if(!list){

@@ -14,7 +14,8 @@ void buildBookmarks(){
         }else{
             auto start=url.find("://")+3;
             auto end=url.find_first_of("/?#",start);
-            bookmarkItems.push_back({wide(url.substr(start,end-start)),{url},false});
+            auto title=desktop.titles.find(url);
+            bookmarkItems.push_back({wide(title==desktop.titles.end()?url.substr(start,end-start):title->second),{url},false});
         }
     }
 }
@@ -50,6 +51,7 @@ void openBookmark(int id){
         auto popup=CreatePopupMenu();
         for(size_t i=0;i<item.urls.size();++i){
             auto label=wide(item.urls[i]);
+            if(auto it=desktop.titles.find(item.urls[i]);it!=desktop.titles.end())label=wide(it->second)+L"   ·   "+label;
             for(size_t pos=0;(pos=label.find(L'&',pos))!=wstring::npos;pos+=2)label.insert(pos,1,L'&');
             AppendMenuW(popup,MF_STRING,i+1,label.substr(0,110).c_str());
         }
@@ -63,9 +65,8 @@ void openBookmark(int id){
 }
 void bookmarksChanged(){
     auto next=desktop;
-    std::erase_if(next.folders,[](const auto& pair){
-        return std::find(config.bookmarks.begin(),config.bookmarks.end(),pair.first)==config.bookmarks.end();
-    });
-    if(next.folders.size()!=desktop.folders.size())saveDesktop(std::move(next));
+    next.pruneBookmarks(config.bookmarks);
+    if(next.folders.size()!=desktop.folders.size()||next.titles.size()!=desktop.titles.size())
+        saveDesktop(std::move(next));
     buildBookmarks();layout();
 }

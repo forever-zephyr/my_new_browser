@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- in progress · 导入 Chrome 导出的 UTF-8 书签 HTML，保留本机标题与最内层分组，验证重复网址和不支持的链接。
 - in progress · 桌面迁移。保留跨端 JSON，新增带预览的 Windows 桌面备份和书签合并。src/core/profile.cpp 与 src/win32/migration.inl 负责校验及本地应用，验证取消、损坏、回滚和重启。
 - in progress · 本地 MV3 管理增加工具栏固定和隐藏，区分按钮可见性与扩展启用状态，验证重启、权限变化和临时标签。
 - implemented · Windows 首次导航按实际视口创建子窗口，减少重复布局，支持手动保留最近三个网页，设置窗口跟随浅深主题。两档窗口回归见 [验收记录](docs/analysis/desktop-parity.md)，测试见 tests/windows_recent.py 和 tests/windows_preferences.py。

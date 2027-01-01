@@ -9,7 +9,7 @@ constexpr size_t backupLimit=2*config_limit+4096;
 
 static void validateFolders(const Profile& profile){
     std::set<string> urls(profile.config.bookmarks.begin(),profile.config.bookmarks.end());
-    for(const auto& [url,folder]:profile.desktop.folders)
+    for(auto labels:{&profile.desktop.folders,&profile.desktop.titles})for(const auto& [url,name]:*labels)
         if(!urls.contains(url))throw Error("书签分组中有不存在的网址。");
 }
 
@@ -50,6 +50,8 @@ size_t Profile::mergeBookmarks(const Profile& source){
         if(!seen.insert(url).second)continue;
         if(urls.size()>=1000)throw Error("合并后超过 1000 个书签，未写入。");
         urls.push_back(url);
+        auto title=source.desktop.titles.find(url);
+        if(title!=source.desktop.titles.end())next.desktop.titles[url]=title->second;
         auto folder=source.desktop.folders.find(url);
         if(folder!=source.desktop.folders.end())next.desktop.folders[url]=folder->second;
     }

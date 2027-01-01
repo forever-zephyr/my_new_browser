@@ -8,13 +8,16 @@
 #endif
 namespace mb {
 string readBounded(const fs::path& file, size_t limit) {
-    std::ifstream f(file, std::ios::binary);
-    if(!f) throw Error("Cannot open settings");
-    string s(limit+1,'\0');
-    f.read(s.data(),s.size());
-    if(f.bad() || f.gcount()>static_cast<std::streamsize>(limit))
+    std::ifstream f(file,std::ios::binary|std::ios::ate);
+    if(!f)throw Error("Cannot open settings");
+    auto size=f.tellg();
+    if(size<0||size>static_cast<std::streamoff>(limit))
         throw Error("Unreadable or oversized settings");
-    s.resize(f.gcount());
+    string s(static_cast<size_t>(size),'\0');
+    f.seekg(0);
+    if(!f.read(s.data(),static_cast<std::streamsize>(s.size()))||
+       f.peek()!=std::char_traits<char>::eof()||f.bad())
+        throw Error("Settings changed or could not be read");
     return s;
 }
 string read(const fs::path& file) { return readBounded(file,config_limit); }
