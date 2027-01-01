@@ -37,3 +37,15 @@ Tavily 查阅 V8 optimize_for_size 并由固定版 Chromium DEPS 定位 [V8 定�
 af04baa 的 CEF 作业 164421714790 同样失败在关闭左侧后的选中页检查。[55206a3](https://github.com/forever-zephyr/my_new_browser/actions/runs/53097714214) 的 Windows 作业 164423502101 和 164423502110 退出 0，两档确认紧凑固定、滚轮、右侧新建、左侧关闭、溢出、地址全选、Alt+Enter、键盘移动与重启会话。Compact 和完整 CEF 分别记录 Verified typing and tab drafts before first engine load。查看阅读版截图 18385012989/compact-tabs.png，固定页位于左侧，选中末页可见。Linux、SDK、打包作业成功。独立对照任务 164426082947 还在执行。
 
 集成前补充首次只输入并关闭时单进程和不写 data 断言，以及包含未提交地址的旧页保护回归。候选标签格式 v1.3.0-rc.N.opt，同时运行五包核对、模拟器、启动和同机基准。正式标签门槛保持独立，增量生成仍仅适用于正式版本。测试工作流基线调整到 v1.2.0。
+
+## 2027-01-01 06:20 UTC · 开发候选基准与集成入口
+
+[55206a3 五轮原始对照](windows-53097714214.json) 来自作业 164426082947，附件 18384857926，Windows Server 2022。v1.2.0 与开发版原生首页可见中位数 2625→110 ms，开发版内部原生输入循环就绪 94 ms，进入 CefExecuteProcess 至返回 2406 ms。提交后首个网页脚本从 1094 增至 3734 ms，整个进程启动至脚本为 3828→3844 ms，主要是把等待转移至首次命令。十站全开 505.90→516.22 MiB，手动保留最近三页后 261.47→268.11 MiB。两组范围重叠，不能宣称十站全部活跃时节省内存。
+
+项目根目录使用 git switch integration/1.3、git merge --no-ff development/desktop-1.3、git push -u origin integration/1.3、git tag -a v1.3.0-rc.1.opt 和显式标签推送。首次合入 beb1f09，父提交 d0bc4af 与 6e0d1b9，合并后树与开发分支均为 8ac621a44e998b554ff7a74d23a1eedcdf2fbe3f。[集成流程](https://github.com/forever-zephyr/my_new_browser/actions/runs/53098893243) 中 Android UI 作业 164427652682 通过 JNI、WebView、第二个标签、设置及取消与手动休眠重建。阅读版 164427219954 通过未提交地址保护。已取得 [启动记录](windows-53098893243.json)，附件 18385975639。
+
+## 2027-01-01 06:23 UTC · RC1 未通过
+
+CEF 作业 164427219971 新解压、复用、直接首页、搜索提交各 10/10，首次只输入时 Compact 与完整版分别为 1 个进程、3203072 和 3211264 私有字节，均能关闭且不生成 data。扩展与窄屏交互通过。随后 tests/windows_recent.py:46 轮询 activity.json 时读取报 PermissionError 13，发生在加载恢复标签期间，未进入睡眠计时断言。同期出现本机 HTTP 对端断开连接。短暂占用与原子替换是可能原因，日志未定位具体持有进程。集成未通过，未合入 main。
+
+在 development/desktop-1.3 修正 Controls.wait。仅对有文件名且 Windows 报拒绝或共享锁的 PermissionError 沿用原 15 秒截止时间重试，不忽略内容、断言或持续错误。应用配置写入逻辑不变。计划第二次合入集成后使用新标签全量重跑。
