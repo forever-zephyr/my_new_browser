@@ -140,6 +140,9 @@ def exercise(tmp,restart):
     </DL><p>
 </DL><p>
 """,encoding="utf-8")
+            if len(sys.argv)==3:
+                bookmarks=Path(sys.argv[2]).resolve()
+                assert bookmarks.is_file()
             for accept in (False,True):
                 migrate(786,"选择 Chrome 书签文件",bookmarks)
                 h=c.dialog("确认导入")

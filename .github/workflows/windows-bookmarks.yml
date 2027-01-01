@@ -1,0 +1,25 @@
+name: Chrome bookmark interoperability
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Export a synthetic Chrome profile with its native save dialog
+        run: python -u tests/windows_chrome_export.py "$env:RUNNER_TEMP/bookmarks.html"
+      - name: Build the lightweight Windows browser and test the same core
+        env:
+          MB_TEST_VERSION: 1.2.0-test
+        run: |
+          ./ci/windows.ps1 static prepare
+          ./ci/windows.ps1 static link
+      - name: Import Chrome HTML through the native picker and restart
+        run: |
+          New-Item -ItemType Directory build/Release/data | Out-Null
+          python -u tests/windows_migration.py build/Release "$env:RUNNER_TEMP/bookmarks.html"
