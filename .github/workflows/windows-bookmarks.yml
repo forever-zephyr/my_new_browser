@@ -1,6 +1,11 @@
 name: Chrome bookmark interoperability
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Optional release tag for the 1000-bookmark Compact ZIP test
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -23,3 +28,30 @@ jobs:
         run: |
           New-Item -ItemType Directory build/Release/data | Out-Null
           python -u tests/windows_migration.py build/Release "$env:RUNNER_TEMP/bookmarks.html"
+  load:
+    if: inputs.release != ''
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify official Compact ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:RELEASE -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid release tag" }
+          $name="mybrowser-windows-compact-x64.zip"
+          gh release download $env:RELEASE --pattern $name
+          $release=gh release view $env:RELEASE --json assets | ConvertFrom-Json
+          $entry=$release.assets | Where-Object name -eq $name
+          if ("sha256:"+((Get-FileHash $name).Hash.ToLower()) -ne $entry.digest) { throw "Archive digest mismatch" }
+      - name: Measure native title lookup and check local HTTP requests
+        run: python -u tests/windows_bookmark_load.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: bookmark-load
+          path: bookmark-load.json
+          if-no-files-found: error

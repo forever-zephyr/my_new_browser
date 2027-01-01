@@ -37,3 +37,7 @@ gh release view v1.1.0 --json assets 确认 Windows CEF ZIP SHA-256 366aec5e846d
 ## 2027-01-01 04:56 UTC · 候选结果
 
 53090422021 五项适用作业完成，CEF 164400515245 退出 0。日志确认两个固定状态的弹窗、重启、临时页无普通扩展脚本、MV3 worker 消息与 storage.local、合成 Chrome HTML、迁移回滚和两次启动。检查 18381887262 的 extensions-night.png，深色列表、路径、权限和固定按钮均可见。截图为测试机的合成扩展，不代表所有商店扩展的兼容性。正式包计划另跑 40 次启动及 Android 模拟器，归档 Chrome 导入、浅深扩展及预览截图。
+
+## 2027-01-01 05:01 UTC · 正式构建与大书签库回归方案
+
+v1.2.0 由 7317d8c 触发 [53091448987](https://github.com/forever-zephyr/my_new_browser/actions/runs/53091448987)，SDK 下载、归档、Linux 及 APK 构建任务完成。另加手动工作流 gh workflow run windows-bookmarks.yml -f release=v1.2.0，在确认公开包后执行。tests/windows_bookmark_load.py 验证 Compact 归档版本，使用隔离回环服务生成 1000 个中文标题，导入前、导入后、重启后各采一次全部 mybrowser 进程的 PrivateMemorySize64 合计。用 WM_SETTEXT 反复提交末条标题和无结果查询各 30 次，计时到消息返回，断言列表条数。该时间不含屏幕合成或人的输入时间。导入和查找期间不应有本地目标请求，按回车后应只访问选中项。尚待运行。
