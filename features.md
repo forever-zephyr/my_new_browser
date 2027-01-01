@@ -7,6 +7,7 @@
 implemented 已实现且有对应验证，in progress 正在实现或等待验证，deferred 按需求预留。
 
 ## Current Capabilities
+- implemented · v1.0.2 Windows Compact 仅裁剪内核翻译。公开下载的两款 Chromium ZIP 共 80 次启动均通过。v0.7.0 完整版和静态阅读版升级至 v1.0.2、保留用户测试数据及重启通过。见 [验收记录](docs/analysis/desktop-parity.md)。
 - implemented · Windows 同版本 Chromium 已全量重编，去掉 CEF 指针实例调试记录。通过设置、下载、MV3、临时权限和 40 次启动回归。见 [内核验证](docs/analysis/engine.md)。
 - implemented · Windows 完整版和 Compact 共用同站进程复用设置，重启后生效，默认关闭。五轮开关对照与适用边界见 [评审](docs/analysis/chrome-ux-review.md)。
 - implemented · v0.9 候选版的三组启动、登录偏好和扩展回归通过。见 tests/windows_stability.py、tests/windows_preferences.py 和 tests/windows_extensions.py。尚不能断言已解决全部偶发等待。
@@ -41,7 +42,6 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 - implemented · P3 Windows 文件级增量升级与可选自动更新。更新助手、联网和回滚见 [后续开发记录](docs/analysis/windows-roadmap.md)。
 
 ## Planned Features
-- in progress · v1.0 Windows Compact 保留三种界面语言，归档差异、实际启动和更新回滚验证通过。仍需验证正式发布包。
 - deferred · macOS 只预留 src/macos，后续评估 AppKit 与 WKWebView。
 - deferred · 自动标签释放和跨设备会话续接留待能保护编辑状态后再评估。当前 WebDAV 只同步配置与书签。
 
@@ -52,6 +52,7 @@ implemented 已实现且有对应验证，in progress 正在实现或等待验�
 发布前验证 Linux 静态产物、Windows 两种模式、Android 模拟器和压缩阈值。正式 APK 使用现有签名配置，缺少密钥时明确标注预览版。
 
 ## Change Log
+- 2027-01-01 [v1.0.2](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.0.2) 正式发布，八项发布任务和七项公开包复核通过。[评审](docs/analysis/chrome-ux-review.md)包含单域、跨站、延迟加载与进程复用四组实测。
 - 2026-12-31 公开 ZIP 启动测试扩至四组，增加十个独立站点的资源对照。v0.7.0 五轮跨站实测见 [评审](docs/analysis/chrome-ux-review.md)。
 - 2026-12-31 v0.7.0 已发布并验证，开始 v0.8 的 Windows 设置与隐私功能。
 - 2026-12-31 [v0.6.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.6.0) 发布，增量升级通过。资源视图已取得有效读数，重点转向后台链接的首次加载。见 [五轮对照](docs/analysis/chrome-ux-review.md)。

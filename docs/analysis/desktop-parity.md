@@ -251,3 +251,29 @@ v0.8.0 标签未发布，v0.9 使用候选标签验证。计划在 28c9fe6 的�
 ## 2027-01-01 02:11 UTC · v1.0.2 正式验收
 
 基线 0634516，Windows 采用[通过四十次启动测试的新 SDK](engine.md)，[原始样本](windows-52965325331.json)。计划正式标签 v1.0.2 重新执行全部平台发布检查，并用下载后的正式包复验升级、Compact 启动、单域名和独立站点、延迟加载、同站复用。未调整早期失败的超时或跳过用例。主机版本和网页条件仍有差异，以每次实测的同机对照为准。
+
+## 2027-01-01 02:24 UTC · v1.0.2 正式发布
+
+[53074114375](https://github.com/forever-zephyr/my_new_browser/actions/runs/53074114375) 对 2c5969a 的八项发布任务通过。[正式版](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.0.2) 有 24 个附件。gh release view v1.0.2 --json url,assets,isDraft,isPrerelease 和 gh release download v1.0.2 --pattern SHA256SUMS --output - 的 23 项摘要匹配，另有清单本身。Windows 任务 164348395495 测试了升级损坏拒绝、锁定回滚及成功替换，核对两包中每一项内容。两档均通过两次 JavaScript 导航、搜索框焦点、中文搜索目标、草稿恢复及 20 次双击。完整版还验证 MV3、下载、网站保护、退出取消、登录偏好和临时权限。
+
+| Windows x64 ZIP | 下载字节 | 解压字节 | SHA-256 |
+|---|---:|---:|---|
+| 完整版 | 236968921 | 543111294 | b293dc1952f437fed81d96ec057a86c87758230ce359a5242be1be0e29b8c763 |
+| Compact | 222613488 | 491622223 | ee500583e6c7dd078f3a7b65e827e3a54e2fcfbc5fa69ef94ff1bba654d0db93 |
+
+内核语言资源文件 228 → 3。除分档说明和清单外，只移除非目标翻译。压缩包小 14355433 字节（约 6.1%），解压小 51489071 字节（49.1 MiB）。[发布前启动验收](windows-53074114375.json) 来自 18374259712。四组各十次通过，启动到脚本回报中位数为全新解压 4835.5、已有目录 609、自动首页 562.5、搜索框 625 毫秒。该测试在解压结束后开始计时。Android 为系统 WebView 版，未配置长期签名，临时预览签名，另有独立自带 Chromium 的预览包。Linux 包含纯静态 musl 和常规 glibc CLI。
+
+发布后在 main 执行 gh workflow run windows-upgrade.yml -f previous=v0.7.0、gh workflow run windows-stability.yml -f release=v1.0.2 -f edition=compact 和 edition=cef，以及 gh workflow run windows-compare.yml -f release=v1.0.2 -f workload=domain，另外三个场景为 cross、reuse 和 background。
+
+## 2027-01-01 02:28 UTC · 公开包启动和升级
+
+[升级任务 53075357412](https://github.com/forever-zephyr/my_new_browser/actions/runs/53075357412/job/164352315138) 复核 SHA256SUMS、GitHub 的 23 个摘要，并从下载内容重新计算三份独立 Windows ZIP 的 SHA-256。v0.7.0 的阅读版和完整版分别下载 568218 和 196620577 字节的差分包，退出后升级、逐文件比对 v1.0.2 清单、保留测试数据及清单外文件、重启均通过。Compact 首次提供，没有旧版差分路径。未用真实个人配置。
+
+| 下载后复验 | 全新解压 | 复用目录 | 自动首页 | 首页点击、输入和回车 | 样本 |
+|---|---:|---:|---:|---:|---|
+| [Compact](https://github.com/forever-zephyr/my_new_browser/actions/runs/53075370066) | 3867 | 617.5 | 578 | 625 | [18376040914](windows-53075370066.json) |
+| [完整版](https://github.com/forever-zephyr/my_new_browser/actions/runs/53075383195) | 4023.5 | 360 | 344 | 375 | [18375183874](windows-53075383195.json) |
+
+单位为从创建进程到测试网页脚本回报的毫秒数，每组十次取中位数。80 次全部完成且正常退出。两个任务使用不同的 Windows 2022 托管机，无法据此比较两个安装包的速度。真实中文输入法、高 DPI 与用户机器的故障仍需单独验证。
+
+复看正式版截图 18375970285。new-tab.png 中搜索框、三个入口和自定义按钮完整。performance.png 的两个选项可见，截图在测试勾选复用后取得，新配置默认仍关闭。resources.png 的两行受保护任务显示 23、24 MiB，临时页 temporary.png 有横线、标题标识与下载保留提示。

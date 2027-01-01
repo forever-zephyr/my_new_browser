@@ -77,3 +77,5 @@ gh release view cef-52965325331-1 --json url,assets,isDraft,isPrerelease 与 gh 
 ## 2027-01-01 02:11 UTC · Docker Hub 新构建
 
 [53073762920](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920) 使用 0634516。[发布任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920/job/164347115097) 通过两个镜像测试，发布 windows-x64-150.0.7871.323-52965325331-1。[匿名拉取任务](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920/job/164347388816) 用时 11 秒，镜像摘要 0538c40f35e439dd3c19675e5c0197eccb37a44df8e14ae1c2cf96987d7eb884，SDK 字节数和摘要与上文相同。用 gh variable set 和 gh variable get 切换并读回 WINDOWS_ENGINE_IMAGE，同步 ci/engine-images.json。原镜像 344cf3a5fe8ba09bcc969289f1229a8bea9a17e0378b5658281cf9070dec11bc 未删除。Android 两项保持原值。
+
+[从镜像重建宿主](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920/job/164347551923) 成功。应用读取的内核摘要与源码 SDK 一致，新增 8 个空标签前后进程数均为 6，额外主页请求为 0。中文提交、连续双击、MV3、退出取消、下载、临时存储、权限和更新回滚均通过。此次独立回归未替代正式标签的启动测试。

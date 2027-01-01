@@ -1,12 +1,29 @@
 # 浏览器体验与资源使用评审
 
-## 先看结论
+## v1.0.2 怎么选
 
-**当前发布版本为 [v0.7.0](https://github.com/forever-zephyr/my_new_browser/releases/tag/v0.7.0)。** 建议保留 Win32 原生工具栏和本地新标签页，优化重点转向已加载的后台页面。空标签没有自己的网页进程，打开很多实际网页时优势会消失。下方早期评审以 2b87050 为准，各条修复的验证情况见 [按时间记录的构建与测试](desktop-parity.md)。
+日常使用建议下载 [Windows Compact](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/mybrowser-windows-compact-x64.zip)，完整解压到可写的 NTFS 目录，双击 mybrowser.exe。它与[完整版](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/mybrowser-windows-cef-x64.zip)使用同一套 Chromium、V8、沙箱和扩展。只保留中英文界面资源，下载小 14.4 MB，解压后少 49.1 MiB。网页语言不受此限制。
 
-**经常中键打开一批文章，建议按 Shift+Esc 开启“节省内存，后台链接选中后再加载”。** 五轮同机测试中，打开九个后台链接后，立即加载与按需加载的总私有内存中位数分别为 567 和 158 MiB。省下约 72% 的前提是还没有阅读这些链接。切到第一篇后，需要等待加载，回环页中位数 734 毫秒。需要及时收消息的站点可在同一窗口开启保护。
+**轻量优势集中在空标签和暂时不读的链接。** 如果十个网站都要实时运行，这版的内存占用仍然高于 Chrome，第一次打开网页也更慢。建议保留原生 Win32 首页和工具栏，优先降低已加载页面的开销、缩短首次导航等待。两项节省内存的设置都默认关闭。
 
-| 使用场景 | v0.7.0 的操作和边界 |
+| 五轮同机中位数 | My Browser v1.0.2 | Chrome 159 | 差别 |
+|---|---:|---:|---|
+| 加载一个网页 | 152 MiB | 160 MiB | 两组测量范围有重叠 |
+| 一页加八个空标签 | 152 MiB | 327 MiB | 少约 54% |
+| 十个不同站点全部加载 | 515 MiB | 402 MiB | 多约 28% |
+| 从首次导航到脚本确认输入框可编辑 | 1157 毫秒 | 750 毫秒 | 多等约 407 毫秒 |
+
+数据来自[跨站实测](windows-53075411520.json)。Windows 2022 托管机，比较浏览器全部进程的私有内存。十个测试域名使用同一回环服务器和相同的短文。My Browser 使用 Chromium 150，Chrome 由 WebDriver 驱动，空白页实现也不同。不能据此推断视频、大型网站、耗电或所有机器的速度。
+
+- **先收集文章**。按 Shift+Esc 开启“节省内存，后台链接选中后再加载”。九个链接暂不加载时，总私有内存从 485 降到 148 MiB，低约 69.5%。第一篇在选中后才访问，本地测试等了 172 毫秒。
+- **同时读同站文章**。按 Ctrl+, 进入“性能”，勾选“尝试复用同站网页进程”并重启。十页全部加载后，私有内存从 514 降到 386 MiB，低约 24.9%。同一进程里的网页可能互相拖慢。
+- **释放已打开的网页**。先保存表单，再手动休眠。跨站测试中，休眠九页后从 515 降到 195 MiB，唤醒一页需要重载。聊天、会议和编辑站点可在 Shift+Esc 中保护。
+
+以上是三种独立操作，不能叠加百分比。详细测量、原始样本和失败记录见文末和[桌面验收记录](desktop-parity.md)。
+
+### Chrome 常用操作对照
+
+| 使用场景 | v1.0.2 的操作和边界 |
 |---|---|
 | 新标签 | 中央搜索或输入地址，右下角自定义最多 6 个网站，支持纯色背景。默认不显示个人历史，不预取快捷网站 |
 | 找到网页 | Ctrl+L 编辑地址，方向键选择本地候选，Ctrl+Shift+A 搜索所有标签。Ctrl+F 查找页内文字，F3 和 Shift+F3 前后跳转 |
@@ -14,24 +31,13 @@
 | 先收集链接，稍后读 | 完整版按 Shift+Esc，勾选“节省内存，后台链接选中后再加载”。之后用中键打开链接。保护站点会照常加载。该选项默认关闭，已有网页不会被自动休眠 |
 | 减少后台占用 | Windows 右键休眠非当前页，Android WebView 版在标签列表点 Zz。都需要确认，切回要重载。请先保存表单，当前没有可靠的自动媒体或编辑状态检测 |
 | 下载与扩展 | Ctrl+J 管理下载。Windows 完整版 Ctrl+Shift+E 加载本地 Manifest V3 目录，重启生效。已测内容脚本和工具栏弹窗，未验证全部 Chrome API |
-| 稳定性 | 已测重复点击、中文草稿、重定向、取消退出、并发下载。扩展连续重启曾出现等待锁，性能对照也曾在首个网页请求前超时。重跑通过，根因未确定。真实输入法、不同屏幕缩放和物理设备仍需扩大覆盖 |
+| 稳定性 | 已测重复点击、中文草稿、重定向、取消退出、并发下载。旧内核曾出现首次网页等待。重编后公开下载的两款 Chromium ZIP 共 80 次启动、脚本回报及退出通过，仍不能排除偶发等待。真实输入法、不同屏幕缩放和物理设备仍需扩大覆盖 |
 
-[日间首页](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.7.0/windows-home.png) · [夜间首页](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.7.0/windows-night.png) · [本地候选](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.7.0/windows-suggestions.png) · [页内查找](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.7.0/windows-find.png) · [资源窗口](https://github.com/forever-zephyr/my_new_browser/releases/download/v0.7.0/windows-resources.png)
-
-**希望十个同站网页全部保持打开，可以在候选版的“设置 → 性能”试用同站进程复用。** 五轮对照的私有内存中位数从 597 降至 445 MiB，少约 25.5%。同站页面可能互相拖慢，所以默认关闭。不同网站、视频和大型 Web 应用尚未测量。
-
-### 先按使用场景选设置
-
-| 使用习惯 | 建议 | 需要付出的代价 |
-|---|---|---|
-| 浏览资讯，常用中键存下一批链接 | 在性能设置开启“后台链接选中后再加载”。在 Shift+Esc 窗口保护需要提醒的站点 | 第一次点开文章需要等待，尚未加载的链接无法收取消息 |
-| 开同一站点的多个文档 | 试用“尝试复用同站网页进程”，重启生效 | 重脚本页面可能互相拖慢。不同站点不能指望有同样的收益 |
-| 邮箱、在线编辑、通话 | 保护这些站点，保留默认进程策略。需要释放内存时先保存，再手动休眠 | 保护只覆盖本应用的操作，无法保证网页一直在运行 |
-| 只想缩小下载和安装体积 | 选择 Compact。只需静态文字和链接时，还可选择静态阅读版 | Compact 精简内核的界面语言。静态阅读版无法执行脚本 |
+[日间首页](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/windows-home.png) · [夜间首页](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/windows-night.png) · [本地候选](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/windows-suggestions.png) · [页内查找](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/windows-find.png) · [资源窗口](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/windows-resources.png) · [性能设置](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/windows-performance.png) · [临时浏览](https://github.com/forever-zephyr/my_new_browser/releases/download/v1.0.2/windows-temporary.png)
 
 ### 从 Chrome 迁移时，哪些操作还有差距
 
-下面是 9d893e1 上 Windows 候选版的复查。此前 v0.7.0 没有设置中心、临时标签和来源权限。后续构建证据见 [桌面验收记录](desktop-parity.md)。
+以下操作以 Windows 完整版和 Compact 为准。设置中心、临时标签、来源权限及同站复用从 v1.0.2 开始随正式版提供。
 
 | 日常操作 | 当前做法 | 使用限制与建议 |
 |---|---|---|
@@ -42,9 +48,11 @@
 | 扩展与登录 | Ctrl+Shift+E 选择本地 MV3 清单，确认权限后重启。实测内容脚本、工具栏弹窗、后台工作线程、消息和本地存储 | 尚不支持商店在线安装。密码保存提示、自动登录两个偏好已验证可读写并能持久化，未验证真实密码保存或跨机迁移 |
 | 界面与输入 | 原生工具栏与可自定义的本地首页，无需为设置保留网页实例。已测中文输入消息、焦点、连续双击、切换标签和回环请求 | 托管机截图不能代表不同 DPI 与实际输入法。设置页仍用系统对话框，外观与主界面有差异 |
 
-### 这款浏览器适合你的电脑吗
+## 历史基线与开发记录
 
-同一台 Windows 托管机上，十个独立站点全部打开后，v0.7.0 和 Chrome 159 分别占 **601 MiB 和 391 MiB** 私有内存。只打开一页并留八个空标签时，分别是 **169 MiB 和 318 MiB**。如果工作时十个网站都需要实时运行，当前发布版还有明显差距。若经常把文章先留在后台，可以利用按需加载。详见 [跨站样本](windows-52963173543.json)。
+### v0.7.0 跨站数据
+
+同一台 Windows 托管机上，十个独立站点全部打开后，v0.7.0 和 Chrome 159 分别占 **601 MiB 和 391 MiB** 私有内存。只打开一页并留八个空标签时，分别是 **169 MiB 和 318 MiB**。如果工作时十个网站都需要实时运行，该版本还有明显差距。若经常把文章先留在后台，可以利用按需加载。详见 [跨站样本](windows-52963173543.json)。
 
 ### v0.7.0 单一回环 IP 数据
 
@@ -278,3 +286,20 @@ My Browser 每次新增 8 个空标签不增进程，也没有新增文档请求
 十个页面在本项目里用了较少进程，却多用约 211 MiB 私有内存。手动休眠九页后为 236.11 MiB，唤醒一页耗时 563 ms。Chrome 首次导航范围为 328–2203 ms，波动较大，不做速度排名。此轮比较默认配置，未开启同站进程复用。
 
 复查 52954279858 截图 18326555125 的 new-tab.png 和 local-suggestions.png。首页显示原生地址栏、中心搜索、三个入口和右下角自定义。纯色模式下可见常用网站首字、标签切换候选和书签栏。候选会暂时覆盖一部分书签栏，不遮挡中心搜索。仅核对默认窗口尺寸。
+
+## 2027-01-01 02:30 UTC · v1.0.2 正式 ZIP 复测
+
+基线 2c5969a，正式 ZIP 摘要及升级验证见[发布记录](desktop-parity.md)。在仓库根目录通过 gh workflow run windows-compare.yml -f release=v1.0.2 -f workload=domain 触发，依次另选 cross、reuse、background。四个独立 Windows 2022 任务都先验证 ZIP，再执行 tests/windows_compare.ps1 和 tests/windows_compare.py。每项对照在同一台主机各用五个新配置，交替先后。只有每一组内部是同机结果。前后两个版本和不同任务间不能直接做因果推断。
+
+| 任务及原始数据 | 对照 | 五轮私有内存中位数及范围，MiB |
+|---|---|---|
+| [单域名 53075394970](https://github.com/forever-zephyr/my_new_browser/actions/runs/53075394970/job/164352440709) · [18374744392](windows-53075394970.json) | 十个网页，My Browser 与 Chrome | 513.09（495.73–523.79）与 392.91（384.71–402.34） |
+| [十个站点 53075411520](https://github.com/forever-zephyr/my_new_browser/actions/runs/53075411520/job/164352491697) · [18374894066](windows-53075411520.json) | 十个网页，My Browser 与 Chrome | 515.00（512.03–526.51）与 401.92（399.35–407.04） |
+| [同站复用 53075425462](https://github.com/forever-zephyr/my_new_browser/actions/runs/53075425462/job/164352537509) · [18376330321](windows-53075425462.json) | 同一程序十页，默认与复用 | 513.66（510.02–515.23）与 385.55（382.09–398.80） |
+| [按需加载 53075439172](https://github.com/forever-zephyr/my_new_browser/actions/runs/53075439172/job/164352581650) · [18374479896](windows-53075439172.json) | 入口页加九条链接，立即加载与尚未选中 | 484.93（475.09–502.68）与 148.04（140.73–155.76） |
+
+前三组每次都有十份不同的文档、十个对应的输入脚本回报和三十次 HTTP 请求，文档与脚本的 Host 一一匹配。跨站组一页为 152.03 与 159.91 MiB，一页加八个空标签为 152.00 与 327.32 MiB，进程数为 6 与 16。增加空标签后两边都没有额外文档请求。十页进程数为 15 与 17。首次导航到脚本为 1157（1046–1422）与 750（328–828）毫秒，单域名为 1141 与 640 毫秒。跨站组手动休眠九页降至 194.63 MiB，唤醒一个为 250 毫秒。没有做 Chrome 同等休眠。短时 CPU 样本存在较大波动，不推断持续耗电。
+
+同站复用使进程数从 15 降到 10，省 128.11 MiB。单页为 154.16 与 152.21 MiB，不建议为单页启用。按需加载组的九个目标文档在选中前均为零请求，立即加载则九个全部请求。首次选择后仅访问第一篇，脚本等待 172（156–172）毫秒。尚未加载的网页无法执行通知等后台任务。
+
+发布前后的四组启动、两份 Windows 差分升级及界面复核均见[实际验收记录](desktop-parity.md)。对照 Chrome 的主要差距仍是已加载多站内存、第一次网页响应、扩展 API 范围和真实设备覆盖。优先维持站点隔离及默认保护，避免在未确认编辑和媒体状态时自动关闭页面。

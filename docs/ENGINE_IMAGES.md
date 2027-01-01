@@ -67,7 +67,7 @@ docker pull "$IMAGE"
 
 | 构建输入 | 匿名拉取并核验 | 浏览器发布 |
 |---|---|---|
-| Windows CEF SDK | [约 11 秒](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920/job/164347388816) | [重编 SDK 和验证包](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52965325331-1) |
+| Windows CEF SDK | [约 11 秒](https://github.com/forever-zephyr/my_new_browser/actions/runs/53073762920/job/164347388816) | [重编 SDK](https://github.com/forever-zephyr/my_new_browser/releases/tag/cef-52965325331-1) 用于 [v1.0.2](https://github.com/forever-zephyr/my_new_browser/releases/tag/v1.0.2) |
 | Android Full | [约 9 秒](https://github.com/forever-zephyr/my_new_browser/actions/runs/52777821181/job/163359151424) | [完整语言预览版](https://github.com/forever-zephyr/my_new_browser/releases/tag/android-52757492077-1) |
 | Android Compact | [约 8 秒](https://github.com/forever-zephyr/my_new_browser/actions/runs/52777792623/job/163359003712) | [中英文预览版](https://github.com/forever-zephyr/my_new_browser/releases/tag/android-52757508097-1) |
 

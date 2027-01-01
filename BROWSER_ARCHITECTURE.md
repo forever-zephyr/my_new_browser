@@ -555,6 +555,10 @@ Windows 完整版在 CefInitialize 之前读取 desktop.json。只有 reuseSiteP
 
 ci/windows.ps1 从同一次编译形成的 stage 创建 cef 和 compact 两份 ZIP。后者只删除额外语言包，内核 UI 保留 en-US、zh-CN、zh-TW，网页文字仍使用原有 ICU 数据。tests/windows_compact.py 比对 SHA-256，除语言包外只允许启动说明和构建清单不同。更新器按 BUILDINFO.json 的 target 选择同名 ZIP 或增量文件。首次 Compact 发行跳过没有来源包的差分生成。此裁剪针对分发和解压体积，不推断运行内存的变化。
 
+### 内核中的调试开销
+
+Windows 自编 SDK 从 52965325331-1 起保持 Chromium 150.0.7871.323 与 CEF 150.0.26 的版本，单独关闭 CEF 强制添加的 enable_backup_ref_ptr_instance_tracer。它原本会给 raw_ptr 跟踪实例分配标识，写入全局表，并为新记录收集调用栈。这个诊断选项独立于 BackupRefPtr 内存保护。切换此编译选项要重新生成并编译全部相关对象。应用继续按摘要复用成品 SDK，见[构建实测](docs/analysis/engine.md)。
+
 ### 性能测试与运行边界
 
 Windows CEF 宿主在 OnBeforeCommandLineProcessing 中保留已有的 disable-features 列表，追加 HeapProfilerReporting，避免为宿主用不到的性能报告采样。启用同站复用时再追加 ProcessPerSiteForDSE。主线程的栈采样器初始化更早，两项机制互相独立。此调整没有关闭沙箱、站点隔离或挂起检测，尚不能将此前的首次导航等待归因于采样。
