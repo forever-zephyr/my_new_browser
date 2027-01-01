@@ -10,6 +10,8 @@ struct Entry {
     bool enabled=false;
     bool changed=false;
     bool unavailable=false;
+    bool pinned=true;
+    int actionIndex=-1;
 };
 class Manager {
     fs::path base, settings;
@@ -21,7 +23,7 @@ class Manager {
     void describe(HWND dialog) const;
     void action(HWND dialog,int command);
     static INT_PTR CALLBACK dialogProc(HWND,UINT,WPARAM,LPARAM);
-    void persist(const std::vector<Entry>& next);
+    void persist(const std::vector<Entry>& next,bool restart=true);
 public:
     std::vector<Action> actions;
     wstring startup(const fs::path& data);

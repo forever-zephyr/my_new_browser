@@ -561,11 +561,20 @@ void layout(){
     layoutTabs(w);layoutBookmarks(w);
     for(int i=0;i<4;++i)MoveWindow(GetDlgItem(win,Back+i),px(6+i*38),px(50),px(36),px(36),TRUE);
 #ifdef MB_CEF
-    int slots=!pages.empty()&&current().temporary?0:std::clamp((w-px(550))/px(36),0,int(extensionManager.actions.size()));
-    for(int n=0;n<int(extensionManager.actions.size());++n){
+    const auto& actions=extensionManager.actions;
+    int pinned=int(std::count_if(actions.begin(),actions.end(),[](const auto& action){return action.pinned;}));
+    int slots=!pages.empty()&&current().temporary?0:std::clamp((w-px(550))/px(36),0,pinned);
+    int shown=0;
+    for(int n=0;n<int(actions.size());++n){
         auto b=GetDlgItem(win,ActionFirst+n);
-        if(n<slots)MoveWindow(b,w-px(135+(slots-n)*36),px(51),px(34),px(34),TRUE);
-        ShowWindow(b,n<slots?SW_SHOWNA:SW_HIDE);
+        bool display=actions[n].pinned&&shown<slots;
+        if(display){
+            auto& item=extensionManager.actions[n];
+            if(!item.decoded){item.decode();item.decoded=true;}
+            MoveWindow(b,w-px(135+(slots-shown)*36),px(51),px(34),px(34),TRUE);
+            ++shown;
+        }
+        ShowWindow(b,display?SW_SHOWNA:SW_HIDE);
     }
     int inset=-px(36*slots+40);
 #else
@@ -886,7 +895,7 @@ void command(int id,int change){
     else if(id==NormalTab)createTab("");
     else if(id>=ActionFirst&&id<ActionFirst+16&&!p.temporary)openAction(id-ActionFirst);
     else if(id==Downloads)downloads->show();
-    else if(id==Extensions||id==Manage)extensionManager.show(win);
+    else if(id==Extensions||id==Manage){extensionManager.show(win);layout();}
 #endif
     else if(id==Home||id==StartHome){resetAddress();navigate(config.home);}
     else if(id==Add)createTab("",false,p.temporary);
@@ -1118,7 +1127,6 @@ int run(HINSTANCE instance){
 #ifdef MB_CEF
     for(size_t i=0;i<extensionManager.actions.size();++i){
         auto& item=extensionManager.actions[i];
-        item.decode();
         button(ActionFirst+int(i),item.title.c_str());
     }
     button(Downloads,L"下载管理");
@@ -1170,6 +1178,31 @@ void paths(){
     try{if(fs::exists(root/L"desktop.json"))desktop=Desktop::parse(read(root/L"desktop.json"));}
     catch(const std::exception&){desktop={};}
 }
+}
+// Keep theme drawing in the UI module. Other dialogs retain native input semantics.
+void mb::styleDialog(HWND dialog,int titleId,int primaryId){
+    HIGHCONTRASTW hc{sizeof(hc)};
+    if(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0)&&(hc.dwFlags&HCF_HIGHCONTRASTON))return;
+    SetPropW(dialog,L"MBStyled",reinterpret_cast<HANDLE>(1));
+    for(auto child=GetWindow(dialog,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)){
+        wchar_t name[32]{};
+        GetClassNameW(child,name,32);
+        if(lstrcmpiW(name,L"Button")==0)
+            SetWindowSubclass(child,PreferenceCenter::buttonProc,1,primaryId);
+        else SendMessageW(child,WM_SETFONT,(WPARAM)(GetDlgCtrlID(child)==titleId?searchFont:smallFont),TRUE);
+    }
+}
+INT_PTR mb::dialogColors(HWND dialog,UINT message,WPARAM w,LPARAM l){
+    if(message==WM_NCDESTROY){RemovePropW(dialog,L"MBStyled");return FALSE;}
+    if(message!=WM_CTLCOLORDLG&&message!=WM_CTLCOLORSTATIC&&message!=WM_CTLCOLORLISTBOX&&
+       message!=WM_CTLCOLOREDIT)return FALSE;
+    if(!GetPropW(dialog,L"MBStyled"))return FALSE;
+    wchar_t name[32]{};
+    if(message!=WM_CTLCOLORDLG)GetClassNameW(reinterpret_cast<HWND>(l),name,32);
+    auto bg=message==WM_CTLCOLORLISTBOX||lstrcmpiW(name,L"Edit")==0?field:white;
+    auto dc=reinterpret_cast<HDC>(w);
+    SetTextColor(dc,ink);SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
+    return (INT_PTR)GetStockObject(DC_BRUSH);
 }
 #ifdef MB_CEF
 CEF_BOOTSTRAP_EXPORT int RunWinMain(HINSTANCE h,LPWSTR,int,void* sandbox,cef_version_info_t*)try{

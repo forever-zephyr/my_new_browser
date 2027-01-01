@@ -164,7 +164,7 @@ class Manager(Controls):
         assert record["path"]==path.parent.name and record["enabled"]
         assert json.loads(record["manifest"])==json.loads(path.read_bytes())
         assert "重启" in text(ui.GetDlgItem(self.h,506)) or "退出" in text(ui.GetDlgItem(self.h,506))
-        capture(self.h,"extensions")
+        assert not ui.IsWindowEnabled(ui.GetDlgItem(self.h,507))
         self.pick(path)
         self.notice("本地扩展","已经登记")
         assert self.count()==1

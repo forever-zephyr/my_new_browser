@@ -13,7 +13,7 @@ struct ImportPreview {
             auto title=wstring(self.full?L"桌面备份":L"跨端配置")+L"    ·    "+
                 std::to_wstring(list.size())+L" 个书签，可新增 "+std::to_wstring(list.size()-duplicates)+L" 个";
             SetDlgItemTextW(h,IDC_MIG_DESCRIPTION,title.c_str());
-            SendDlgItemMessageW(h,IDC_MIG_DESCRIPTION,WM_SETFONT,(WPARAM)searchFont,TRUE);
+            styleDialog(h,IDC_MIG_DESCRIPTION,IDOK);
             wstring details=L"本机有 "+std::to_wstring(config.bookmarks.size())+L" 个书签。";
             if(self.full)details+=L"备份含 "+std::to_wstring(incoming.desktop.sites.size())+
                 L" 个常用网站、"+std::to_wstring(incoming.desktop.protectedSites.size())+L" 个受保护站点。";
@@ -24,26 +24,14 @@ struct ImportPreview {
             details+=L"\r\n首页  "+wide(incoming.config.home);
             SetDlgItemTextW(h,IDC_MIG_DETAILS,details.c_str());
             CheckDlgButton(h,IDC_MIG_MERGE,BST_CHECKED);
-            HIGHCONTRASTW hc{sizeof(hc)};
-            if(!(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0)&&(hc.dwFlags&HCF_HIGHCONTRASTON))){
-                SetWindowLongPtrW(h,DWLP_USER,1);
-                for(int id:{IDC_MIG_MERGE,IDC_MIG_REPLACE,IDOK,IDCANCEL})
-                    SetWindowSubclass(GetDlgItem(h,id),PreferenceCenter::buttonProc,1,0);
-            }
             SetFocus(GetDlgItem(h,IDCANCEL));return FALSE;
-        }
-        if(m==WM_CTLCOLORDLG||m==WM_CTLCOLORSTATIC){
-            if(!GetWindowLongPtrW(h,DWLP_USER))return FALSE;
-            auto dc=reinterpret_cast<HDC>(w);
-            SetTextColor(dc,ink);SetBkColor(dc,white);SetDCBrushColor(dc,white);
-            return (INT_PTR)GetStockObject(DC_BRUSH);
         }
         if(m==WM_COMMAND&&LOWORD(w)==IDOK){
             EndDialog(h,IsDlgButtonChecked(h,IDC_MIG_REPLACE)==BST_CHECKED?IDC_MIG_REPLACE:IDC_MIG_MERGE);
             return TRUE;
         }
         if(m==WM_CLOSE||(m==WM_COMMAND&&LOWORD(w)==IDCANCEL)){EndDialog(h,0);return TRUE;}
-        return FALSE;
+        return dialogColors(h,m,w,l);
     }catch(...){EndDialog(h,-1);return TRUE;}
     INT_PTR show(){
         return DialogBoxParamW(reinterpret_cast<HINSTANCE>(&__ImageBase),MAKEINTRESOURCEW(IDD_MIGRATION),

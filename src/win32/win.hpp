@@ -3,6 +3,8 @@
 #include "browser.hpp"
 namespace mb {
 using std::wstring;
+void styleDialog(HWND dialog,int titleId,int primaryId);
+INT_PTR dialogColors(HWND dialog,UINT message,WPARAM dc,LPARAM control);
 inline wstring wide(const string& s){
     if(s.empty())return {};
     int n=MultiByteToWideChar(CP_UTF8,0,s.data(),int(s.size()),nullptr,0);

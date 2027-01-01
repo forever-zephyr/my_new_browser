@@ -111,6 +111,7 @@ jobs:
             ${{ runner.temp }}/new-tab.png
             ${{ runner.temp }}/loaded-page.png
             ${{ runner.temp }}/extensions.png
+            ${{ runner.temp }}/extensions-night.png
             ${{ runner.temp }}/extension-action.png
             ${{ runner.temp }}/downloads.png
             ${{ runner.temp }}/history.png
@@ -263,6 +264,7 @@ jobs:
           cp THIRD_PARTY.md out/
           cp windows-preview/new-tab.png out/windows-home.png
           cp windows-preview/extensions.png out/windows-extensions.png
+          cp windows-preview/extensions-night.png out/windows-extensions-night.png
           cp windows-preview/night.png out/windows-night.png
           cp windows-preview/local-suggestions.png out/windows-suggestions.png
           cp windows-preview/find.png out/windows-find.png

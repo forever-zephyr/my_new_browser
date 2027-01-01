@@ -97,6 +97,7 @@ wstring Manager::startup(const fs::path& data){
             try{
                 item.directory=wide(row.at("path").get<string>());
                 item.approval=row.at("manifest").get<string>();
+                item.pinned=row.value("pinned",true);
                 Entry actual=item;
                 inspect(actual);
                 item.name=actual.name;
@@ -109,7 +110,11 @@ wstring Manager::startup(const fs::path& data){
                     paths+=path;
                     try{
                         auto action=parseAction(path,item.approval,item.name);
-                        if(!action.title.empty())actions.push_back(std::move(action));
+                        if(!action.title.empty()){
+                            action.pinned=item.pinned;
+                            actions.push_back(std::move(action));
+                            item.actionIndex=int(actions.size())-1;
+                        }
                     }catch(const std::exception&){
                         // Bad optional action metadata must not interrupt profile startup.
                     }
@@ -128,14 +133,14 @@ wstring Manager::startup(const fs::path& data){
     return paths;
 }
 
-void Manager::persist(const std::vector<Entry>& next){
+void Manager::persist(const std::vector<Entry>& next,bool restart){
     json list=json::array();
-    for(auto& e:next)list.push_back({{"path",utf8(e.directory.wstring())},{"enabled",e.enabled},{"manifest",e.approval}});
+    for(auto& e:next)list.push_back({{"path",utf8(e.directory.wstring())},{"enabled",e.enabled},{"manifest",e.approval},{"pinned",e.pinned}});
     auto bytes=list.dump(2);
     if(bytes.size()>config_limit)throw Error("扩展记录总大小超过 512 KiB，请先移除不再使用的记录。");
     save(settings,bytes);
     entries=next;
-    pending=true;
+    pending=pending||restart;
 }
 
 static HINSTANCE module(){
@@ -148,21 +153,9 @@ wstring Manager::details(Entry& item) const{
     return item.name+L"\r\n"+localFolder(base,item.directory).wstring()+L"\r\n"+scope;
 }
 
-// Use the system's native colours in high contrast mode.
-static INT_PTR dialogColors(HWND h,UINT m,WPARAM w,LPARAM l){
-    if(m!=WM_CTLCOLORDLG && m!=WM_CTLCOLORSTATIC && m!=WM_CTLCOLORLISTBOX)return FALSE;
-    HIGHCONTRASTW contrast{sizeof(contrast)};
-    if(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0) &&
-       (contrast.dwFlags&HCF_HIGHCONTRASTON))return FALSE;
-    auto dc=reinterpret_cast<HDC>(w);
-    bool field=m==WM_CTLCOLORLISTBOX || (m==WM_CTLCOLORSTATIC && (HWND)l==GetDlgItem(h,IDC_EXT_DETAILS));
-    auto bg=field?RGB(255,255,255):RGB(241,247,255);
-    SetTextColor(dc,RGB(22,44,77));SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
-    return (INT_PTR)GetStockObject(DC_BRUSH);
-}
-
 static INT_PTR CALLBACK approvalProc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_INITDIALOG){
+        styleDialog(h,IDC_EXT_TITLE,IDCANCEL);
         SetDlgItemTextW(h,IDC_EXT_DETAILS,reinterpret_cast<const wchar_t*>(l));
         SetFocus(GetDlgItem(h,IDCANCEL));
         return FALSE;
@@ -178,6 +171,9 @@ void Manager::describe(HWND h) const{
     bool valid=i>=0 && i<int(entries.size());
     EnableWindow(GetDlgItem(h,IDC_EXT_REMOVE),valid);
     EnableWindow(GetDlgItem(h,IDC_EXT_TOGGLE),valid);
+    bool canPin=valid&&entries[i].actionIndex>=0;
+    EnableWindow(GetDlgItem(h,IDC_EXT_PIN),canPin);
+    SetDlgItemTextW(h,IDC_EXT_PIN,canPin&&entries[i].pinned?L"从工具栏隐藏":L"固定到工具栏");
     wstring text=L"尚未登记扩展。\r\n\r\n点击“加载本地扩展…”，选择已解压目录中的 manifest.json。";
     const wchar_t* action=L"启用…";
     if(valid){
@@ -246,16 +242,37 @@ void Manager::action(HWND h,int command){
         next.push_back(Entry{!rel.empty() && *rel.begin()!=L".."?rel:dir});
     }
     if(index<0 || index>=int(next.size()))return;
+    if(command==IDC_EXT_PIN){
+        auto& entry=next[index];
+        if(entry.actionIndex<0||entry.actionIndex>=int(actions.size()))return;
+        entry.pinned=!entry.pinned;
+        persist(next,false);
+        actions[entry.actionIndex].pinned=entry.pinned;
+        refresh(h,index);
+        SetDlgItemTextW(h,IDC_EXT_STATUS,pending?
+            L"已保存工具栏偏好。启用、停用和移除仍需重启。":
+            L"关闭窗口后更新工具栏。隐藏的扩展仍在运行，可从主菜单打开。");
+        return;
+    }
     if(command==IDC_EXT_REMOVE){
         if(MessageBoxW(h,L"移除此扩展的登记记录？原目录和文件会保留。",L"移除记录",
                        MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
         next.erase(next.begin()+index);
     }else{
         auto& item=next[index];
-        if(item.enabled && !item.changed){
+        // The manifest can change between opening the dialog and pressing the button.
+        Entry actual=item;
+        wstring prompt;
+        try{prompt=details(actual);item.unavailable=false;}
+        catch(const std::exception&){
+            if(!item.enabled)throw;
+            item.unavailable=true;
+        }
+        if(item.enabled&&(item.unavailable||actual.approval==item.approval)){
             item.enabled=false;
+            item.changed=false;
         }else{
-            auto prompt=details(item);
+            item=std::move(actual);
             auto result=DialogBoxParamW(module(),MAKEINTRESOURCEW(IDD_APPROVE),h,approvalProc,(LPARAM)prompt.c_str());
             if(result==-1)throw Error("无法打开权限确认页。");
             if(result!=IDYES)return;
@@ -274,6 +291,7 @@ void Manager::action(HWND h,int command){
 INT_PTR CALLBACK Manager::dialogProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     if(m==WM_INITDIALOG){
         SetWindowLongPtrW(h,DWLP_USER,l);
+        styleDialog(h,IDC_EXT_TITLE,IDC_EXT_ADD);
         reinterpret_cast<Manager*>(l)->refresh(h,0);
         return TRUE;
     }
@@ -284,7 +302,7 @@ INT_PTR CALLBACK Manager::dialogProc(HWND h,UINT m,WPARAM w,LPARAM l)try{
     case IDC_EXT_LIST:
         if(HIWORD(w)==LBN_SELCHANGE)self->describe(h);
         return TRUE;
-    case IDC_EXT_ADD:case IDC_EXT_TOGGLE:case IDC_EXT_REMOVE:
+    case IDC_EXT_ADD:case IDC_EXT_TOGGLE:case IDC_EXT_REMOVE:case IDC_EXT_PIN:
         if(HIWORD(w)==BN_CLICKED)self->action(h,LOWORD(w));
         return TRUE;
     }

@@ -21,7 +21,7 @@ data=folder/"data"
 data.mkdir(exist_ok=True)
 settings=data/"settings.json"
 registry=data/"extensions.json"
-assert not settings.exists() and not registry.exists()
+assert not settings.exists() and not registry.exists() and not (data/"theme.txt").exists()
 assert (folder/"examples/reading/manifest.json").is_file()
 directory=folder/"本地 Test extension"
 directory.mkdir()
@@ -81,8 +81,9 @@ def check(expected,action=None):
         button=ui.GetDlgItem(window,150)
         assert bool(button)==expected
         def popup():
-            assert ui.IsWindowVisible(button) and text(button)=="Test popup"
-            controls.click(window,150)
+            assert text(button)=="Test popup"
+            if ui.IsWindowVisible(button):controls.click(window,150)
+            else:assert ui.PostMessageW(window,0x111,150,0)  # menu command for a hidden action
             h=controls.wait(lambda:next((h for h in visible(app.pid) if kind(h)=="mbaction"),None),"popup")
             try:
                 controls.wait(lambda:text(h).endswith("MV3 ready "+extension_id),"extension runtime")
@@ -92,8 +93,8 @@ def check(expected,action=None):
             print("Extension popup runtime ID matches Chromium path ID",flush=True)
             return h
         if expected:
-            print("Checking action pixels",flush=True)
-            capture(window,"extension-action")
+            assert bool(ui.IsWindowVisible(button))==(action!="pin")
+            if action!="pin":capture(window,"extension-action")
             print("Opening action popup",flush=True)
             h=popup()
             ui.PostMessageW(h,0x10,0,0)
@@ -113,7 +114,36 @@ def check(expected,action=None):
             assert ui.PostMessageW(window,0x111,106,0)
             controls.wait(lambda:"临时浏览" not in text(window) and ui.IsWindowVisible(button),"return to normal profile")
             print("Verified regular MV3 content script absent in temporary profile",flush=True)
-        if action:
+        if action in ("hide","pin"):
+            pin=action=="pin"
+            if pin:ui.SendMessageW(window,0x111,137,0)
+            manager=Manager(app,window)
+            handle=ui.GetDlgItem(manager.h,507)
+            assert ui.IsWindowEnabled(handle) and text(handle)==("固定到工具栏" if pin else "从工具栏隐藏")
+            capture(manager.h,"extensions-night" if pin else "extensions")
+            if not pin:
+                # Change the file while the manager is already open. A stale
+                # "disable" action must not silently accept the new permissions.
+                before=registry.read_bytes()
+                original=path.read_bytes()
+                path.write_text(json.dumps(dict(manifest,permissions=["storage"])))
+                manager.click(manager.h,504)
+                manager.approve(False,"storage")
+                assert registry.read_bytes()==before
+                path.write_bytes(original)
+            manager.click(manager.h,507)
+            controls.wait(lambda:json.loads(registry.read_bytes())[0]["pinned"]==pin,"persist toolbar choice")
+            assert json.loads(registry.read_bytes())[0]["enabled"]
+            manager.close()
+            controls.wait(lambda:bool(ui.IsWindowVisible(button))==pin,"toolbar updated after closing manager")
+            if pin:
+                ui.SendMessageW(window,0x111,136,0)
+                capture(window,"extension-action")
+            h=popup()
+            assert ui.PostMessageW(h,0x10,0,0)
+            controls.wait(lambda:not ui.IsWindow(h),"popup after pin change")
+            print("Verified toolbar visibility and popup with pin",pin,flush=True)
+        elif action:
             manager=Manager(app,window)
             if action=="add":
                 manager.add(path,registry)
@@ -148,6 +178,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
         settings.write_text(json.dumps(dict(schema=1,bookmarks=[],javascript=True,zoom=100,
             home=f"http://127.0.0.1:{server.server_port}/")))
         check(False,"add")
+        # Exercise backward compatibility with the pre-pin extension registry.
+        old,=json.loads(registry.read_bytes())
+        old.pop("pinned",None)
+        registry.write_text(json.dumps([old]))
+        check(True,"hide")
+        check(True,"pin")
         check(True,"disable")
         check(False,"enable")
         (directory/"worker.js").write_text("""
@@ -182,3 +218,4 @@ with ThreadingHTTPServer(("127.0.0.1",0),Page) as server:
         server.shutdown()
         settings.unlink(missing_ok=True)
         registry.unlink(missing_ok=True)
+        (data/"theme.txt").unlink(missing_ok=True)

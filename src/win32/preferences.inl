@@ -27,7 +27,7 @@ struct PreferenceCenter {
         brandRect.left+=px(44);
         label(dc,brandRect,L"My Browser",searchFont,ink,DT_LEFT);
     }
-    static void paintButton(HWND child,HDC dc){
+    static void paintButton(HWND child,HDC dc,int primaryId){
         RECT r{};GetClientRect(child,&r);
         int id=GetDlgCtrlID(child);
         auto style=GetWindowLongPtrW(child,GWL_STYLE)&BS_TYPEMASK;
@@ -59,7 +59,7 @@ struct PreferenceCenter {
             r.left=px(34);
             label(dc,r,value(child),font,enabled?ink:muted,DT_LEFT);
         }else{
-            bool primary=enabled&&(id==IDOK||id==IDC_PREF_SAVE);
+            bool primary=enabled&&(primaryId?id==primaryId:id==IDOK||id==IDC_PREF_SAVE);
             if(keyboard){
                 box(dc,r,accent,20);InflateRect(&r,-px(2),-px(2));
                 box(dc,r,white,18);InflateRect(&r,-px(2),-px(2));
@@ -72,20 +72,20 @@ struct PreferenceCenter {
         }
     }
     // Only replace painting. Win32 still handles focus, keyboard, accessibility and BM_CLICK.
-    static LRESULT CALLBACK buttonProc(HWND child,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR){
+    static LRESULT CALLBACK buttonProc(HWND child,UINT m,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR primaryId){
         if(m==WM_NCDESTROY)RemoveWindowSubclass(child,buttonProc,1);
         if(m==WM_ERASEBKGND)return 1;
         if(m==WM_PAINT||m==WM_PRINTCLIENT){
             PAINTSTRUCT ps{};
             HDC dc=m==WM_PAINT?BeginPaint(child,&ps):reinterpret_cast<HDC>(w);
             int saved=SaveDC(dc);
-            paintButton(child,dc);
+            paintButton(child,dc,int(primaryId));
             RestoreDC(dc,saved);
             if(m==WM_PAINT)EndPaint(child,&ps);
             return 0;
         }
         auto result=DefSubclassProc(child,m,w,l);
-        if(m==BM_SETCHECK||m==BM_SETSTATE||m==BM_SETSTYLE||m==WM_ENABLE||
+        if(m==WM_SETTEXT||m==BM_SETCHECK||m==BM_SETSTATE||m==BM_SETSTYLE||m==WM_ENABLE||
            m==WM_SETFOCUS||m==WM_KILLFOCUS||m==WM_UPDATEUISTATE)
             InvalidateRect(child,nullptr,FALSE);
         return result;
